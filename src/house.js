@@ -1,5 +1,5 @@
 /* =========================================================================
-   WORLD MAP RPG + INTERACTIVE & CONTEMPLATIVE HOUSE + TROPHIES + WISHLIST
+   WORLD HUD META + COMPASS/QUESTS MODALS + MA MAISON 2.5D (4 PIÈCES LISSES)
    ========================================================================= */
 const HOUSE_SLOT_LABELS = {
   wall: "Mur",
@@ -11,11 +11,63 @@ const HOUSE_SLOT_LABELS = {
   floor_center: "Tapis central",
   floor_right: "Coin création",
   pet_spot: "Coin Familier",
-  decor_front: "Déco au sol"
+  decor_front: "Déco & Lumières",
+  room_bed: "Lit",
+  room_desk: "Bureau"
+};
+
+const HOUSE_ROOMS_META = [
+  { id: "salon", label: "🛋️ Salon" },
+  { id: "chambre", label: "🛏️ Chambre" },
+  { id: "trophies", label: "🏆 Trophées" },
+  { id: "jardin", label: "🌿 Jardin" }
+];
+
+const HOUSE_ROOM_BADGES = {
+  salon: "🛋️ Salon",
+  chambre: "🛏️ Chambre",
+  trophies: "🏆 Trophées",
+  jardin: "🌿 Jardin"
+};
+
+const ROOM_SLOT_ANCHORS = {
+  salon: {
+    wall_left: { x: 215, y: 128 },
+    wall_right: { x: 610, y: 132 },
+    floor_left: { x: 185, y: 372 },
+    floor_center: { x: 460, y: 428 },
+    floor_right: { x: 730, y: 374 },
+    pet_spot: { x: 312, y: 368 },
+    decor_front: { x: 576, y: 368 }
+  },
+  chambre: {
+    wall_left: { x: 245, y: 138 },
+    room_bed: { x: 215, y: 372 },
+    floor_center: { x: 468, y: 428 },
+    decor_front: { x: 575, y: 368 },
+    room_desk: { x: 730, y: 374 }
+  },
+  trophies: {
+    decor_front: { x: 170, y: 392 }
+  },
+  jardin: {
+    floor_left: { x: 248, y: 355 },
+    pet_spot: { x: 485, y: 376 },
+    wall_right: { x: 695, y: 112 }
+  }
 };
 
 let activeHouseCat = "furniture";
-let houseContemplateMode = false;
+let houseUiMode = "visit"; // "visit" | "decorate" | "contemplate"
+let activeHouseSlotKey = null;
+let lastPlacedHouseSlot = null;
+
+// House 2.5D live character + heart animation state
+const houseHeroPos = { x: 455, y: 395, tx: 455, ty: 395, facing: 1 };
+const housePetPos = { x: 350, y: 400, jumpY: 0, jumpVel: 0 };
+const houseHearts = [];
+let houseAnimRaf = 0;
+let houseAnimLast = 0;
 
 function getHouseItem(id) {
   if (typeof HOUSE_DATA === "undefined" || !HOUSE_DATA || !Array.isArray(HOUSE_DATA.items)) return null;
@@ -94,7 +146,41 @@ function toggleWishlistItem(itemId) {
   renderWishlistBanner("map-wishlist-wrap");
   renderWishlistBanner("bp-res-wishlist");
   renderWishlistBanner("res-wishlist");
+  renderWorldHudMeta();
   if (typeof renderAvatarWishlistSummary === "function") renderAvatarWishlistSummary();
+}
+
+function goToWishlistTarget(it) {
+  if (!it) return;
+  if (typeof closeModal === "function") {
+    closeModal("modal-quests");
+    closeModal("modal-compass");
+  }
+  if (it.source === "house") {
+    activeHouseCat = it.cat || "furniture";
+    state.house = state.house || {};
+    const unlocked = getUnlockedHouseRooms();
+    if (it.room && unlocked[it.room] !== false) {
+      state.house.activeRoom = it.room;
+    }
+    if (typeof enterLandmark === "function") {
+      enterLandmark("house");
+      setHouseModeUi("decorate");
+    } else {
+      houseUiMode = "decorate";
+      if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
+        World25D.setSceneMode("house");
+      }
+      setHouseModeUi("decorate");
+      if (typeof showScreen === "function") showScreen("screen-map");
+    }
+  } else if (it.source === "petStyle") {
+    if (typeof World25D !== "undefined" && typeof World25D.setPaused === "function") World25D.setPaused(true);
+    if (typeof openAvatarView === "function") openAvatarView("pets");
+  } else {
+    if (typeof World25D !== "undefined" && typeof World25D.setPaused === "function") World25D.setPaused(true);
+    if (typeof openAvatarView === "function") openAvatarView("avatar", it.cat || "outfit");
+  }
 }
 
 function renderWishlistBanner(containerId) {
@@ -157,16 +243,7 @@ function renderWishlistBanner(containerId) {
   if (goBtn) {
     goBtn.addEventListener("click", () => {
       sfx.tap();
-      if (it.source === "house") {
-        activeHouseCat = it.cat || "furniture";
-        houseContemplateMode = false;
-        renderHouseScreen();
-        showScreen("screen-house");
-      } else if (it.source === "petStyle") {
-        if (typeof openAvatarView === "function") openAvatarView("pets");
-      } else {
-        if (typeof openAvatarView === "function") openAvatarView("avatar", it.cat || "outfit");
-      }
+      goToWishlistTarget(it);
     });
   }
   const clearBtn = el.querySelector("[data-wish-clear]");
@@ -175,228 +252,724 @@ function renderWishlistBanner(containerId) {
   }
 }
 
-function buildCoachAdviceText() {
-  const st = (typeof state !== "undefined" && state) ? state : {};
-  const petId = st.avatar?.pet;
-  const hasPet = petId && petId !== "pet-none";
-  const petName = hasPet ? getPetCustom(petId).name : "Ton coach";
-  const prefix = hasPet ? `🐾 ${petName} te murmure : ` : "🦉 Conseil du Coach : ";
+let activeParcoursTab = "todo";
 
+function getListShortLabel(l) {
+  if (!l) return "";
+  const map = {
+    "burj-khalifa": "O6 Dubaï",
+    "masque-dogon": "O7 Mali",
+    "palais-fes": "O8 Fès",
+    "conte-griots": "O9 Sénégal",
+    "sphinx-gizeh": "O10 Égypte"
+  };
+  if (map[l.id]) return map[l.id];
+  return [l.code, l.country || l.title].filter(Boolean).join(" ").trim();
+}
+
+function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
+  const st = stOverride || ((typeof state !== "undefined" && state) ? state : {});
+  const words = Array.isArray(l?.words) ? l.words : [];
+  const total = words.length;
+  const masteredCount = words.filter((w) => st.mastered?.[w.id]).length;
+  const seenCount = words.filter((w) => st.seen?.[w.id]).length;
+  const steps = st.listSteps?.[l?.id] || {};
+  const listComplete = total > 0 && masteredCount >= total;
+  const isStarted = !listComplete && (seenCount > 0 || masteredCount > 0 || Boolean(steps.learn || steps.quiz || steps.scramble || steps.dictation));
+
+  const tierMax = Number(tierOverride !== null ? tierOverride : (st.tierFilter || 1));
+  const selWords = words.filter((w) => (w.tier || 1) <= tierMax);
+  const selTotal = selWords.length || total;
+  const selSeen = selWords.length ? selWords.filter((w) => st.seen?.[w.id]).length : seenCount;
+  const learnDone = selTotal > 0 && selSeen >= selTotal;
+
+  let nextStep;
+  if (listComplete) {
+    nextStep = { mode: null, label: "Terminée 🎉", messageSuffix: "est 100 % maîtrisée !" };
+  } else if (!learnDone && !steps.learn) {
+    nextStep = selSeen > 0
+      ? { mode: "learn", label: `Découvrir (${selSeen}/${selTotal} vus)`, messageSuffix: "termine l'étape Découvrir !" }
+      : { mode: "learn", label: "Découvrir les mots", messageSuffix: "commence par Découvrir !" };
+  } else if (!steps.quiz) {
+    nextStep = { mode: "quiz", label: "Quiz des pièges", messageSuffix: "passe à l'étape Quiz !" };
+  } else if (!steps.scramble) {
+    nextStep = { mode: "scramble", label: "Lettres en vrac", messageSuffix: "passe à l'étape Lettres en vrac !" };
+  } else if (!steps.dictation) {
+    nextStep = { mode: "dictation", label: "Dictée intégrale", messageSuffix: "passe à l'étape Dictée !" };
+  } else {
+    nextStep = { mode: "dictation", label: `Niveaux 2 & 3 (${masteredCount}/${total})`, messageSuffix: `encore ${total - masteredCount} mot(s) à maîtriser !` };
+  }
+
+  return {
+    total,
+    masteredCount,
+    seenCount,
+    selTotal,
+    selSeen,
+    learnDone,
+    steps,
+    listComplete,
+    isStarted,
+    nextStep
+  };
+}
+
+function getNextPedagogicalAction() {
+  const st = (typeof state !== "undefined" && state) ? state : {};
+
+  // 1. Daily or weekly quest ready to claim
+  const dq = st.dailyQuest || { target: 10, progress: 0, claimed: false };
+  const wq = st.weeklyQuest || { target: 5, progress: 0, claimed: false };
+  if ((!dq.claimed && dq.progress >= dq.target) || (!wq.claimed && wq.progress >= wq.target)) {
+    return {
+      landmarkId: "dictees",
+      kind: "quest",
+      title: "Coffre de quête prêt !",
+      message: "Coffre de quête prêt à ouvrir 🎁 !",
+      ctaLabel: "🎁 Ouvrir le coffre",
+      listId: null,
+      beltId: null,
+      disc: null,
+      lessonId: null
+    };
+  }
+
+  // 2. Affordable wishlist item
   if (st.wishlistItemId) {
     const wish = getAnyCatalogItem(st.wishlistItemId);
     if (wish && !isCatalogItemOwned(wish)) {
       const missC = Math.max(0, (wish.coins || 0) - (st.coins || 0));
       const missG = Math.max(0, (wish.gems || 0) - (st.gems || 0));
       if (missC === 0 && missG === 0) {
-        return `${prefix}« Tu as tout ce qu'il faut pour débloquer ${wish.name} ⭐ ! Va vite l'obtenir ! »`;
+        return {
+          landmarkId: wish.source === "house" ? "house" : "avatar",
+          kind: "wishlist",
+          title: wish.name,
+          message: `Tu peux obtenir « ${wish.name} » ⭐ dès maintenant !`,
+          ctaLabel: "🛒 Obtenir",
+          listId: null,
+          beltId: null,
+          disc: null,
+          lessonId: null
+        };
       }
     }
-  }
-
-  const dq = st.dailyQuest || { target: 10, progress: 0, claimed: false };
-  if (!dq.claimed && dq.progress >= dq.target) {
-    return `${prefix}« Ta Quête du jour est terminée ! Ouvre vite le coffre cadeau 🎁 ! »`;
   }
 
   const discs = [
-    { key: "homophones", label: "Homophones", pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null },
-    { key: "conjugaison", label: "Conjugaison", pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null },
-    { key: "grammaire", label: "Grammaire", pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null }
+    { key: "homophones", label: "Homophones", emoji: "🎯", pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null },
+    { key: "conjugaison", label: "Conjugaison", emoji: "⚡", pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null },
+    { key: "grammaire", label: "Grammaire", emoji: "🔍", pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null }
   ];
 
-  // Check if any belt passed training and is ready for exam
+  // 3. Started belt not yet passed (exam ready > practice ready > cards in progress)
   for (const d of discs) {
     for (const b of (d.pack?.belts || [])) {
       const bp = st.beltsProgress?.[b.id];
-      if (bp && bp.trainedPassed && !bp.passed) {
-        return `${prefix}« Tu as réussi l'entraînement de la ${b.label} (${d.label}) ! Tu es prête pour le Passage de Ceinture 🥋 ! »`;
+      if (bp && bp.practicePassed && !bp.passed) {
+        return {
+          landmarkId: d.key,
+          kind: "belt",
+          title: `${d.label} • ${b.label}`,
+          message: `${d.label} • ${b.label} : examen prêt à passer 🥋 !`,
+          ctaLabel: "🥋 Passer l'examen",
+          listId: null,
+          beltId: b.id,
+          disc: d.key,
+          lessonId: null
+        };
+      }
+    }
+  }
+  for (const d of discs) {
+    for (const b of (d.pack?.belts || [])) {
+      const bp = st.beltsProgress?.[b.id];
+      const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
+      if (bp && !bp.passed && (perf >= 3 || bp.trainedPassed) && !bp.practicePassed) {
+        return {
+          landmarkId: d.key,
+          kind: "belt",
+          title: `${d.label} • ${b.label}`,
+          message: `${d.label} • ${b.label} : Défi Pratique débloqué ⚡ !`,
+          ctaLabel: "⚡ Défi Pratique",
+          listId: null,
+          beltId: b.id,
+          disc: d.key,
+          lessonId: null
+        };
+      }
+    }
+  }
+  for (const d of discs) {
+    for (const b of (d.pack?.belts || [])) {
+      const bp = st.beltsProgress?.[b.id];
+      const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
+      if (bp && !bp.passed && (bp.trained || perf > 0 || bp.practiced)) {
+        const left = Math.max(1, 3 - perf);
+        return {
+          landmarkId: d.key,
+          kind: "belt",
+          title: `${d.label} • ${b.label}`,
+          message: `${d.label} • ${b.label} : encore ${left} carte${left > 1 ? "s" : ""} sans faute !`,
+          ctaLabel: "▶ Continuer",
+          listId: null,
+          beltId: b.id,
+          disc: d.key,
+          lessonId: null
+        };
       }
     }
   }
 
-  const revCount = Object.keys(st.reviewQueue || {}).filter((id) => typeof findWordById === "function" && findWordById(id)).length;
-  if (revCount >= 3) {
-    return `${prefix}« ${revCount} mot(s) attendent leur revanche sur l'Île des Dictées ! Quelques minutes suffisent pour gagner plein de 🪙. »`;
-  }
-
-  // Suggest next un-passed belt from the discipline with fewest belts
-  const sortedDiscs = discs.slice().sort((a, b) => countEarnedBelts(a.key) - countEarnedBelts(b.key));
-  for (const d of sortedDiscs) {
-    const nextBelt = (d.pack?.belts || []).find((b) => !st.beltsProgress?.[b.id]?.passed);
-    if (nextBelt) {
-      return `${prefix}« En route vers le Dojo ${d.label} pour préparer ta ${nextBelt.label} ! »`;
+  // 4. Started dictée list not yet completed
+  const lists = (typeof allLists === "function") ? allLists() : [];
+  for (const l of lists) {
+    const meta = getListNextStepMeta(l, st);
+    if (!meta.listComplete && meta.isStarted) {
+      const shortLbl = getListShortLabel(l);
+      return {
+        landmarkId: "dictees",
+        kind: "dictee",
+        title: `${l.title} (${shortLbl})`,
+        message: `Dictée ${shortLbl} : ${meta.nextStep.messageSuffix}`,
+        ctaLabel: "▶ Continuer",
+        listId: l.id,
+        beltId: null,
+        disc: null,
+        lessonId: l.lessonId || null
+      };
     }
   }
 
-  return `${prefix}« Quelle exploratrice formidable ! Continue tes voyages ou viens décorer ta Maison ! »`;
+  // 5. Words waiting in reviewQueue
+  const revCount = Object.keys(st.reviewQueue || {}).filter((id) => typeof findWordById === "function" && findWordById(id)).length;
+  if (revCount >= 3) {
+    return {
+      landmarkId: "dictees",
+      kind: "review",
+      title: "Mots à revoir",
+      message: `${revCount} mots à revoir au Port des Dictées 📖 !`,
+      ctaLabel: "🔁 Revoir mes mots",
+      listId: null,
+      beltId: null,
+      disc: null,
+      lessonId: null
+    };
+  }
+
+  // 6. New player (nothing started yet across dictées & belts)
+  const hasAnyDicteeActivity = lists.some((l) => {
+    const meta = getListNextStepMeta(l, st);
+    return meta.listComplete || meta.isStarted;
+  });
+  const hasAnyBeltActivity = discs.some((d) => (d.pack?.belts || []).some((b) => {
+    const bp = st.beltsProgress?.[b.id];
+    return bp && (bp.passed || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
+  }));
+  if (!hasAnyDicteeActivity && !hasAnyBeltActivity) {
+    const firstList = lists.find((l) => l.id === "burj-khalifa") || lists[0] || null;
+    return {
+      landmarkId: "dictees",
+      kind: "dictee",
+      title: firstList ? `${firstList.title} (O6 Dubaï)` : "Dictée O6 Dubaï",
+      message: "Commence ton 1er voyage : Dictée O6 Dubaï (Niveau 1) !",
+      ctaLabel: "▶ Commencer O6 Dubaï",
+      listId: firstList ? firstList.id : "burj-khalifa",
+      beltId: null,
+      disc: null,
+      lessonId: firstList?.lessonId || "O.6"
+    };
+  }
+
+  // 7. Next unstarted belt in the least advanced discipline
+  const sortedDiscs = discs.slice().sort((a, b) => {
+    const ca = typeof countEarnedBelts === "function" ? countEarnedBelts(a.key) : 0;
+    const cb = typeof countEarnedBelts === "function" ? countEarnedBelts(b.key) : 0;
+    return ca - cb;
+  });
+  for (const d of sortedDiscs) {
+    const nextBelt = (d.pack?.belts || []).find((b) => !st.beltsProgress?.[b.id]?.passed);
+    if (nextBelt) {
+      return {
+        landmarkId: d.key,
+        kind: "belt",
+        title: `${d.label} • ${nextBelt.label}`,
+        message: `${d.label} : commence la ${nextBelt.label} !`,
+        ctaLabel: "▶ Commencer",
+        listId: null,
+        beltId: nextBelt.id,
+        disc: d.key,
+        lessonId: null
+      };
+    }
+  }
+
+  // Fallback if all 33 belts passed: next uncompleted dictée or lesson
+  const nextList = lists.find((l) => !getListNextStepMeta(l, st).listComplete);
+  if (nextList) {
+    const shortLbl = getListShortLabel(nextList);
+    return {
+      landmarkId: "dictees",
+      kind: "dictee",
+      title: `${nextList.title} (${shortLbl})`,
+      message: `Découvre la dictée ${shortLbl} !`,
+      ctaLabel: "▶ Ouvrir",
+      listId: nextList.id,
+      beltId: null,
+      disc: null,
+      lessonId: nextList.lessonId || null
+    };
+  }
+
+  const lessonsArr = (typeof LESSONS_DATA !== "undefined" && Array.isArray(LESSONS_DATA.lessons)) ? LESSONS_DATA.lessons : [];
+  const nextLes = lessonsArr.find((les) => !st.completedLessons?.[les.id]);
+  if (nextLes) {
+    return {
+      landmarkId: "lessons",
+      kind: "lesson",
+      title: `${nextLes.code} — ${nextLes.title}`,
+      message: `Valide la leçon ${nextLes.code} dans le Grimoire 📜 !`,
+      ctaLabel: "▶ Ouvrir la leçon",
+      listId: null,
+      beltId: null,
+      disc: null,
+      lessonId: nextLes.id
+    };
+  }
+
+  return {
+    landmarkId: "lessons",
+    kind: "explore",
+    title: "Atlas d'Azuria",
+    message: "Explore le Planisphère, le Grimoire 📜 ou Ma Maison 🏡 !",
+    ctaLabel: "📜 Explorer",
+    listId: null,
+    beltId: null,
+    disc: null,
+    lessonId: null
+  };
 }
 
-function renderWorldMapSvgHtml(stats) {
+function runNextPedagogicalAction() {
+  const act = getNextPedagogicalAction();
+  if (!act) return;
+  if (act.kind === "quest") {
+    if (typeof renderQuestMap === "function") renderQuestMap();
+    if (typeof openModal === "function") openModal("modal-quests");
+    return;
+  }
+  if (act.kind === "wishlist") {
+    const wish = (typeof state !== "undefined" && state.wishlistItemId) ? getAnyCatalogItem(state.wishlistItemId) : null;
+    if (wish) {
+      goToWishlistTarget(wish);
+      return;
+    }
+  }
+  if (act.kind === "dictee" && act.listId && typeof openDicteeList === "function") {
+    openDicteeList(act.listId);
+    return;
+  }
+  if (act.kind === "belt" && act.disc && typeof openBeltMap === "function") {
+    openBeltMap(act.disc);
+    const pack = typeof getDisciplinePack === "function" ? getDisciplinePack(act.disc) : null;
+    const bObj = (pack?.belts || []).find((b) => b.id === act.beltId);
+    if (bObj && typeof openBeltMissionModal === "function") {
+      openBeltMissionModal(act.disc, bObj);
+    }
+    return;
+  }
+  if (act.kind === "lesson" && act.lessonId && typeof openLessonsScreen === "function") {
+    openLessonsScreen(act.lessonId);
+    return;
+  }
+  if (typeof enterLandmark === "function") {
+    enterLandmark(act.landmarkId || "dictees");
+  }
+}
+
+function buildCoachAdviceText() {
   const st = (typeof state !== "undefined" && state) ? state : {};
   const petId = st.avatar?.pet;
   const hasPet = petId && petId !== "pet-none";
-  const petMini = hasPet
-    ? `<g transform="translate(490, 228) scale(0.36)">${renderPetInnerSvg(petId, getPetCustom(petId))}</g>`
-    : "";
-
-  return `<svg class="world-map-svg" viewBox="0 0 900 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Carte du monde interactive d'OrthoMonde">
-    <defs>
-      <linearGradient id="om-sea-grad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#BAE6FD"/>
-        <stop offset="52%" stop-color="#7DD3FC"/>
-        <stop offset="100%" stop-color="#38BDF8"/>
-      </linearGradient>
-      <filter id="om-island-shadow" x="-15%" y="-15%" width="130%" height="140%">
-        <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#0369A1" flood-opacity="0.24"/>
-      </filter>
-    </defs>
-
-    <!-- Ocean & decorative waves -->
-    <rect width="900" height="500" rx="26" fill="url(#om-sea-grad)"/>
-    <path d="M55 82 Q75 74 95 82 T135 82" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
-    <path d="M740 74 Q760 66 780 74 T820 74" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
-    <path d="M360 448 Q385 439 410 448 T460 448" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
-    <path d="M68 258 Q88 250 108 258" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-    <path d="M782 260 Q802 252 822 260" fill="none" stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
-
-    <!-- Soft drifting clouds -->
-    <g opacity="0.82" fill="#FFFFFF">
-      <ellipse cx="420" cy="46" rx="28" ry="11"/><circle cx="408" cy="41" r="11"/><circle cx="430" cy="39" r="13"/>
-      <ellipse cx="520" cy="458" rx="30" ry="10"/><circle cx="508" cy="452" r="10"/><circle cx="530" cy="451" r="12"/>
-    </g>
-
-    <!-- Compass rose top-center -->
-    <g transform="translate(450, 74)" opacity="0.88">
-      <circle cx="0" cy="0" r="24" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.2"/>
-      <polygon points="0,-19 5,-5 0,-8 -5,-5" fill="#EC4899"/>
-      <polygon points="0,19 5,5 0,8 -5,5" fill="#4F46E5"/>
-      <polygon points="-19,0 -5,-5 -8,0 -5,5" fill="#94A3B8"/>
-      <polygon points="19,0 5,-5 8,0 5,5" fill="#94A3B8"/>
-      <circle cx="0" cy="0" r="3.5" fill="#F59E0B"/>
-    </g>
-
-    <!-- Golden dotted routes from Ma Maison -->
-    <path d="M392 222 Q295 186 232 145" fill="none" stroke="#FEF08A" stroke-width="5.5" stroke-dasharray="10 10" stroke-linecap="round"/>
-    <path d="M508 222 Q605 186 668 145" fill="none" stroke="#FEF08A" stroke-width="5.5" stroke-dasharray="10 10" stroke-linecap="round"/>
-    <path d="M392 288 Q295 330 236 364" fill="none" stroke="#FEF08A" stroke-width="5.5" stroke-dasharray="10 10" stroke-linecap="round"/>
-    <path d="M508 288 Q605 330 664 364" fill="none" stroke="#FEF08A" stroke-width="5.5" stroke-dasharray="10 10" stroke-linecap="round"/>
-
-    <!-- Tiny sailboat -->
-    <g transform="translate(320, 250)">
-      <path d="M-14 4 L14 4 L9 12 L-9 12 Z" fill="#B45309"/>
-      <polygon points="-2,3 -2,-14 11,1" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
-      <polygon points="-4,3 -4,-10 -12,1" fill="#FDE047"/>
-    </g>
-
-    <!-- ISLAND 1: ÎLE DES DICTÉES (Top-Left) -->
-    <g class="map-island-node" data-map-target="dictees" role="button" tabindex="0" aria-label="Explorer l'Île des Dictées">
-      <ellipse cx="185" cy="136" rx="116" ry="62" fill="#FDE68A" stroke="#F59E0B" stroke-width="3" filter="url(#om-island-shadow)"/>
-      <ellipse cx="185" cy="126" rx="98" ry="48" fill="#86EFAC"/>
-      <!-- Pyramid + Burj tower + Palm -->
-      <polygon points="124,132 152,82 180,132" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
-      <polygon points="152,82 180,132 156,132" fill="#D97706"/>
-      <polygon points="204,132 212,62 220,132" fill="#0284C7" stroke="#0369A1" stroke-width="1.5"/>
-      <line x1="212" y1="53" x2="212" y2="64" stroke="#0369A1" stroke-width="2.5"/>
-      <path d="M242 132 Q245 112 248 100" stroke="#78350F" stroke-width="4" fill="none"/>
-      <path d="M248 100 Q232 94 226 104 M248 100 Q262 94 268 104" stroke="#15803D" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-      <rect x="86" y="148" width="198" height="46" rx="14" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
-      <text x="185" y="168" text-anchor="middle" font-size="14.5" font-weight="900" fill="#1E1B4B">📖 Île des Dictées</text>
-      <text x="185" y="185" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0369A1">${stats.totalMastered} / ${stats.totalWords} mots maîtrisés</text>
-    </g>
-
-    <!-- ISLAND 2: DOJO DES HOMOPHONES (Top-Right) -->
-    <g class="map-island-node" data-map-target="homophones" role="button" tabindex="0" aria-label="Explorer le Dojo des Homophones">
-      <ellipse cx="715" cy="136" rx="116" ry="62" fill="#FED7AA" stroke="#EA580C" stroke-width="3" filter="url(#om-island-shadow)"/>
-      <ellipse cx="715" cy="126" rx="98" ry="48" fill="#BBF7D0"/>
-      <!-- Torii Dojo Gate -->
-      <rect x="688" y="88" width="7" height="44" rx="2" fill="#DC2626"/>
-      <rect x="735" y="88" width="7" height="44" rx="2" fill="#DC2626"/>
-      <path d="M674 84 Q715 74 756 84 L752 92 Q715 84 678 92 Z" fill="#B91C1C"/>
-      <rect x="684" y="98" width="62" height="6" rx="2" fill="#DC2626"/>
-      <circle cx="715" cy="116" r="11" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.5"/>
-      <circle cx="715" cy="116" r="4.5" fill="#EF4444"/>
-      <rect x="610" y="148" width="210" height="46" rx="14" fill="#FFFFFF" stroke="#EA580C" stroke-width="2.5"/>
-      <text x="715" y="168" text-anchor="middle" font-size="14" font-weight="900" fill="#1E1B4B">🎯 Dojo Homophones</text>
-      <text x="715" y="185" text-anchor="middle" font-size="11.5" font-weight="800" fill="#C2410C">${stats.hBelts} / 11 ceintures</text>
-    </g>
-
-    <!-- ISLAND 3: MONTAGNE DE LA CONJUGAISON (Bottom-Left) -->
-    <g class="map-island-node" data-map-target="conjugaison" role="button" tabindex="0" aria-label="Explorer la Montagne de la Conjugaison">
-      <ellipse cx="190" cy="378" rx="118" ry="62" fill="#FBCFE8" stroke="#DB2777" stroke-width="3" filter="url(#om-island-shadow)"/>
-      <ellipse cx="190" cy="368" rx="100" ry="48" fill="#A7F3D0"/>
-      <!-- Twin Mountain Peaks + Lightning -->
-      <polygon points="128,376 168,314 206,376" fill="#6366F1" stroke="#3730A3" stroke-width="2"/>
-      <polygon points="154,335 168,314 182,335 174,331 168,337 161,331" fill="#FFFFFF"/>
-      <polygon points="178,376 218,308 254,376" fill="#EC4899" stroke="#9D174D" stroke-width="2"/>
-      <polygon points="204,331 218,308 232,331 224,327 218,333 211,327" fill="#FFFFFF"/>
-      <polygon points="196,312 188,330 196,330 192,346 208,325 199,325" fill="#FDE047" stroke="#B45309" stroke-width="1.4"/>
-      <rect x="76" y="392" width="228" height="46" rx="14" fill="#FFFFFF" stroke="#DB2777" stroke-width="2.5"/>
-      <text x="190" y="412" text-anchor="middle" font-size="14" font-weight="900" fill="#1E1B4B">⚡ Montagne Conjugaison</text>
-      <text x="190" y="429" text-anchor="middle" font-size="11.5" font-weight="800" fill="#BE185D">${stats.cBelts} / 11 ceintures</text>
-    </g>
-
-    <!-- ISLAND 4: CITADELLE DE LA GRAMMAIRE (Bottom-Right) -->
-    <g class="map-island-node" data-map-target="grammaire" role="button" tabindex="0" aria-label="Explorer la Citadelle de la Grammaire">
-      <ellipse cx="710" cy="378" rx="118" ry="62" fill="#A7F3D0" stroke="#059669" stroke-width="3" filter="url(#om-island-shadow)"/>
-      <ellipse cx="710" cy="368" rx="100" ry="48" fill="#DCFCE7"/>
-      <!-- Citadel Castle -->
-      <rect x="672" y="330" width="20" height="44" rx="3" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
-      <polygon points="669,330 682,310 695,330" fill="#4F46E5"/>
-      <rect x="692" y="340" width="36" height="34" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2"/>
-      <rect x="728" y="330" width="20" height="44" rx="3" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2"/>
-      <polygon points="725,330 738,310 751,330" fill="#4F46E5"/>
-      <path d="M703 374 L703 356 Q710 349 717 356 L717 374 Z" fill="#F59E0B"/>
-      <rect x="598" y="392" width="224" height="46" rx="14" fill="#FFFFFF" stroke="#059669" stroke-width="2.5"/>
-      <text x="710" y="412" text-anchor="middle" font-size="14" font-weight="900" fill="#1E1B4B">🔍 Citadelle Grammaire</text>
-      <text x="710" y="429" text-anchor="middle" font-size="11.5" font-weight="800" fill="#047857">${stats.gBelts} / 11 ceintures</text>
-    </g>
-
-    <!-- CENTER ISLAND: MA MAISON -->
-    <g class="map-island-node" data-map-target="house" role="button" tabindex="0" aria-label="Entrer dans Ma Maison">
-      <ellipse cx="450" cy="258" rx="104" ry="58" fill="#FEF3C7" stroke="#EC4899" stroke-width="3" filter="url(#om-island-shadow)"/>
-      <ellipse cx="450" cy="250" rx="88" ry="44" fill="#BBF7D0"/>
-      <!-- Cozy cottage -->
-      <rect x="404" y="216" width="58" height="42" rx="6" fill="#FFFBEB" stroke="#B45309" stroke-width="2"/>
-      <polygon points="396,220 433,188 470,220" fill="#EC4899" stroke="#9D174D" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="448" y="192" width="9" height="16" rx="2" fill="#F59E0B"/>
-      <circle cx="453" cy="182" r="4" fill="#FFF" opacity="0.85"/>
-      <rect x="424" y="236" width="16" height="22" rx="8" fill="#38BDF8" stroke="#0369A1" stroke-width="1.6"/>
-      <circle cx="414" cy="236" r="6" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.5"/>
-      <!-- Mini hero & pet in garden -->
-      <svg x="456" y="220" width="38" height="38" viewBox="0 0 200 200">${renderAvatarCharacterSvg(st.avatar)}</svg>
-      ${petMini}
-      <rect x="358" y="270" width="184" height="44" rx="14" fill="#FFFFFF" stroke="#EC4899" stroke-width="2.5"/>
-      <text x="450" y="290" text-anchor="middle" font-size="14" font-weight="900" fill="#1E1B4B">🏠 Ma Maison</text>
-      <text x="450" y="306" text-anchor="middle" font-size="11.2" font-weight="800" fill="#BE185D">${stats.houseOwned} décos • ${stats.trophyCount} 🏆</text>
-    </g>
-  </svg>`;
+  const petName = hasPet ? getPetCustom(petId).name : "Ton coach";
+  const prefix = hasPet ? `🐾 ${petName} : ` : "🦉 Coach : ";
+  const act = getNextPedagogicalAction();
+  return `${prefix}${act.message}`;
 }
 
-function renderWorldMapHeroAndMap() {
+function _getHouseLessonsProgress() {
+  const lessonsArr = (typeof LESSONS_DATA !== "undefined" && LESSONS_DATA && Array.isArray(LESSONS_DATA.lessons))
+    ? LESSONS_DATA.lessons
+    : [];
+  const totalLessons = lessonsArr.length || 24;
+  const completedMap = (typeof state !== "undefined" && state && state.completedLessons) ? state.completedLessons : {};
+  const doneLessons = lessonsArr.length
+    ? lessonsArr.filter((l) => Boolean(completedMap[l.id])).length
+    : Object.values(completedMap).filter(Boolean).length;
+  return { doneLessons, totalLessons };
+}
+
+function renderCompassLocations(stats) {
+  const petId = state.avatar?.pet;
+  const petLabel = (petId && petId !== "pet-none") ? getPetCustom(petId).name : "Azuro";
+  const lessonProg = (stats && typeof stats.doneLessons === "number" && typeof stats.totalLessons === "number")
+    ? { doneLessons: stats.doneLessons, totalLessons: stats.totalLessons }
+    : _getHouseLessonsProgress();
+
+  const locations = [
+    {
+      id: "dictees", family: "dictees", emoji: "📖", title: "Port des Dictées",
+      sub: `${stats.totalMastered} / ${stats.totalWords} mots maîtrisés`,
+      pct: stats.totalWords ? Math.round((stats.totalMastered / stats.totalWords) * 100) : 0
+    },
+    {
+      id: "lessons", family: "learning", emoji: "📜", title: "Grimoire des Leçons",
+      sub: `${lessonProg.doneLessons} / ${lessonProg.totalLessons} leçons réussies`,
+      pct: lessonProg.totalLessons ? Math.min(100, Math.round((lessonProg.doneLessons / lessonProg.totalLessons) * 100)) : 0
+    },
+    {
+      id: "homophones", family: "learning", emoji: "🎯", title: "Dojo Homophones",
+      sub: `${stats.hBelts} / 11 ceintures`,
+      pct: Math.round((stats.hBelts / 11) * 100)
+    },
+    {
+      id: "conjugaison", family: "learning", emoji: "⚡", title: "Tour Conjugaison",
+      sub: `${stats.cBelts} / 11 ceintures`,
+      pct: Math.round((stats.cBelts / 11) * 100)
+    },
+    {
+      id: "grammaire", family: "learning", emoji: "🔍", title: "Château Grammaire",
+      sub: `${stats.gBelts} / 11 ceintures`,
+      pct: Math.round((stats.gBelts / 11) * 100)
+    },
+    {
+      id: "house", family: "universe", emoji: "🏡", title: "Ma Maison",
+      sub: `${stats.houseOwned} décos • ${stats.trophyCount} 🏆`,
+      pct: Math.min(100, Math.round((stats.trophyCount / Math.max(1, stats.totalTrophies)) * 100))
+    },
+    {
+      id: "avatar", family: "universe", emoji: "🛍️", title: "Avatar & Familiers",
+      sub: `Tenues & Studio (${petLabel})`,
+      pct: Math.min(100, Object.keys(state.ownedItems || {}).length * 10)
+    }
+  ];
+
+  const el = document.getElementById("compass-grid");
+  if (!el) return;
+  el.innerHTML = "";
+  locations.forEach((loc) => {
+    const card = document.createElement("div");
+    card.className = `compass-card family-${loc.family}`;
+    card.innerHTML = `
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div style="font-size:1.75rem; line-height:1;">${loc.emoji}</div>
+        <div style="min-width:0; flex:1;">
+          <strong style="display:block; font-size:0.95rem;">${escHtml(loc.title)}</strong>
+          <span class="subtle-note">${escHtml(loc.sub)}</span>
+        </div>
+      </div>
+      <div class="progress-bar" style="height:8px;"><div class="progress-fill" style="width:${loc.pct}%"></div></div>
+      <div class="chips-row" style="justify-content:space-between;">
+        <button type="button" class="btn btn-primary btn-sm js-compass-enter">Entrer →</button>
+        <button type="button" class="btn btn-soft btn-sm js-compass-tp" title="Aller devant le bâtiment">🚶 Y aller</button>
+      </div>
+    `;
+    card.querySelector(".js-compass-enter").addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfx.tap();
+      if (typeof closeModal === "function") closeModal("modal-compass");
+      if (typeof enterLandmark === "function") enterLandmark(loc.id);
+    });
+    card.querySelector(".js-compass-tp").addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfx.tap();
+      if (typeof closeModal === "function") closeModal("modal-compass");
+      if (typeof showScreen === "function") showScreen("screen-map");
+      if (typeof World25D !== "undefined") {
+        if (typeof World25D.setSceneMode === "function") World25D.setSceneMode("world");
+        if (typeof World25D.teleportToLandmark === "function") World25D.teleportToLandmark(loc.id);
+      }
+      renderHouseBarVisibility();
+    });
+    card.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof closeModal === "function") closeModal("modal-compass");
+      if (typeof enterLandmark === "function") enterLandmark(loc.id);
+    });
+    el.appendChild(card);
+  });
+}
+
+function switchParcoursTab(tabKey = "todo") {
+  activeParcoursTab = ["todo", "belts", "badges"].includes(tabKey) ? tabKey : "todo";
+  document.querySelectorAll("#parcours-tabs [data-parcours-tab]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.parcoursTab === activeParcoursTab);
+  });
+  const pTodo = document.getElementById("parcours-pane-todo");
+  const pBelts = document.getElementById("parcours-pane-belts");
+  const pBadges = document.getElementById("parcours-pane-badges");
+  if (pTodo) pTodo.classList.toggle("hidden", activeParcoursTab !== "todo");
+  if (pBelts) pBelts.classList.toggle("hidden", activeParcoursTab !== "belts");
+  if (pBadges) pBadges.classList.toggle("hidden", activeParcoursTab !== "badges");
+}
+
+function renderParcoursModal() {
+  if (typeof state === "undefined" || !state) return;
+  switchParcoursTab(activeParcoursTab);
+
+  const discs = [
+    { key: "homophones", label: "🎯 Homophones", short: "Homophones", pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null },
+    { key: "conjugaison", label: "⚡ Conjugaison", short: "Conjugaison", pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null },
+    { key: "grammaire", label: "🔍 Grammaire", short: "Grammaire", pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null }
+  ];
+  const lists = (typeof allLists === "function") ? allLists() : [];
+  const lessons = (typeof LESSONS_DATA !== "undefined" && Array.isArray(LESSONS_DATA.lessons)) ? LESSONS_DATA.lessons : [];
+
+  const inProgressItems = [];
+  const todoItems = [];
+
+  // A. Belts in progress vs next unstarted belt per discipline
+  discs.forEach((d) => {
+    const belts = d.pack?.belts || [];
+    let addedNextTodo = false;
+    belts.forEach((b) => {
+      const bp = state.beltsProgress?.[b.id];
+      const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
+      const isPassed = Boolean(bp?.passed);
+      const isStarted = !isPassed && Boolean(bp && (bp.trained || perf > 0 || bp.practiced || bp.trainedPassed || bp.practicePassed));
+      if (isStarted) {
+        let sub = "";
+        let pct = 15;
+        let pillCls = "is-progress";
+        let pillTxt = `⏳ En cours (${perf}/3)`;
+        if (bp.practicePassed) {
+          sub = "Défi Pratique validé ! Il ne reste plus que l'Examen de ceinture 🥋.";
+          pct = 85;
+          pillCls = "is-ready";
+          pillTxt = "🥋 Examen prêt !";
+        } else if (perf >= 3 || bp.trainedPassed) {
+          sub = "Tes 3 cartes sont validées ! Réussis le Défi Pratique (8/10) pour ouvrir l'examen.";
+          pct = 60;
+          pillCls = "is-ready";
+          pillTxt = "⚡ Défi prêt !";
+        } else {
+          const left = Math.max(1, 3 - perf);
+          sub = `Étape 1/3 • Encore ${left} carte${left > 1 ? "s" : ""} sans faute (5/5), puis Défi et Examen.`;
+          pct = Math.max(12, Math.round((perf / 3) * 50));
+        }
+        inProgressItems.push({
+          title: `${d.short} • ${b.label}`,
+          sub,
+          pct,
+          pillCls,
+          pillTxt,
+          cta: "▶ Continuer",
+          onClick: () => {
+            if (typeof closeModal === "function") closeModal("modal-quests");
+            if (typeof openBeltMap === "function") openBeltMap(d.key);
+            if (typeof openBeltMissionModal === "function") openBeltMissionModal(d.key, b);
+          }
+        });
+      } else if (!isPassed && !addedNextTodo) {
+        addedNextTodo = true;
+        todoItems.push({
+          title: `${d.short} • ${b.label}`,
+          sub: `${b.shortTitle || "Nouvelle ceinture"} — 3 cartes sans faute → Défi → Examen.`,
+          pct: 0,
+          pillCls: "is-new",
+          pillTxt: "🆕 À commencer",
+          cta: "▶ Commencer",
+          onClick: () => {
+            if (typeof closeModal === "function") closeModal("modal-quests");
+            if (typeof openBeltMap === "function") openBeltMap(d.key);
+            if (typeof openBeltMissionModal === "function") openBeltMissionModal(d.key, b);
+          }
+        });
+      }
+    });
+  });
+
+  // B. Dictées in progress vs next unstarted dictées
+  let todoDicteesAdded = 0;
+  lists.forEach((l) => {
+    const meta = getListNextStepMeta(l, state);
+    const shortLbl = getListShortLabel(l);
+    if (!meta.listComplete && meta.isStarted) {
+      const pct = meta.total > 0
+        ? (meta.masteredCount > 0 ? Math.round((meta.masteredCount / meta.total) * 100) : Math.max(8, Math.round((meta.seenCount / meta.total) * 28)))
+        : 10;
+      inProgressItems.push({
+        title: `${l.emoji || "📖"} ${shortLbl ? shortLbl + " — " : ""}${l.title}`,
+        sub: `${meta.masteredCount} / ${meta.total} mots maîtrisés • Prochaine étape : ${meta.nextStep.label}`,
+        pct,
+        pillCls: "is-progress",
+        pillTxt: "⏳ En cours",
+        cta: "▶ Continuer",
+        onClick: () => {
+          if (typeof closeModal === "function") closeModal("modal-quests");
+          if (typeof openDicteeList === "function") openDicteeList(l.id);
+        }
+      });
+    } else if (!meta.listComplete && !meta.isStarted && todoDicteesAdded < 2) {
+      todoDicteesAdded++;
+      todoItems.push({
+        title: `${l.emoji || "📖"} ${shortLbl ? shortLbl + " — " : ""}${l.title}`,
+        sub: `Voyage de ${meta.total} mots • Commence au Niveau 1 (mots en gras).`,
+        pct: 0,
+        pillCls: "is-new",
+        pillTxt: "🆕 Pas commencée",
+        cta: "▶ Commencer",
+        onClick: () => {
+          if (typeof closeModal === "function") closeModal("modal-quests");
+          if (typeof openDicteeList === "function") openDicteeList(l.id);
+        }
+      });
+    }
+  });
+
+  // C. Lessons opened without validated quiz + next unstarted lessons
+  let todoLessonsAdded = 0;
+  lessons.forEach((les) => {
+    const isDone = Boolean(state.completedLessons?.[les.id]);
+    const isOpened = Boolean(state.openedLessons?.[les.id]);
+    if (!isDone && isOpened) {
+      inProgressItems.push({
+        title: `📜 ${les.code || les.id} — ${les.title}`,
+        sub: "Fiche déjà lue ! Réussis 2 / 3 au mini-quiz pour la valider (+10 🪙, +15 XP).",
+        pct: 50,
+        pillCls: "is-progress",
+        pillTxt: "👀 Quiz à faire",
+        cta: "▶ Passer le quiz",
+        onClick: () => {
+          if (typeof closeModal === "function") closeModal("modal-quests");
+          if (typeof openLessonsScreen === "function") openLessonsScreen(les.id);
+        }
+      });
+    } else if (!isDone && !isOpened && todoLessonsAdded < 2) {
+      todoLessonsAdded++;
+      todoItems.push({
+        title: `📜 ${les.code || les.id} — ${les.title}`,
+        sub: "Lis la règle et réussis le mini-quiz (2 / 3) pour gagner +10 🪙 et +15 XP.",
+        pct: 0,
+        pillCls: "is-new",
+        pillTxt: "🆕 Nouvelle",
+        cta: "▶ Commencer",
+        onClick: () => {
+          if (typeof closeModal === "function") closeModal("modal-quests");
+          if (typeof openLessonsScreen === "function") openLessonsScreen(les.id);
+        }
+      });
+    }
+  });
+
+  const renderCardList = (elId, arr, emptyMsg) => {
+    const box = document.getElementById(elId);
+    if (!box) return;
+    box.innerHTML = "";
+    if (!arr.length) {
+      box.innerHTML = `<div class="subtle-note" style="grid-column:1/-1; padding:6px 2px;">${escHtml(emptyMsg)}</div>`;
+      return;
+    }
+    arr.forEach((item) => {
+      const card = document.createElement("div");
+      const cardTone = item.pillCls === "is-ready" ? "is-ready" : item.pillCls === "is-progress" ? "is-progress" : "";
+      card.className = `parcours-item-card ${cardTone}`.trim();
+      card.innerHTML = `
+        <div class="parcours-item-head">
+          <div class="parcours-item-title">${escHtml(item.title)}</div>
+          <span class="state-pill ${item.pillCls}">${escHtml(item.pillTxt)}</span>
+        </div>
+        <div class="parcours-item-sub">${escHtml(item.sub)}</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${item.pct}%"></div></div>
+        <div class="parcours-item-foot">
+          <span class="subtle-note">${item.pct}%</span>
+          <button type="button" class="btn ${item.pillCls === "is-new" ? "btn-soft" : "btn-primary"} btn-sm js-parcours-go">${escHtml(item.cta)}</button>
+        </div>
+      `;
+      card.querySelector(".js-parcours-go").addEventListener("click", () => {
+        sfx.tap();
+        item.onClick();
+      });
+      box.appendChild(card);
+    });
+  };
+
+  renderCardList(
+    "parcours-in-progress-list",
+    inProgressItems,
+    "Aucune activité en cours pour l'instant — choisis une nouvelle étape ci-dessous !"
+  );
+  renderCardList(
+    "parcours-todo-list",
+    todoItems,
+    "🎉 Bravo ! Tu as déjà exploré toutes les étapes proposées !"
+  );
+
+  // Tab 2: 33 Belts Rack
+  const rack = document.getElementById("parcours-belts-rack");
+  const beltsSum = document.getElementById("parcours-belts-summary");
+  const totalBeltsEarned = discs.reduce((acc, d) => acc + (typeof countEarnedBelts === "function" ? countEarnedBelts(d.key) : 0), 0);
+  if (beltsSum) {
+    beltsSum.textContent = `${totalBeltsEarned} / 33 ceintures obtenues — clique sur n'importe quelle ceinture pour t'entraîner ou passer l'examen.`;
+  }
+  if (rack) {
+    rack.innerHTML = "";
+    discs.forEach((d) => {
+      const earnedDisc = typeof countEarnedBelts === "function" ? countEarnedBelts(d.key) : 0;
+      const row = document.createElement("div");
+      row.className = "dojo-rack-row";
+      row.innerHTML = `<strong style="font-size:0.95rem;">${d.label} (${earnedDisc} / 11)</strong>`;
+      const grid = document.createElement("div");
+      grid.className = "dojo-belts-grid";
+      (d.pack?.belts || []).forEach((b) => {
+        const bp = state.beltsProgress?.[b.id];
+        const earned = Boolean(bp?.passed);
+        const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
+        const started = !earned && Boolean(bp && (bp.trained || perf > 0 || bp.practiced || bp.trainedPassed || bp.practicePassed));
+        const icon = earned ? "✅" : started ? "⏳" : "🆕";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `dojo-belt-btn ${earned ? "earned" : ""}`;
+        btn.innerHTML = `<div style="width:48px; height:30px;">${renderBeltSvg(b.belt, earned)}</div><span>${icon} ${escHtml(b.belt.replace("-", " "))}</span>`;
+        btn.addEventListener("click", () => {
+          sfx.tap();
+          if (typeof closeModal === "function") closeModal("modal-quests");
+          if (typeof openBeltMap === "function") openBeltMap(d.key);
+          if (typeof openBeltMissionModal === "function") openBeltMissionModal(d.key, b);
+        });
+        grid.appendChild(btn);
+      });
+      row.appendChild(grid);
+      rack.appendChild(row);
+    });
+  }
+
+  // Tab 3: Badges & Trophies
+  if (typeof checkBadges === "function") checkBadges();
+  const trCount = Object.keys(state.unlockedTrophies || {}).length;
+  const totalTr = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 23;
+  const trSum = document.getElementById("parcours-trophies-summary");
+  const badgesList = (typeof BADGES_DEF !== "undefined" && Array.isArray(BADGES_DEF)) ? BADGES_DEF : [];
+  const unlockedBadgesCount = badgesList.filter((b) => Boolean(state.unlockedBadges?.[b.id])).length;
+  if (trSum) {
+    trSum.textContent = `🏅 ${unlockedBadgesCount} / ${badgesList.length} badges d'aventure • 🏆 ${trCount} / ${totalTr} trophées exposés dans ta Maison`;
+  }
+  const bGrid = document.getElementById("parcours-badges-grid");
+  if (bGrid) {
+    bGrid.innerHTML = "";
+    badgesList.forEach((b) => {
+      const unlocked = Boolean(state.unlockedBadges?.[b.id]);
+      const tile = document.createElement("div");
+      tile.className = `badge-tile ${unlocked ? "unlocked" : ""}`;
+      tile.innerHTML = `<div class="badge-emoji">${b.emoji}</div><div class="badge-title">${escHtml(b.title)}</div><div class="badge-desc">${escHtml(b.desc)}</div>`;
+      bGrid.appendChild(tile);
+    });
+  }
+}
+
+function renderWorldHudMeta() {
   if (typeof updateTopbar === "function") updateTopbar();
-
-  const avEl = document.getElementById("map-hero-avatar");
-  if (avEl) avEl.innerHTML = renderAvatarSvg(state.avatar, 92);
-
-  const nameEl = document.getElementById("map-hero-name");
-  if (nameEl) nameEl.textContent = `Bonjour, ${state.heroName || "Exploratrice"} !`;
-
-  const rankEl = document.getElementById("map-hero-rank");
-  if (rankEl && typeof getExplorerRank === "function") rankEl.textContent = getExplorerRank();
-
-  const lvlInfo = (typeof getHeroLevelInfo === "function")
-    ? getHeroLevelInfo()
-    : { level: state.level || 1, xpInLevel: 0, xpForNext: 100, pct: 0 };
-  const curXp = lvlInfo.xpInLevel ?? lvlInfo.currentXp ?? lvlInfo.xpIntoLevel ?? 0;
-  const nextXp = lvlInfo.xpForNext ?? lvlInfo.nextXp ?? lvlInfo.xpNeeded ?? 100;
-  const xpPct = lvlInfo.pct ?? (nextXp ? Math.min(100, Math.round((curXp / nextXp) * 100)) : 0);
-
-  const lvlBadge = document.getElementById("map-level-badge");
-  if (lvlBadge) lvlBadge.textContent = `Niv. ${lvlInfo.level || 1}`;
-  const xpText = document.getElementById("map-xp-text");
-  if (xpText) xpText.textContent = `${curXp} / ${nextXp} XP`;
-  const xpFill = document.getElementById("map-xp-fill");
-  if (xpFill) xpFill.style.width = `${xpPct}%`;
+  if (typeof state === "undefined" || !state) return;
 
   const lists = (typeof allLists === "function") ? allLists() : [];
   const totalMastered = Object.keys(state.mastered || {}).length;
@@ -409,6 +982,68 @@ function renderWorldMapHeroAndMap() {
   const totalTrophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 23;
   const houseOwned = Object.keys(state.ownedHouseItems || {}).length;
 
+  const coachText = buildCoachAdviceText();
+  const hudCoach = document.getElementById("hud-coach-pill");
+  if (hudCoach) hudCoach.innerHTML = `<span>${escHtml(coachText)}</span> <span class="hud-coach-go">Y aller →</span>`;
+
+  const wishMini = document.getElementById("hud-wishlist-mini");
+  if (wishMini) {
+    const wishIt = state.wishlistItemId ? getAnyCatalogItem(state.wishlistItemId) : null;
+    if (!wishIt || isCatalogItemOwned(wishIt)) {
+      if (state.wishlistItemId) {
+        state.wishlistItemId = null;
+        if (typeof saveState === "function") saveState();
+      }
+      wishMini.classList.add("hidden");
+      wishMini.innerHTML = "";
+    } else {
+      const needC = wishIt.coins || 0;
+      const needG = wishIt.gems || 0;
+      const haveC = state.coins || 0;
+      const haveG = state.gems || 0;
+      const ready = haveC >= needC && haveG >= needG;
+      const totalW = needC + needG * 60;
+      const haveW = Math.min(needC, haveC) + Math.min(needG, haveG) * 60;
+      const pct = totalW > 0 ? Math.min(100, Math.round((haveW / totalW) * 100)) : 100;
+      wishMini.classList.remove("hidden");
+      wishMini.classList.toggle("ready", ready);
+      wishMini.innerHTML = `
+        <div>⭐ <strong>${escHtml(wishIt.name)}</strong> ${ready ? "— Prêt 🛒" : `(${pct}%)`}</div>
+        <div class="progress-bar" style="height:6px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+      `;
+    }
+  }
+
+  const dq = state.dailyQuest || { target: 10, progress: 0, claimed: false };
+  const wq = state.weeklyQuest || { target: 5, progress: 0, claimed: false };
+  const canClaimQuest = (!dq.claimed && dq.progress >= dq.target) || (!wq.claimed && wq.progress >= wq.target);
+  const qDot = document.getElementById("hud-quests-dot");
+  if (qDot) qDot.classList.toggle("hidden", !canClaimQuest);
+
+  // Quests Modal content
+  const avEl = document.getElementById("map-hero-avatar");
+  if (avEl) avEl.innerHTML = renderAvatarSvg(state.avatar, 84);
+
+  const nameEl = document.getElementById("map-hero-name");
+  if (nameEl) nameEl.textContent = `Bonjour, ${state.heroName || "Exploratrice"} !`;
+
+  const rankEl = document.getElementById("map-hero-rank");
+  if (rankEl && typeof getExplorerRank === "function") rankEl.textContent = getExplorerRank();
+
+  const lvlInfo = (typeof getHeroLevelInfo === "function")
+    ? getHeroLevelInfo()
+    : { level: state.level || 1, xpInLevel: 0, xpForNext: 100, pct: 0 };
+  const curXp = lvlInfo.xpInLevel ?? lvlInfo.currentXp ?? 0;
+  const nextXp = lvlInfo.xpForNext ?? lvlInfo.nextXp ?? 100;
+  const xpPct = lvlInfo.pct ?? (nextXp ? Math.min(100, Math.round((curXp / nextXp) * 100)) : 0);
+
+  const lvlBadge = document.getElementById("map-level-badge");
+  if (lvlBadge) lvlBadge.textContent = `⭐ Niveau ${lvlInfo.level || 1}`;
+  const xpText = document.getElementById("map-xp-text");
+  if (xpText) xpText.textContent = `${curXp} / ${nextXp} XP`;
+  const xpFill = document.getElementById("map-xp-fill");
+  if (xpFill) xpFill.style.width = `${xpPct}%`;
+
   const statsEl = document.getElementById("map-stats-summary");
   if (statsEl) {
     statsEl.textContent = `${totalBelts} / 33 ceintures • ${totalMastered} / ${totalWords} mots • ${trophyCount} / ${totalTrophies} trophées`;
@@ -418,18 +1053,14 @@ function renderWorldMapHeroAndMap() {
   const streakEl = document.getElementById("map-day-streak");
   if (streakEl) {
     const cnt = streakDays.count || 0;
-    streakEl.textContent = cnt > 0
-      ? `🔥 ${cnt} jour${cnt > 1 ? "s" : ""} de suite`
-      : "🌱 1re journée d'aventure";
+    streakEl.textContent = cnt > 0 ? `🔥 ${cnt} jour${cnt > 1 ? "s" : ""} de suite` : "🌱 1re journée d'aventure";
   }
 
   const coachEl = document.getElementById("map-coach-bubble");
-  if (coachEl) coachEl.textContent = buildCoachAdviceText();
+  if (coachEl) coachEl.textContent = coachText;
 
   renderWishlistBanner("map-wishlist-wrap");
 
-  // Daily Quest
-  const dq = state.dailyQuest || { target: 10, progress: 0, claimed: false };
   const dqPct = dq.target ? Math.min(100, Math.round((dq.progress / dq.target) * 100)) : 0;
   const dqTxt = document.getElementById("dq-progress-text");
   if (dqTxt) dqTxt.textContent = dq.claimed ? "Coffre du jour récupéré ✅" : `${dq.progress} / ${dq.target} bonnes réponses`;
@@ -438,8 +1069,6 @@ function renderWorldMapHeroAndMap() {
   const dqBtn = document.getElementById("dq-claim-btn");
   if (dqBtn) dqBtn.classList.toggle("hidden", dq.claimed || dq.progress < dq.target);
 
-  // Weekly Quest
-  const wq = state.weeklyQuest || { target: 5, progress: 0, claimed: false };
   const wqPct = wq.target ? Math.min(100, Math.round((wq.progress / wq.target) * 100)) : 0;
   const wqTxt = document.getElementById("wq-progress-text");
   if (wqTxt) wqTxt.textContent = wq.claimed ? "Grand coffre de la semaine ouvert ✅" : `${wq.progress} / ${wq.target} sessions terminées`;
@@ -448,627 +1077,833 @@ function renderWorldMapHeroAndMap() {
   const wqBtn = document.getElementById("wq-claim-btn");
   if (wqBtn) wqBtn.classList.toggle("hidden", wq.claimed || wq.progress < wq.target);
 
-  // Interactive World Map SVG
-  const stageEl = document.getElementById("world-map-stage");
-  if (stageEl) {
-    stageEl.innerHTML = renderWorldMapSvgHtml({
-      totalMastered, totalWords, hBelts, cBelts, gBelts, houseOwned, trophyCount
-    });
-    stageEl.querySelectorAll(".map-island-node").forEach((node) => {
-      const go = () => {
-        sfx.tap();
-        const tgt = node.dataset.mapTarget;
-        if (tgt === "dictees") { renderDicteesHome(); showScreen("screen-dictees"); }
-        else if (tgt === "house") { renderHouseScreen(); showScreen("screen-house"); }
-        else if (tgt) openBeltMap(tgt);
-      };
-      node.addEventListener("click", go);
-      node.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          go();
-        }
-      });
-    });
-  }
-
-  // Compact Complementary Kingdom Cards
-  const kMap = document.getElementById("kingdoms-map");
-  if (!kMap) return;
-  kMap.innerHTML = "";
-
-  const kingdoms = [
-    {
-      id: "dictees", cls: "k-dictees", emoji: "📖", title: "Île des Dictées",
-      sub: `${lists.length} voyages • ${totalWords} mots`,
-      desc: "Apprends chaque fiche étape par étape et collectionne les monuments !",
-      stat: `${totalMastered} / ${totalWords} mots maîtrisés`,
-      pct: totalWords ? Math.round((totalMastered / totalWords) * 100) : 0,
-      action: () => { renderDicteesHome(); showScreen("screen-dictees"); }
-    },
-    {
-      id: "homophones", cls: "k-homo", emoji: "🎯", title: "Dojo des Homophones",
-      sub: "11 ceintures • Charivari",
-      desc: "Déjoue et/est, a/à, on/ont, ses/ces, leur/leurs… jusqu'à la ceinture noire !",
-      stat: `${hBelts} / 11 ceintures`,
-      pct: Math.round((hBelts / 11) * 100),
-      pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null,
-      action: () => openBeltMap("homophones")
-    },
-    {
-      id: "conjugaison", cls: "k-conj", emoji: "⚡", title: "Montagne de la Conjugaison",
-      sub: "11 ceintures • Charivari",
-      desc: "Présent, imparfait, futur, passé composé, passé simple et conditionnel !",
-      stat: `${cBelts} / 11 ceintures`,
-      pct: Math.round((cBelts / 11) * 100),
-      pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null,
-      action: () => openBeltMap("conjugaison")
-    },
-    {
-      id: "grammaire", cls: "k-gram", emoji: "🔍", title: "Citadelle de la Grammaire",
-      sub: "11 ceintures • Charivari",
-      desc: "Verbes, sujets, natures, COD/COI, attributs et adverbes dans la phrase !",
-      stat: `${gBelts} / 11 ceintures`,
-      pct: Math.round((gBelts / 11) * 100),
-      pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null,
-      action: () => openBeltMap("grammaire")
-    }
-  ];
-
-  kingdoms.forEach((k) => {
-    const card = document.createElement("div");
-    card.className = `kingdom-card ${k.cls}`;
-    let beltDotsHtml = "";
-    if (k.pack && Array.isArray(k.pack.belts)) {
-      beltDotsHtml = `<div class="kingdom-belts-preview">${k.pack.belts.map((b) => {
-        const pal = BELT_PALETTE[b.belt] || BELT_PALETTE.blanche;
-        const earned = Boolean(state.beltsProgress?.[b.id]?.passed);
-        return `<span class="belt-dot ${earned ? "earned" : ""}" style="background:${pal.fill};" title="${escHtml(b.label)}"></span>`;
-      }).join("")}</div>`;
-    }
-    card.innerHTML = `
-      <div class="kingdom-head">
-        <div class="kingdom-badge">${k.emoji}</div>
-        <div>
-          <div class="list-num-pill">${escHtml(k.sub)}</div>
-          <h3 style="margin:0; font-size:1.12rem; font-weight:900;">${escHtml(k.title)}</h3>
-        </div>
-      </div>
-      <p style="margin:0; font-size:0.86rem; color:var(--ink-muted); font-weight:650;">${escHtml(k.desc)}</p>
-      ${beltDotsHtml}
-      <div class="progress-wrap">
-        <div class="progress-meta"><span>${escHtml(k.stat)}</span><span>${k.pct}%</span></div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${k.pct}%"></div></div>
-      </div>
-      <div style="display:flex; justify-content:flex-end;">
-        <span class="btn btn-primary btn-sm">Explorer →</span>
-      </div>
-    `;
-    card.addEventListener("click", () => { sfx.tap(); k.action(); });
-    kMap.appendChild(card);
+  const lessonProg = _getHouseLessonsProgress();
+  renderCompassLocations({
+    totalMastered, totalWords, hBelts, cBelts, gBelts, totalBelts, houseOwned, trophyCount, totalTrophies,
+    doneLessons: lessonProg.doneLessons, totalLessons: lessonProg.totalLessons
   });
+  renderParcoursModal();
+}
+
+function renderWorldMapHeroAndMap() {
+  renderWorldHudMeta();
 }
 
 /* =========================================================================
-   MA MAISON (INTERACTIVE & CONTEMPLATIVE SVG ROOM)
+   PER-ROOM SLOTS & UNLOCK LOGIC
    ========================================================================= */
+function ensureHouseRoomSlots() {
+  if (typeof state === "undefined" || !state) return {};
+  state.house = state.house || {};
+  const defaults = {
+    salon: { wall_left: null, wall_right: null, floor_left: "furn-coussin-lecture", floor_center: "furn-tapis-nuage", floor_right: null, pet_spot: null, decor_front: null },
+    chambre: { wall_left: null, floor_center: null, room_bed: null, room_desk: null, decor_front: null },
+    trophies: { decor_front: null },
+    jardin: { floor_left: null, wall_right: null, pet_spot: "furn-panier-douillet" }
+  };
+  if (!state.house.roomSlots || typeof state.house.roomSlots !== "object") {
+    state.house.roomSlots = {};
+  }
+  Object.keys(defaults).forEach((rm) => {
+    state.house.roomSlots[rm] = Object.assign({}, defaults[rm], state.house.roomSlots[rm] || {});
+  });
+  state.house.flips = state.house.flips || {};
+  return state.house.roomSlots;
+}
+
+function getRoomSlotItem(roomId, slotKey) {
+  const rs = ensureHouseRoomSlots();
+  return (rs[roomId] && rs[roomId][slotKey]) ? rs[roomId][slotKey] : null;
+}
+
+function setRoomSlotItem(roomId, slotKey, itemId) {
+  const rs = ensureHouseRoomSlots();
+  if (!rs[roomId]) rs[roomId] = {};
+  rs[roomId][slotKey] = itemId || null;
+}
+
 function isHouseItemEquipped(it) {
   if (!it || typeof state === "undefined" || !state.house) return false;
   const h = state.house;
   if (it.slot === "wall") return h.wall === it.id;
   if (it.slot === "floor") return h.floor === it.id;
   if (it.slot === "window") return h.window === it.id;
-  return Boolean(h.slots && h.slots[it.slot] === it.id);
+  const roomId = it.room || "salon";
+  return getRoomSlotItem(roomId, it.slot) === it.id;
 }
 
-function renderHouseWindowSvg(winId) {
-  let sky = `<rect x="272" y="52" width="154" height="122" fill="#BAE6FD"/>
-    <circle cx="394" cy="80" r="14" fill="#FDE047"/>
-    <path d="M272 146 Q320 128 365 144 T426 142 L426 174 L272 174 Z" fill="#86EFAC"/>
-    <circle cx="305" cy="136" r="14" fill="#22C55E"/><circle cx="320" cy="130" r="12" fill="#4ADE80"/>`;
-  if (winId === "win-mer") {
-    sky = `<rect x="272" y="52" width="154" height="122" fill="#7DD3FC"/>
-      <circle cx="310" cy="78" r="12" fill="#FEF08A"/>
-      <path d="M272 130 Q340 120 426 130 L426 174 L272 174 Z" fill="#0284C7"/>
-      <path d="M350 130 L382 130 L376 138 L356 138 Z" fill="#B45309"/>
-      <polygon points="365,129 365,103 382,126" fill="#FFFFFF"/>`;
-  } else if (winId === "win-montagne") {
-    sky = `<rect x="272" y="52" width="154" height="122" fill="#E0F2FE"/>
-      <polygon points="274,174 322,94 372,174" fill="#64748B"/>
-      <polygon points="308,117 322,94 336,117" fill="#FFFFFF"/>
-      <polygon points="334,174 384,86 426,174" fill="#475569"/>
-      <polygon points="369,112 384,86 400,112" fill="#FFFFFF"/>`;
-  } else if (winId === "win-galaxie") {
-    sky = `<rect x="272" y="52" width="154" height="122" fill="#0F172A"/>
-      <circle cx="390" cy="78" r="13" fill="#FEF08A"/>
-      <circle cx="395" cy="74" r="11" fill="#0F172A"/>
-      <circle cx="298" cy="74" r="2.2" fill="#FFF"/><circle cx="332" cy="95" r="2" fill="#FDE047"/>
-      <circle cx="355" cy="68" r="2.4" fill="#38BDF8"/><circle cx="312" cy="135" r="2" fill="#F472B6"/>
-      <line x1="296" y1="112" x2="328" y2="96" stroke="#FEF08A" stroke-width="2" stroke-linecap="round"/>`;
+function getUnlockedHouseRooms() {
+  const st = (typeof state !== "undefined" && state) ? state : {};
+  const hasAnyBeltCard = Object.values(st.beltsProgress || {}).some((b) => b && (b.trained || (b.perfectCards || 0) > 0 || b.passed));
+  const hasAnyBelt = Object.values(st.beltsProgress || {}).some((b) => b && b.passed);
+  const hasAnyDictee = Object.values(st.listSteps || {}).some((s) => s && s.dictation);
+  const hasPet = (st.avatar?.pet && st.avatar.pet !== "pet-none")
+    || Object.keys(st.ownedItems || {}).some((id) => id.startsWith("pet-") && id !== "pet-none");
+  return {
+    salon: true,
+    chambre: Boolean((st.xp || 0) >= 15 || hasAnyBeltCard),
+    trophies: Boolean(Object.keys(st.unlockedTrophies || {}).length > 0 || hasAnyBelt || hasAnyDictee),
+    jardin: Boolean((st.level || 1) >= 2 || hasPet)
+  };
+}
+
+function renderHouseBarVisibility() {
+  const isHouseMode = typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function"
+    ? World25D.getSceneMode() === "house"
+    : false;
+  const houseBar = document.getElementById("hud-house-bar");
+  const worldStage = document.getElementById("world-25d-stage");
+  const worldLayer = document.querySelector(".hud-world-layer");
+  if (houseBar) houseBar.classList.toggle("hidden", !isHouseMode);
+  if (worldStage) worldStage.classList.toggle("hidden", isHouseMode);
+  if (worldLayer) worldLayer.classList.toggle("hidden", isHouseMode);
+  if (!isHouseMode && houseAnimRaf) {
+    cancelAnimationFrame(houseAnimRaf);
+    houseAnimRaf = 0;
   }
+}
+
+/* =========================================================================
+   2.5D DOLLHOUSE RENDERER (920x500 ULTRA-SMOOTH VECTOR ARCHITECTURE & 41 ITEMS)
+   ========================================================================= */
+function renderHouseWindowSvg(winId, x = 370, y = 58, w = 180, h = 142) {
+  let sky = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#D6ECEB"/>
+    <circle cx="${x + w - 34}" cy="${y + 32}" r="16" fill="#F5DE8A"/>
+    <path d="M${x} ${y + h - 30} Q${x + w * 0.35} ${y + h - 50} ${x + w * 0.68} ${y + h - 32} T${x + w} ${y + h - 34} L${x + w} ${y + h} L${x} ${y + h} Z" fill="#A7C4A0"/>
+    <circle cx="${x + 36}" cy="${y + h - 42}" r="16" fill="#2F6E5D"/><circle cx="${x + 54}" cy="${y + h - 48}" r="14" fill="#5D997D"/>`;
+  if (winId === "win-mer") {
+    sky = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#BEE0E6"/>
+      <circle cx="${x + 40}" cy="${y + 30}" r="14" fill="#F6E39C"/>
+      <path d="M${x} ${y + h - 48} Q${x + w * 0.5} ${y + h - 58} ${x + w} ${y + h - 48} L${x + w} ${y + h} L${x} ${y + h} Z" fill="#1B7A8C"/>
+      <path d="M${x + w * 0.52} ${y + h - 48} L${x + w * 0.72} ${y + h - 48} L${x + w * 0.68} ${y + h - 38} L${x + w * 0.56} ${y + h - 38} Z" fill="#6D4C3D"/>
+      <polygon points="${x + w * 0.62},${y + h - 50} ${x + w * 0.62},${y + h - 82} ${x + w * 0.73},${y + h - 52}" fill="#FAF6EC"/>`;
+  } else if (winId === "win-montagne") {
+    sky = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#DCECE8"/>
+      <polygon points="${x + 4},${y + h} ${x + w * 0.36},${y + 44} ${x + w * 0.72},${y + h}" fill="#5F7E75"/>
+      <polygon points="${x + w * 0.26},${y + 72} ${x + w * 0.36},${y + 44} ${x + w * 0.46},${y + 72}" fill="#FAF6EC"/>
+      <polygon points="${x + w * 0.45},${y + h} ${x + w * 0.76},${y + 34} ${x + w},${y + h}" fill="#3E5C54"/>
+      <polygon points="${x + w * 0.66},${y + 66} ${x + w * 0.76},${y + 34} ${x + w * 0.86},${y + 66}" fill="#FAF6EC"/>`;
+  } else if (winId === "win-galaxie") {
+    sky = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#152825"/>
+      <circle cx="${x + w - 38}" cy="${y + 32}" r="15" fill="#F5DE8A"/>
+      <circle cx="${x + w - 32}" cy="${y + 27}" r="13" fill="#152825"/>
+      <circle cx="${x + 32}" cy="${y + 30}" r="2.5" fill="#FAF6EC"/><circle cx="${x + 70}" cy="${y + 52}" r="2.2" fill="#F5DE8A"/>
+      <circle cx="${x + 98}" cy="${y + 26}" r="2.6" fill="#6EC2D0"/><circle cx="${x + 48}" cy="${y + 92}" r="2.2" fill="#C89B3C"/>
+      <line x1="${x + 30}" y1="${y + 74}" x2="${x + 68}" y2="${y + 54}" stroke="#F5DE8A" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  const midX = x + w / 2;
+  const midY = y + h / 2;
   return `<g data-inspect-type="item" data-inspect-id="${escHtml(winId || "win-jardin")}" style="cursor:pointer;">
     ${sky}
-    <rect x="272" y="52" width="154" height="122" rx="6" fill="none" stroke="#FFFFFF" stroke-width="7"/>
-    <rect x="268" y="48" width="162" height="130" rx="8" fill="none" stroke="#94A3B8" stroke-width="2.5"/>
-    <line x1="349" y1="52" x2="349" y2="174" stroke="#FFFFFF" stroke-width="5"/>
-    <line x1="272" y1="116" x2="426" y2="116" stroke="#FFFFFF" stroke-width="5"/>
-    <path d="M268 48 L294 48 Q284 115 268 176 Z" fill="#F472B6" opacity="0.55"/>
-    <path d="M430 48 L404 48 Q414 115 430 176 Z" fill="#F472B6" opacity="0.55"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="none" stroke="#FAF6EC" stroke-width="8"/>
+    <rect x="${x - 4}" y="${y - 4}" width="${w + 8}" height="${h + 8}" rx="10" fill="none" stroke="#6D4C3D" stroke-width="3"/>
+    <rect x="${x - 1}" y="${y - 1}" width="${w + 2}" height="${h + 2}" rx="8" fill="none" stroke="#C89B3C" stroke-width="1.4"/>
+    <line x1="${midX}" y1="${y}" x2="${midX}" y2="${y + h}" stroke="#FAF6EC" stroke-width="5"/>
+    <line x1="${x}" y1="${midY}" x2="${x + w}" y2="${midY}" stroke="#FAF6EC" stroke-width="5"/>
+    <path d="M${x - 4} ${y - 4} L${x + 28} ${y - 4} Q${x + 15} ${midY} ${x - 4} ${y + h + 4} Z" fill="#8FB39D" opacity="0.72"/>
+    <path d="M${x + w + 4} ${y - 4} L${x + w - 28} ${y - 4} Q${x + w - 15} ${midY} ${x + w + 4} ${y + h + 4} Z" fill="#8FB39D" opacity="0.72"/>
+    <line x1="${x - 8}" y1="${y - 6}" x2="${x + w + 8}" y2="${y - 6}" stroke="#C89B3C" stroke-width="3" stroke-linecap="round"/>
   </g>`;
 }
 
-function renderHouseWallBeltsAndTrophiesSvg() {
+function renderDoorPortalSvg(roomTarget, x, y, label, unlocked = true, side = "left") {
+  const lockMsg = roomTarget === "chambre"
+    ? "🔒 Chambre verrouillée : réussis 1 carte d'entraînement ou atteins 15 XP !"
+    : roomTarget === "trophies"
+      ? "🔒 Salle des Trophées verrouillée : décroche 1 ceinture ou maîtrise 1 dictée !"
+      : "🔒 Jardin verrouillé : adopte 1 familier (45 🪙) ou atteins le Niveau 2 !";
+
+  const w = 74;
+  const h = 166;
+  const knobX = side === "left" ? x + w - 14 : x + 14;
+  const isGarden = roomTarget === "jardin";
+  const frameFill = unlocked ? (isGarden ? "#D4ECEB" : "#6D4C3D") : "#5A6B65";
+  const innerGlass = isGarden
+    ? `<rect x="${x + 10}" y="${y + 12}" width="${w - 20}" height="${h - 46}" rx="6" fill="#CBE6EA" stroke="#FAF6EC" stroke-width="2.5"/>
+       <path d="M${x + 10} ${y + h - 55} Q${x + w / 2} ${y + h - 72} ${x + w - 10} ${y + h - 55} L${x + w - 10} ${y + h - 34} L${x + 10} ${y + h - 34} Z" fill="#A7C4A0"/>`
+    : `<rect x="${x + 10}" y="${y + 14}" width="${w - 20}" height="54" rx="4" fill="rgba(250,246,236,0.12)" stroke="#C89B3C" stroke-width="1" stroke-opacity="0.45"/>
+       <rect x="${x + 10}" y="${y + 78}" width="${w - 20}" height="64" rx="4" fill="rgba(250,246,236,0.1)" stroke="#C89B3C" stroke-width="1" stroke-opacity="0.45"/>`;
+
+  return `<g data-door-room="${roomTarget}" data-door-unlocked="${unlocked ? "1" : "0"}" data-lock-msg="${escHtml(lockMsg)}" style="cursor:pointer;">
+    <rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 5}" rx="10" fill="#F1EADA" stroke="#6D4C3D" stroke-width="2.5"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${frameFill}" stroke="#4A3327" stroke-width="2"/>
+    ${innerGlass}
+    <circle cx="${knobX}" cy="${y + h * 0.56}" r="5" fill="#C89B3C" stroke="#6D4C3D" stroke-width="1.5"/>
+    <g transform="translate(${x + w / 2}, ${y - 16})">
+      <rect x="-44" y="-12" width="88" height="22" rx="10" fill="${unlocked ? "rgba(250,246,236,0.96)" : "rgba(28,43,39,0.92)"}" stroke="${unlocked ? "#2F6E5D" : "#C89B3C"}" stroke-width="1.8"/>
+      <text x="0" y="3" text-anchor="middle" font-size="11" font-weight="900" fill="${unlocked ? "#1C2B27" : "#F6DF90"}">${unlocked ? label : "🔒 " + label}</text>
+    </g>
+  </g>`;
+}
+
+function renderHouseSlotItemSvg(roomId, slotKey, itemId, flipped = false) {
+  if (!itemId) return "";
+  const anch = ROOM_SLOT_ANCHORS[roomId] && ROOM_SLOT_ANCHORS[roomId][slotKey];
+  if (!anch) return "";
+
+  const ax = anch.x;
+  const ay = anch.y;
+  const flipTransform = flipped ? `translate(${ax}, 0) scale(-1, 1) translate(${-ax}, 0)` : "";
+
+  // Draw item relative to center (0,0) around anchor (ax, ay) for crisp placement across all 4 rooms!
+  let shape = "";
+
+  // WALL ITEMS
+  if (itemId === "furn-carte-etoiles") {
+    shape = `<rect x="-66" y="-44" width="132" height="88" rx="8" fill="#182D29" stroke="#C89B3C" stroke-width="3.8"/>
+      <line x1="-42" y1="-18" x2="-12" y2="2" stroke="#F4D57A" stroke-width="1.8" stroke-dasharray="3 3"/>
+      <line x1="-12" y1="2" x2="18" y2="-20" stroke="#F4D57A" stroke-width="1.8" stroke-dasharray="3 3"/>
+      <line x1="18" y1="-20" x2="46" y2="12" stroke="#F4D57A" stroke-width="1.8" stroke-dasharray="3 3"/>
+      <circle cx="-42" cy="-18" r="4.5" fill="#F4D57A"/><circle cx="-12" cy="2" r="5" fill="#6EC2D0"/>
+      <circle cx="18" cy="-20" r="4.5" fill="#F4D57A"/><circle cx="46" cy="12" r="4.5" fill="#A7C4A0"/>`;
+  } else if (itemId === "furn-bibliotheque") {
+    shape = `<rect x="-62" y="-36" width="124" height="205" rx="7" fill="#6D4C3D" stroke="#4A3327" stroke-width="2.5"/>
+      <rect x="-52" y="-24" width="104" height="52" rx="3" fill="#8A6350"/>
+      <rect x="-52" y="40" width="104" height="52" rx="3" fill="#8A6350"/>
+      <rect x="-52" y="104" width="104" height="54" rx="3" fill="#8A6350"/>
+      <rect x="-46" y="-14" width="14" height="42" rx="2" fill="#B86B5E"/>
+      <rect x="-30" y="-8" width="12" height="36" rx="2" fill="#1B7A8C"/>
+      <rect x="-16" y="-16" width="15" height="44" rx="2" fill="#C89B3C"/>
+      <rect x="1" y="-6" width="13" height="34" rx="2" fill="#2F6E5D"/>
+      <rect x="-44" y="50" width="16" height="42" rx="2" fill="#65889E"/>
+      <rect x="-26" y="56" width="14" height="36" rx="2" fill="#C98A63"/>
+      <circle cx="24" cy="70" r="16" fill="#1B7A8C" stroke="#C89B3C" stroke-width="2.2"/>
+      <rect x="-42" y="114" width="18" height="44" rx="2" fill="#C89B3C"/>
+      <rect x="-20" y="120" width="15" height="38" rx="2" fill="#5D8A73"/>`;
+  } else if (itemId === "furn-guirlande-etoiles") {
+    shape = `<path d="M-110 -48 Q-36 -8 40 -40 Q76 -18 112 -46" fill="none" stroke="#C89B3C" stroke-width="2.6"/>
+      <polygon points="-68,-32 -65,-25 -58,-24 -63,-19 -62,-12 -68,-16 -74,-12 -73,-19 -78,-24 -71,-25" fill="#F5DE8A" stroke="#C89B3C" stroke-width="1"/>
+      <polygon points="-10,-22 -7,-15 0,-14 -5,-9 -4,-2 -10,-6 -16,-2 -15,-9 -20,-14 -13,-15" fill="#F5DE8A" stroke="#C89B3C" stroke-width="1"/>
+      <polygon points="48,-36 51,-29 58,-28 53,-23 54,-16 48,-20 42,-16 43,-23 38,-28 45,-29" fill="#F5DE8A" stroke="#C89B3C" stroke-width="1"/>
+      <polygon points="94,-32 97,-25 104,-24 99,-19 100,-12 94,-16 88,-12 89,-19 84,-24 91,-25" fill="#F5DE8A" stroke="#C89B3C" stroke-width="1"/>`;
+  } else if (itemId === "furn-horloge-hibou") {
+    shape = `<line x1="0" y1="24" x2="0" y2="62" stroke="#6D4C3D" stroke-width="3"/>
+      <circle cx="0" cy="68" r="8.5" fill="#C89B3C" stroke="#6D4C3D" stroke-width="1.8"/>
+      <ellipse cx="0" cy="-2" rx="30" ry="32" fill="#6D4C3D" stroke="#4A3327" stroke-width="2.2"/>
+      <polygon points="-22,-22 -28,-38 -10,-28" fill="#5A3E31"/>
+      <polygon points="22,-22 28,-38 10,-28" fill="#5A3E31"/>
+      <circle cx="0" cy="0" r="20" fill="#FAF6EC" stroke="#C89B3C" stroke-width="2.2"/>
+      <line x1="0" y1="0" x2="0" y2="-13" stroke="#1C2B27" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="10" y2="5" stroke="#2F6E5D" stroke-width="2.4" stroke-linecap="round"/>`;
+  } else if (itemId === "furn-etagere-fleurs") {
+    shape = `<rect x="-52" y="10" width="104" height="12" rx="5" fill="#6D4C3D" stroke="#4A3327" stroke-width="2"/>
+      <rect x="-34" y="-14" width="24" height="24" rx="5" fill="#C97B70"/>
+      <circle cx="-22" cy="-23" r="9" fill="#E3A8B2"/><circle cx="-22" cy="-23" r="3.5" fill="#F5DE8A"/>
+      <rect x="8" y="-16" width="24" height="26" rx="5" fill="#2F6E5D"/>
+      <circle cx="20" cy="-25" r="9" fill="#A7C4A0"/><circle cx="20" cy="-25" r="3.5" fill="#FAF6EC"/>`;
+  } else if (itemId === "furn-guirlande-lanternes") {
+    shape = `<path d="M-92 -28 Q0 4 92 -28" fill="none" stroke="#6D4C3D" stroke-width="3"/>
+      <ellipse cx="-54" cy="-6" rx="12" ry="15" fill="#D48472" stroke="#C89B3C" stroke-width="2"/>
+      <ellipse cx="-18" cy="-1" rx="12" ry="15" fill="#5AA6B5" stroke="#C89B3C" stroke-width="2"/>
+      <ellipse cx="18" cy="-1" rx="12" ry="15" fill="#E7C266" stroke="#8F671D" stroke-width="2"/>
+      <ellipse cx="54" cy="-6" rx="12" ry="15" fill="#7FA88E" stroke="#C89B3C" stroke-width="2"/>`;
+  }
+
+  // BEDS, COUCHES & HAMMOCK
+  else if (itemId === "furn-coussin-lecture") {
+    shape = `<ellipse cx="0" cy="6" rx="68" ry="22" fill="#2F6E5D" stroke="#134E41" stroke-width="2.2"/>
+      <ellipse cx="0" cy="-8" rx="56" ry="23" fill="#4E8E78" stroke="#134E41" stroke-width="2.2"/>
+      <ellipse cx="-8" cy="-18" rx="22" ry="10" fill="#D8ECE2"/>`;
+  } else if (itemId === "furn-lit-doux") {
+    shape = `<rect x="-92" y="-36" width="184" height="62" rx="10" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="2.5"/>
+      <rect x="-82" y="-46" width="46" height="24" rx="9" fill="#FFFFFF" stroke="#D2C7AD" stroke-width="2"/>
+      <rect x="-44" y="-36" width="136" height="48" rx="9" fill="#5EA6B5" stroke="#1B7A8C" stroke-width="2"/>`;
+  } else if (itemId === "furn-lit-cabane") {
+    shape = `<polygon points="-92,-34 0,-132 92,-34" fill="none" stroke="#6D4C3D" stroke-width="8" stroke-linejoin="round"/>
+      <polygon points="-24,-106 0,-106 -12,-90" fill="#C89B3C"/><polygon points="0,-106 24,-106 12,-90" fill="#2F6E5D"/>
+      <rect x="-92" y="-36" width="184" height="62" rx="10" fill="#F1EADA" stroke="#6D4C3D" stroke-width="2.5"/>
+      <rect x="-44" y="-36" width="136" height="48" rx="9" fill="#A7C4A0" stroke="#2F6E5D" stroke-width="2"/>`;
+  } else if (itemId === "furn-lit-chateau") {
+    shape = `<rect x="-90" y="-110" width="26" height="138" rx="5" fill="#6D4C3D" stroke="#4A3327" stroke-width="2"/>
+      <polygon points="-94,-110 -77,-144 -60,-110" fill="#C89B3C" stroke="#6D4C3D" stroke-width="2"/>
+      <rect x="64" y="-110" width="26" height="138" rx="5" fill="#6D4C3D" stroke="#4A3327" stroke-width="2"/>
+      <polygon points="60,-110 77,-144 94,-110" fill="#C89B3C" stroke="#6D4C3D" stroke-width="2"/>
+      <rect x="-72" y="-36" width="144" height="62" rx="10" fill="#FAF6EC" stroke="#C89B3C" stroke-width="2.2"/>
+      <rect x="-60" y="-34" width="126" height="46" rx="9" fill="#9D5868" stroke="#6B3442" stroke-width="2"/>`;
+  } else if (itemId === "furn-hamac-etoile") {
+    shape = `<line x1="-80" y1="-98" x2="-80" y2="28" stroke="#6D4C3D" stroke-width="9" stroke-linecap="round"/>
+      <line x1="80" y1="-98" x2="80" y2="28" stroke="#6D4C3D" stroke-width="9" stroke-linecap="round"/>
+      <line x1="-80" y1="-72" x2="-58" y2="-20" stroke="#C89B3C" stroke-width="3.2"/>
+      <line x1="80" y1="-72" x2="58" y2="-20" stroke="#C89B3C" stroke-width="3.2"/>
+      <path d="M-64 -24 Q0 42 64 -24 Q0 62 -64 -24 Z" fill="#1B7A8C" stroke="#134E41" stroke-width="2.6"/>
+      <circle cx="-16" cy="4" r="3" fill="#F5DE8A"/><circle cx="14" cy="6" r="3.5" fill="#FAF6EC"/>`;
+  }
+
+  // RUGS
+  else if (itemId === "furn-tapis-nuage") {
+    shape = `<ellipse cx="0" cy="0" rx="146" ry="38" fill="#FAF6EC" stroke="#A7C4A0" stroke-width="3.2"/>
+      <ellipse cx="0" cy="0" rx="102" ry="20" fill="#E8F1EC" opacity="0.85"/>`;
+  } else if (itemId === "furn-tapis-arc") {
+    shape = `<ellipse cx="0" cy="0" rx="148" ry="40" fill="#C97B70" stroke="#8C483E" stroke-width="2.4"/>
+      <ellipse cx="0" cy="0" rx="122" ry="32" fill="#E0B655"/>
+      <ellipse cx="0" cy="0" rx="96" ry="24" fill="#A7C4A0"/>
+      <ellipse cx="0" cy="0" rx="68" ry="16" fill="#5EA6B5"/>`;
+  } else if (itemId === "furn-tapis-galaxie") {
+    shape = `<ellipse cx="0" cy="0" rx="148" ry="40" fill="#182D29" stroke="#C89B3C" stroke-width="3"/>
+      <circle cx="-72" cy="-5" r="4.5" fill="#F5DE8A"/><circle cx="72" cy="5" r="4" fill="#A7C4A0"/>
+      <circle cx="0" cy="-12" r="3.5" fill="#5EA6B5"/><circle cx="-26" cy="14" r="3" fill="#FAF6EC"/>`;
+  }
+
+  // DESKS, EASEL, PIANO
+  else if (itemId === "furn-bureau-etoile" || itemId === "furn-bureau-ecrivaine") {
+    const isWriter = itemId === "furn-bureau-ecrivaine";
+    shape = `<rect x="-70" y="-64" width="140" height="16" rx="5" fill="${isWriter ? "#6D4C3D" : "#8A6350"}" stroke="#4A3327" stroke-width="2"/>
+      <rect x="-60" y="-48" width="16" height="82" rx="3" fill="#6D4C3D"/>
+      <rect x="44" y="-48" width="16" height="82" rx="3" fill="#6D4C3D"/>
+      <rect x="-36" y="-76" width="46" height="12" rx="3" fill="#FAF6EC" stroke="#D2C7AD" stroke-width="1.5"/>
+      <rect x="24" y="-92" width="18" height="28" rx="6" fill="${isWriter ? "#C89B3C" : "#5EA6B5"}" stroke="#1C2B27" stroke-width="1.8"/>
+      <rect x="-24" y="-24" width="48" height="58" rx="9" fill="#2F6E5D" stroke="#134E41" stroke-width="2"/>`;
+  } else if (itemId === "furn-chevalet-artiste") {
+    shape = `<line x1="-32" y1="36" x2="0" y2="-104" stroke="#6D4C3D" stroke-width="7" stroke-linecap="round"/>
+      <line x1="32" y1="36" x2="0" y2="-104" stroke="#6D4C3D" stroke-width="7" stroke-linecap="round"/>
+      <rect x="-40" y="-88" width="80" height="68" rx="5" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="3"/>
+      <circle cx="-12" cy="-58" r="11" fill="#C97B70"/><circle cx="14" cy="-46" r="12" fill="#2F6E5D"/>
+      <circle cx="-8" cy="-40" r="8" fill="#C89B3C"/>`;
+  } else if (itemId === "furn-piano-enchante") {
+    shape = `<rect x="-78" y="-94" width="156" height="128" rx="9" fill="#2C221E" stroke="#1C2B27" stroke-width="2.5"/>
+      <rect x="-70" y="-38" width="140" height="24" rx="4" fill="#FAF6EC" stroke="#D2C7AD" stroke-width="1.6"/>
+      <rect x="-56" y="-38" width="9" height="14" fill="#1C2B27"/><rect x="-36" y="-38" width="9" height="14" fill="#1C2B27"/>
+      <rect x="2" y="-38" width="9" height="14" fill="#1C2B27"/><rect x="22" y="-38" width="9" height="14" fill="#1C2B27"/>
+      <rect x="42" y="-38" width="9" height="14" fill="#1C2B27"/>
+      <text x="0" y="-62" text-anchor="middle" font-size="18" fill="#C89B3C">🎵</text>`;
+  }
+
+  // PET SPOTS
+  else if (itemId === "furn-panier-douillet") {
+    shape = `<ellipse cx="0" cy="4" rx="56" ry="22" fill="#8A6350" stroke="#6D4C3D" stroke-width="2.2"/>
+      <ellipse cx="0" cy="-4" rx="44" ry="15" fill="#FAF6EC" stroke="#C89B3C" stroke-width="1.6"/>`;
+  } else if (itemId === "furn-arbre-chat-bleu") {
+    shape = `<rect x="-50" y="6" width="100" height="16" rx="6" fill="#1B7A8C" stroke="#134E41" stroke-width="2"/>
+      <rect x="-42" y="-42" width="46" height="48" rx="8" fill="#38BDF8" stroke="#1B7A8C" stroke-width="2"/>
+      <circle cx="-19" cy="-16" r="13" fill="#182D29"/>
+      <rect x="12" y="-102" width="16" height="108" rx="4" fill="#E8D8B5" stroke="#C89B3C" stroke-width="2"/>
+      <rect x="-46" y="-114" width="96" height="16" rx="7" fill="#7DD3FC" stroke="#1B7A8C" stroke-width="2"/>
+      <circle cx="38" cy="-64" r="6.5" fill="#C89B3C" stroke="#6D4C3D" stroke-width="1.5"/>`;
+  } else if (itemId === "furn-tente-tipi") {
+    shape = `<polygon points="-60,22 0,-102 60,22" fill="#C97B70" stroke="#6D4C3D" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="-24,22 0,-48 24,22" fill="#FAF6EC"/>`;
+  } else if (itemId === "furn-trone-coussin") {
+    shape = `<ellipse cx="0" cy="6" rx="58" ry="24" fill="#2F6E5D" stroke="#134E41" stroke-width="2.5"/>
+      <ellipse cx="0" cy="-4" rx="44" ry="14" fill="#4A8A76"/>
+      <polygon points="-14,-2 -12,-14 -5,-8 0,-17 5,-8 12,-14 14,-2" fill="#C89B3C" stroke="#6D4C3D" stroke-width="1.4"/>`;
+  }
+
+  // DECOR FRONT
+  else if (itemId === "furn-plante-monstera") {
+    shape = `<polygon points="-18,16 18,16 24,-22 -24,-22" fill="#9E6247" stroke="#6D4C3D" stroke-width="2"/>
+      <ellipse cx="-14" cy="-44" rx="18" ry="20" fill="#2F6E5D" stroke="#134E41" stroke-width="1.6"/>
+      <ellipse cx="14" cy="-42" rx="18" ry="20" fill="#529176" stroke="#2F6E5D" stroke-width="1.6"/>
+      <ellipse cx="0" cy="-58" rx="18" ry="22" fill="#A7C4A0" stroke="#2F6E5D" stroke-width="1.6"/>`;
+  } else if (itemId === "furn-lampe-lune") {
+    shape = `<rect x="-7" y="-24" width="14" height="42" rx="5" fill="#6D4C3D"/>
+      <rect x="-18" y="12" width="36" height="10" rx="5" fill="#4A3327"/>
+      <circle cx="0" cy="-46" r="22" fill="#FBF2DA" stroke="#C89B3C" stroke-width="2.5"/>`;
+  } else if (itemId === "furn-globe-monde") {
+    shape = `<rect x="-16" y="-4" width="32" height="16" rx="5" fill="#6D4C3D"/>
+      <circle cx="0" cy="-34" r="26" fill="#1B7A8C" stroke="#C89B3C" stroke-width="2.5"/>
+      <ellipse cx="-8" cy="-38" rx="10" ry="8" fill="#A7C4A0"/>
+      <ellipse cx="12" cy="-24" rx="8" ry="7" fill="#529176"/>`;
+  } else if (itemId === "furn-boule-neige") {
+    shape = `<rect x="-24" y="-8" width="48" height="24" rx="6" fill="#6D4C3D" stroke="#4A3327" stroke-width="2"/>
+      <circle cx="0" cy="-34" r="28" fill="#E3F2ED" stroke="#1B7A8C" stroke-width="2.5"/>
+      <polygon points="-11,-14 0,-46 11,-14" fill="#C89B3C"/>
+      <circle cx="-12" cy="-42" r="2" fill="#FAF6EC"/><circle cx="11" cy="-36" r="2.2" fill="#F5DE8A"/>`;
+  } else if (itemId === "furn-aquarium") {
+    shape = `<rect x="-36" y="-14" width="72" height="32" rx="6" fill="#6D4C3D"/>
+      <rect x="-40" y="-60" width="80" height="48" rx="9" fill="#CBE6EA" stroke="#1B7A8C" stroke-width="2.5"/>
+      <ellipse cx="-8" cy="-36" rx="9" ry="5.5" fill="#D98B5F"/>
+      <ellipse cx="16" cy="-26" rx="7" ry="4.5" fill="#E0B655"/>
+      <circle cx="-18" cy="-46" r="3" fill="#FAF6EC" opacity="0.85"/>`;
+  } else if (itemId === "furn-coffre-tresor") {
+    shape = `<rect x="-36" y="-24" width="72" height="40" rx="7" fill="#6D4C3D" stroke="#C89B3C" stroke-width="2.5"/>
+      <path d="M-36 -24 Q0 -50 36 -24 Z" fill="#8A6350" stroke="#C89B3C" stroke-width="2.5"/>
+      <circle cx="0" cy="-28" r="6.5" fill="#1B7A8C"/>
+      <circle cx="-16" cy="-26" r="4" fill="#C97B70"/>
+      <circle cx="16" cy="-26" r="4" fill="#2F6E5D"/>`;
+  }
+
+  if (!shape) return "";
+  return `<g data-inspect-type="item" data-inspect-room="${roomId}" data-inspect-slot="${slotKey}" data-inspect-id="${escHtml(itemId)}" style="cursor:pointer;" transform="${flipTransform}">
+    <g transform="translate(${ax}, ${ay})">${shape}</g>
+  </g>`;
+}
+
+function renderHouseTrophyWallAndPedestalsSvg() {
   const st = (typeof state !== "undefined" && state) ? state : {};
   const discs = [
-    { key: "homophones", label: "H", pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null, y: 66 },
-    { key: "conjugaison", label: "C", pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null, y: 86 },
-    { key: "grammaire", label: "G", pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null, y: 106 }
+    { key: "homophones", label: "Homophones", pack: typeof HOMOPHONES_DATA !== "undefined" ? HOMOPHONES_DATA : null, y: 74 },
+    { key: "conjugaison", label: "Conjugaison", pack: typeof CONJUGAISON_DATA !== "undefined" ? CONJUGAISON_DATA : null, y: 112 },
+    { key: "grammaire", label: "Grammaire", pack: typeof GRAMMAIRE_DATA !== "undefined" ? GRAMMAIRE_DATA : null, y: 150 }
   ];
 
   let beltsHtml = "";
   discs.forEach((d) => {
-    beltsHtml += `<text x="476" y="${d.y + 8}" font-size="10" font-weight="900" fill="#475569">${d.label}</text>`;
+    beltsHtml += `<text x="54" y="${d.y + 12}" font-size="11" font-weight="900" fill="#1C2B27">${d.label}</text>`;
     const belts = d.pack?.belts || [];
     belts.forEach((b, idx) => {
       const earned = Boolean(st.beltsProgress?.[b.id]?.passed);
       const pal = BELT_PALETTE[b.belt] || BELT_PALETTE.blanche;
-      const bx = 490 + idx * 15;
-      beltsHtml += `<rect x="${bx}" y="${d.y}" width="12" height="9" rx="2.5" fill="${earned ? pal.fill : "#E2E8F0"}" stroke="${earned ? pal.stroke : "#CBD5E1"}" stroke-width="1.2" opacity="${earned ? "1" : "0.55"}"/>`;
+      const bx = 136 + idx * 18;
+      beltsHtml += `<rect x="${bx}" y="${d.y}" width="14" height="16" rx="3" fill="${earned ? pal.fill : "#E6DEC8"}" stroke="${earned ? pal.stroke : "#C4B89B"}" stroke-width="1.4" opacity="${earned ? "1" : "0.58"}"/>`;
     });
   });
 
-  const unlockedIds = Object.keys(st.unlockedTrophies || {});
-  const trophyObjs = unlockedIds.map((id) => getTrophyById(id)).filter(Boolean);
-  let trophiesHtml = "";
-  if (trophyObjs.length === 0) {
-    trophiesHtml = `<text x="565" y="166" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748B">Réussis ceintures &amp; dictées</text>
-      <text x="565" y="180" text-anchor="middle" font-size="9.5" font-weight="700" fill="#64748B">pour exposer tes trophées !</text>`;
+  const rackSvg = `<g data-inspect-type="belts-wall" style="cursor:pointer;">
+    <rect x="42" y="34" width="308" height="160" rx="14" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="3.5"/>
+    <rect x="46" y="38" width="300" height="152" rx="11" fill="none" stroke="#C89B3C" stroke-width="1.6"/>
+    <text x="196" y="56" text-anchor="middle" font-size="13" font-weight="900" fill="#4A3327">🥋 Grand Râtelier des 33 Ceintures</text>
+    ${beltsHtml}
+  </g>`;
+
+  const trophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies : [];
+  let pedestalsHtml = "";
+  trophies.forEach((tr, i) => {
+    const unlocked = Boolean(st.unlockedTrophies?.[tr.id]);
+    const col = i % 6;
+    const row = Math.floor(i / 6);
+    const px = 408 + col * 68;
+    const py = 74 + row * 62;
+    pedestalsHtml += `<g data-inspect-type="trophy" data-inspect-id="${escHtml(tr.id)}" data-unlocked="${unlocked ? "1" : "0"}" style="cursor:pointer;">
+      <rect x="${px - 24}" y="${py - 24}" width="48" height="48" rx="11" fill="${unlocked ? "#FBF2DA" : "#EFE9D6"}" stroke="${unlocked ? "#C89B3C" : "#C4B89B"}" stroke-width="${unlocked ? "2.4" : "1.5"}"/>
+      <text x="${px}" y="${py + 8}" text-anchor="middle" font-size="22" opacity="${unlocked ? "1" : "0.38"}">${unlocked ? escHtml(tr.emoji) : "🔒"}</text>
+    </g>`;
+  });
+
+  return `${rackSvg}
+    <rect x="370" y="34" width="430" height="270" rx="14" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="3.5" opacity="0.96"/>
+    <rect x="374" y="38" width="422" height="262" rx="11" fill="none" stroke="#C89B3C" stroke-width="1.6"/>
+    <text x="585" y="52" text-anchor="middle" font-size="12.5" font-weight="900" fill="#4A3327">🏆 Vitrine d'Azuria — 23 Trophées</text>
+    ${pedestalsHtml}`;
+}
+
+function renderHouseDecoratePadsSvg(roomId) {
+  if (houseUiMode !== "decorate") return "";
+  const anchors = ROOM_SLOT_ANCHORS[roomId] || {};
+  let pads = "";
+  Object.keys(anchors).forEach((slotKey) => {
+    const anch = anchors[slotKey];
+    const eqId = getRoomSlotItem(roomId, slotKey);
+    const selected = activeHouseSlotKey === slotKey;
+    const lbl = HOUSE_SLOT_LABELS[slotKey] || slotKey;
+    pads += `<g data-slot-pick="${slotKey}" data-slot-room="${roomId}" style="cursor:pointer;">
+      <rect x="${anch.x - 54}" y="${anch.y - 16}" width="108" height="30" rx="15"
+            fill="${selected ? "#1F6E5C" : eqId ? "rgba(45, 122, 88, 0.92)" : "rgba(27, 122, 140, 0.92)"}"
+            stroke="#FAF6EC" stroke-width="2.2"/>
+      <text x="${anch.x}" y="${anch.y + 3}" text-anchor="middle" font-size="11" font-weight="900" fill="#FAF6EC">🛠️ ${escHtml(lbl)}</text>
+    </g>`;
+  });
+  return pads;
+}
+
+function renderHouse25DSvg() {
+  const st = (typeof state !== "undefined" && state) ? state : {};
+  const h = st.house || {};
+  const activeRoom = h.activeRoom || "salon";
+  const flips = h.flips || {};
+  const unlocked = getUnlockedHouseRooms();
+  const wallItem = getHouseItem(h.wall || "wall-ciel-doux") || { color: "#E3F0EB", trim: "#B8D5CA" };
+  const floorItem = getHouseItem(h.floor || "floor-parquet-miel") || { color: "#DFC39F", trim: "#B89367" };
+  const winId = h.window || "win-jardin";
+
+  // Room backdrop & doors (Botanical Manor / Zelda Serenity palette)
+  let backdrop = "";
+  if (activeRoom === "salon") {
+    const isStarWall = h.wall === "wall-etoile";
+    backdrop = `
+      <rect x="0" y="0" width="920" height="320" fill="${wallItem.color}"/>
+      ${isStarWall ? '<circle cx="140" cy="60" r="3" fill="#F5DE8A"/><circle cx="310" cy="45" r="2.5" fill="#FAF6EC"/><circle cx="770" cy="68" r="3" fill="#F5DE8A"/><circle cx="845" cy="92" r="2" fill="#6EC2D0"/>' : ""}
+      <rect x="0" y="294" width="920" height="16" fill="${wallItem.trim || "#C8D8CE"}"/>
+      <rect x="0" y="310" width="920" height="12" fill="#6D4C3D"/>
+      <rect x="0" y="309" width="920" height="2" fill="#C89B3C"/>
+      <rect x="0" y="322" width="920" height="178" fill="${floorItem.color}"/>
+      <line x1="0" y1="364" x2="920" y2="364" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      <line x1="0" y1="412" x2="920" y2="412" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      <line x1="0" y1="460" x2="920" y2="460" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      ${renderHouseWindowSvg(winId, 370, 56, 180, 146)}
+      ${renderDoorPortalSvg("trophies", 20, 152, "Trophées", unlocked.trophies, "left")}
+      ${renderDoorPortalSvg("chambre", 826, 152, "Chambre", unlocked.chambre, "right")}
+      ${renderDoorPortalSvg("jardin", 718, 138, "Jardin", unlocked.jardin, "left")}
+    `;
+  } else if (activeRoom === "chambre") {
+    backdrop = `
+      <rect x="0" y="0" width="920" height="320" fill="#EFEADB"/>
+      <rect x="0" y="245" width="920" height="65" fill="#DDE6DB"/>
+      <rect x="0" y="243" width="920" height="4" fill="#C89B3C"/>
+      <rect x="0" y="310" width="920" height="12" fill="#6D4C3D"/>
+      <rect x="0" y="322" width="920" height="178" fill="#DFC9AC"/>
+      <line x1="0" y1="364" x2="920" y2="364" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
+      <line x1="0" y1="416" x2="920" y2="416" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
+      ${renderHouseWindowSvg(winId, 400, 60, 150, 134)}
+      ${renderDoorPortalSvg("salon", 20, 152, "Salon", true, "left")}
+    `;
+  } else if (activeRoom === "trophies") {
+    backdrop = `
+      <rect x="0" y="0" width="920" height="320" fill="#F4ECDA"/>
+      <rect x="0" y="220" width="920" height="90" fill="#6D4C3D" opacity="0.16"/>
+      <rect x="0" y="308" width="920" height="14" fill="#6D4C3D"/>
+      <rect x="0" y="307" width="920" height="2.5" fill="#C89B3C"/>
+      <rect x="0" y="322" width="920" height="178" fill="#D5E0D9"/>
+      <rect x="120" y="362" width="680" height="96" rx="16" fill="#2F6E5D" opacity="0.22" stroke="#C89B3C" stroke-width="2.6"/>
+      ${renderHouseTrophyWallAndPedestalsSvg()}
+      ${renderDoorPortalSvg("salon", 826, 152, "Salon", true, "right")}
+    `;
   } else {
-    const maxShow = 10;
-    trophyObjs.slice(0, maxShow).forEach((tr, i) => {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      const tx = 486 + col * 38;
-      const ty = 148 + row * 30;
-      trophiesHtml += `<g data-inspect-type="trophy" data-inspect-id="${escHtml(tr.id)}" style="cursor:pointer;">
-        <rect x="${tx - 13}" y="${ty - 12}" width="26" height="24" rx="7" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.4"/>
-        <text x="${tx}" y="${ty + 5}" text-anchor="middle" font-size="14">${escHtml(tr.emoji)}</text>
+    // Jardin des Familiers (Botanical Sanctuary)
+    backdrop = `
+      <rect x="0" y="0" width="920" height="238" fill="#D4ECEB"/>
+      <circle cx="835" cy="56" r="28" fill="#F5DE8A"/>
+      <ellipse cx="260" cy="60" rx="54" ry="20" fill="#FAF6EC" opacity="0.9"/>
+      <ellipse cx="580" cy="48" rx="64" ry="22" fill="#FAF6EC" opacity="0.9"/>
+      <rect x="0" y="232" width="920" height="268" fill="#A7C4A0"/>
+      <ellipse cx="460" cy="400" rx="430" ry="110" fill="#7DA87D" opacity="0.42"/>
+      <!-- Cottage Porch Wall & Door back to Salon -->
+      <rect x="0" y="88" width="114" height="232" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="2.5"/>
+      <polygon points="0,88 122,88 64,40 0,40" fill="#B4694C" stroke="#6D4C3D" stroke-width="2.5"/>
+      ${renderDoorPortalSvg("salon", 20, 148, "Salon", true, "left")}
+      <!-- Walnut Fence & Botanical Blossom Tree -->
+      <g stroke="#4A3327" stroke-width="2">
+        <line x1="125" y1="224" x2="885" y2="224" stroke="#6D4C3D" stroke-width="7"/>
+        ${[150, 230, 310, 390, 470, 550, 630, 710, 790, 870].map((fx) => `<rect x="${fx}" y="198" width="12" height="52" rx="4" fill="#8A6350"/>`).join("")}
+      </g>
+      <rect x="810" y="160" width="22" height="106" rx="6" fill="#6D4C3D"/>
+      <circle cx="820" cy="140" r="52" fill="#E6B3BE" stroke="#B67687" stroke-width="2"/>
+      <circle cx="786" cy="152" r="32" fill="#F4D8DF"/>
+      <circle cx="852" cy="154" r="30" fill="#F4D8DF"/>
+    `;
+  }
+
+  // Room-scoped furniture
+  const roomSlots = ensureHouseRoomSlots()[activeRoom] || {};
+  let furnBack = "";
+  let furnFront = "";
+  Object.keys(roomSlots).forEach((slotKey) => {
+    const itemId = roomSlots[slotKey];
+    if (!itemId) return;
+    const isFlipped = Boolean(flips[`${activeRoom}:${slotKey}`]);
+    const markup = renderHouseSlotItemSvg(activeRoom, slotKey, itemId, isFlipped);
+    if (slotKey === "decor_front") furnFront += markup;
+    else furnBack += markup;
+  });
+
+  // Extra owned pets wandering in Jardin (in addition to active pet)
+  let gardenPetsHtml = "";
+  if (activeRoom === "jardin" && typeof HOUSE_DATA !== "undefined") {
+    const ownedSpecies = Object.keys(st.ownedItems || {}).filter((id) => id.startsWith("pet-") && id !== "pet-none");
+    const activePet = st.avatar?.pet;
+    const extraPets = ownedSpecies.filter((id) => id !== activePet);
+    extraPets.forEach((pid, idx) => {
+      const cust = typeof getPetCustom === "function" ? getPetCustom(pid) : { name: "Ami" };
+      const px = 635 + (idx % 3) * 86;
+      const py = 335 + Math.floor(idx / 3) * 44;
+      gardenPetsHtml += `<g data-inspect-type="pet" data-inspect-id="${escHtml(pid)}" style="cursor:pointer;" transform="translate(${px}, ${py})">
+        <svg x="-34" y="-66" width="68" height="68" viewBox="0 0 100 100">${typeof renderPetInnerSvg === "function" ? renderPetInnerSvg(pid, cust) : ""}</svg>
+        <rect x="-36" y="4" width="72" height="18" rx="9" fill="rgba(250,246,236,0.94)" stroke="#1B7A8C" stroke-width="1.6"/>
+        <text x="0" y="16" text-anchor="middle" font-size="10" font-weight="900" fill="#134E41">💙 ${escHtml(cust.name)}</text>
       </g>`;
     });
   }
 
-  return `<g>
-    <rect x="462" y="38" width="206" height="170" rx="12" fill="#FFFBEB" stroke="#D97706" stroke-width="3"/>
-    <g data-inspect-type="belts-wall" style="cursor:pointer;">
-      <text x="565" y="56" text-anchor="middle" font-size="10.5" font-weight="900" fill="#92400E">🥋 Ceintures &amp; Trophées 🏆</text>
-      ${beltsHtml}
-    </g>
-    <line x1="474" y1="126" x2="656" y2="126" stroke="#FDE68A" stroke-width="2.5"/>
-    ${trophiesHtml}
-  </g>`;
-}
-
-function renderHouseFurnitureSlotSvg(slot, itemId) {
-  if (!itemId) return "";
-  const wrapStart = `<g data-inspect-type="item" data-inspect-id="${escHtml(itemId)}" style="cursor:pointer;">`;
-  const wrapEnd = `</g>`;
-
-  if (slot === "wall_left") {
-    if (itemId === "furn-bibliotheque") {
-      return `${wrapStart}
-        <rect x="52" y="74" width="124" height="218" rx="6" fill="#78350F" stroke="#451A03" stroke-width="2.5"/>
-        <rect x="62" y="86" width="104" height="54" fill="#92400E"/>
-        <rect x="62" y="152" width="104" height="54" fill="#92400E"/>
-        <rect x="62" y="218" width="104" height="58" fill="#92400E"/>
-        <rect x="68" y="96" width="14" height="44" rx="2" fill="#EC4899"/>
-        <rect x="84" y="102" width="12" height="38" rx="2" fill="#38BDF8"/>
-        <rect x="98" y="94" width="15" height="46" rx="2" fill="#FACC15"/>
-        <rect x="115" y="104" width="13" height="36" rx="2" fill="#4ADE80"/>
-        <rect x="70" y="162" width="16" height="44" rx="2" fill="#818CF8"/>
-        <rect x="88" y="168" width="14" height="38" rx="2" fill="#FB7185"/>
-        <circle cx="140" cy="186" r="16" fill="#38BDF8" stroke="#FACC15" stroke-width="2.5"/>
-        <rect x="72" y="228" width="18" height="48" rx="2" fill="#F59E0B"/>
-        <rect x="94" y="236" width="14" height="40" rx="2" fill="#A855F7"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-carte-etoiles") {
-      return `${wrapStart}
-        <rect x="66" y="64" width="130" height="88" rx="8" fill="#1E1B4B" stroke="#F59E0B" stroke-width="4"/>
-        <line x1="88" y1="90" x2="118" y2="108" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="3 3"/>
-        <line x1="118" y1="108" x2="146" y2="86" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="3 3"/>
-        <line x1="146" y1="86" x2="174" y2="118" stroke="#FDE047" stroke-width="1.5" stroke-dasharray="3 3"/>
-        <circle cx="88" cy="90" r="4" fill="#FDE047"/><circle cx="118" cy="108" r="5" fill="#38BDF8"/>
-        <circle cx="146" cy="86" r="4.5" fill="#FDE047"/><circle cx="174" cy="118" r="4" fill="#F472B6"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-guirlande-etoiles") {
-      return `${wrapStart}
-        <path d="M20 34 Q95 72 175 40 Q215 62 248 36" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
-        <polygon points="62,48 65,55 72,56 67,61 68,68 62,64 56,68 57,61 52,56 59,55" fill="#FDE047" stroke="#D97706" stroke-width="1"/>
-        <polygon points="116,56 119,63 126,64 121,69 122,76 116,72 110,76 111,69 106,64 113,63" fill="#FDE047" stroke="#D97706" stroke-width="1"/>
-        <polygon points="172,42 175,49 182,50 177,55 178,62 172,58 166,62 167,55 162,50 169,49" fill="#FDE047" stroke="#D97706" stroke-width="1"/>
-        <polygon points="222,46 225,53 232,54 227,59 228,66 222,62 216,66 217,59 212,54 219,53" fill="#FDE047" stroke="#D97706" stroke-width="1"/>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "wall_right") {
-    if (itemId === "furn-horloge-hibou") {
-      return `${wrapStart}
-        <line x1="734" y1="138" x2="734" y2="176" stroke="#78350F" stroke-width="3"/>
-        <circle cx="734" cy="180" r="8" fill="#FACC15" stroke="#B45309" stroke-width="1.5"/>
-        <ellipse cx="734" cy="112" rx="28" ry="30" fill="#92400E" stroke="#451A03" stroke-width="2"/>
-        <polygon points="710,92 706,76 722,86" fill="#78350F"/>
-        <polygon points="758,92 762,76 746,86" fill="#78350F"/>
-        <circle cx="734" cy="114" r="19" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
-        <line x1="734" y1="114" x2="734" y2="101" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round"/>
-        <line x1="734" y1="114" x2="744" y2="118" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-etagere-fleurs") {
-      return `${wrapStart}
-        <rect x="684" y="138" width="96" height="10" rx="4" fill="#B45309" stroke="#78350F" stroke-width="1.8"/>
-        <rect x="698" y="116" width="22" height="22" rx="4" fill="#FB7185"/>
-        <circle cx="709" cy="108" r="8" fill="#F472B6"/><circle cx="709" cy="108" r="3" fill="#FDE047"/>
-        <rect x="734" y="114" width="22" height="24" rx="4" fill="#38BDF8"/>
-        <circle cx="745" cy="106" r="8" fill="#C084FC"/><circle cx="745" cy="106" r="3" fill="#FEF08A"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-guirlande-lanternes") {
-      return `${wrapStart}
-        <path d="M674 42 Q730 68 790 40" fill="none" stroke="#92400E" stroke-width="2.5"/>
-        <ellipse cx="698" cy="64" rx="10" ry="13" fill="#FB7185" stroke="#FACC15" stroke-width="1.8"/>
-        <ellipse cx="732" cy="70" rx="10" ry="13" fill="#38BDF8" stroke="#FACC15" stroke-width="1.8"/>
-        <ellipse cx="766" cy="62" rx="10" ry="13" fill="#FACC15" stroke="#EA580C" stroke-width="1.8"/>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "floor_left") {
-    if (itemId === "furn-coussin-lecture") {
-      return `${wrapStart}
-        <ellipse cx="122" cy="342" rx="64" ry="20" fill="#EC4899" stroke="#9D174D" stroke-width="2"/>
-        <ellipse cx="122" cy="328" rx="54" ry="22" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
-        <ellipse cx="116" cy="316" rx="22" ry="10" fill="#FBCFE8"/>
-        <rect x="172" y="330" width="34" height="10" rx="3" fill="#38BDF8" stroke="#0369A1" stroke-width="1.5"/>
-        <rect x="175" y="320" width="28" height="10" rx="3" fill="#FACC15" stroke="#B45309" stroke-width="1.5"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-lit-cabane") {
-      return `${wrapStart}
-        <polygon points="34,296 122,198 210,296" fill="none" stroke="#B45309" stroke-width="7" stroke-linejoin="round"/>
-        <rect x="34" y="294" width="176" height="58" rx="8" fill="#FEF3C7" stroke="#92400E" stroke-width="2.5"/>
-        <rect x="44" y="290" width="44" height="22" rx="8" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
-        <rect x="78" y="294" width="128" height="44" rx="8" fill="#38BDF8" stroke="#0284C7" stroke-width="2"/>
-        <polygon points="74,252 84,264 94,252" fill="#EC4899"/>
-        <polygon points="104,234 114,246 124,234" fill="#FACC15"/>
-        <polygon points="134,244 144,256 154,244" fill="#4ADE80"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-hamac-etoile") {
-      return `${wrapStart}
-        <line x1="48" y1="220" x2="72" y2="276" stroke="#FACC15" stroke-width="3"/>
-        <line x1="196" y1="220" x2="172" y2="276" stroke="#FACC15" stroke-width="3"/>
-        <path d="M58 272 Q122 332 186 272 Q122 356 58 272 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="2.5"/>
-        <ellipse cx="92" cy="288" rx="18" ry="10" fill="#E0F2FE"/>
-        <polygon points="132,294 134,300 140,301 135,305 136,311 132,308 128,311 129,305 124,301 130,300" fill="#FDE047"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-lit-chateau") {
-      return `${wrapStart}
-        <rect x="34" y="220" width="24" height="134" rx="4" fill="#A855F7" stroke="#6B21A8" stroke-width="2"/>
-        <polygon points="30,220 46,188 62,220" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
-        <rect x="184" y="220" width="24" height="134" rx="4" fill="#A855F7" stroke="#6B21A8" stroke-width="2"/>
-        <polygon points="180,220 196,188 212,220" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
-        <rect x="52" y="294" width="138" height="58" rx="8" fill="#F3E8FF" stroke="#7E22CE" stroke-width="2.2"/>
-        <rect x="64" y="296" width="122" height="44" rx="8" fill="#EC4899" stroke="#9D174D" stroke-width="2"/>
-        <ellipse cx="74" cy="295" rx="18" ry="10" fill="#FFFFFF"/>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "floor_center") {
-    if (itemId === "furn-tapis-nuage") {
-      return `${wrapStart}
-        <ellipse cx="386" cy="394" rx="136" ry="38" fill="#FFFFFF" stroke="#7DD3FC" stroke-width="3.5"/>
-        <circle cx="290" cy="390" r="22" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
-        <circle cx="482" cy="390" r="22" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="2"/>
-        <ellipse cx="386" cy="394" rx="126" ry="32" fill="#FFFFFF"/>
-        <ellipse cx="386" cy="394" rx="95" ry="20" fill="#F0F9FF" opacity="0.7"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-tapis-arc") {
-      return `${wrapStart}
-        <ellipse cx="386" cy="396" rx="138" ry="40" fill="#F472B6" stroke="#DB2777" stroke-width="2.5"/>
-        <ellipse cx="386" cy="396" rx="116" ry="32" fill="#FACC15"/>
-        <ellipse cx="386" cy="396" rx="92" ry="24" fill="#4ADE80"/>
-        <ellipse cx="386" cy="396" rx="68" ry="16" fill="#38BDF8"/>
-        <ellipse cx="386" cy="396" rx="44" ry="9" fill="#A855F7"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-tapis-galaxie") {
-      return `${wrapStart}
-        <ellipse cx="386" cy="396" rx="140" ry="40" fill="#312E81" stroke="#FACC15" stroke-width="3"/>
-        <ellipse cx="386" cy="396" rx="108" ry="26" fill="none" stroke="#818CF8" stroke-width="2" stroke-dasharray="6 4"/>
-        <circle cx="315" cy="392" r="4" fill="#FDE047"/><circle cx="456" cy="400" r="3.5" fill="#F472B6"/>
-        <circle cx="362" cy="414" r="3" fill="#38BDF8"/><circle cx="422" cy="380" r="3" fill="#FFF"/>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "floor_right") {
-    if (itemId === "furn-bureau-ecrivaine") {
-      return `${wrapStart}
-        <rect x="618" y="256" width="136" height="14" rx="4" fill="#B45309" stroke="#78350F" stroke-width="2"/>
-        <rect x="626" y="270" width="14" height="84" fill="#92400E"/>
-        <rect x="732" y="270" width="14" height="84" fill="#92400E"/>
-        <rect x="652" y="244" width="44" height="12" rx="2" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-        <path d="M706 254 L718 228" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>
-        <rect x="720" y="238" width="18" height="18" rx="4" fill="#4F46E5"/>
-        <rect x="656" y="294" width="46" height="60" rx="8" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-chevalet-artiste") {
-      return `${wrapStart}
-        <line x1="654" y1="358" x2="684" y2="216" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
-        <line x1="714" y1="358" x2="684" y2="216" stroke="#92400E" stroke-width="6" stroke-linecap="round"/>
-        <rect x="646" y="232" width="76" height="64" rx="4" fill="#FFFFFF" stroke="#78350F" stroke-width="3"/>
-        <path d="M652 288 Q675 256 716 288 Z" fill="#38BDF8"/>
-        <circle cx="698" cy="250" r="8" fill="#FACC15"/>
-        <ellipse cx="734" cy="306" rx="16" ry="11" fill="#FEF3C7" stroke="#92400E" stroke-width="1.8"/>
-        <circle cx="728" cy="304" r="3" fill="#EC4899"/><circle cx="738" cy="302" r="3" fill="#38BDF8"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-piano-enchante") {
-      return `${wrapStart}
-        <rect x="600" y="226" width="154" height="124" rx="8" fill="#1E293B" stroke="#0F172A" stroke-width="2.5"/>
-        <rect x="608" y="282" width="138" height="22" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-        <rect x="618" y="282" width="8" height="13" fill="#0F172A"/><rect x="636" y="282" width="8" height="13" fill="#0F172A"/>
-        <rect x="664" y="282" width="8" height="13" fill="#0F172A"/><rect x="682" y="282" width="8" height="13" fill="#0F172A"/>
-        <rect x="700" y="282" width="8" height="13" fill="#0F172A"/><rect x="724" y="282" width="8" height="13" fill="#0F172A"/>
-        <rect x="652" y="236" width="48" height="32" rx="3" fill="#FFFBEB"/>
-        <text x="630" y="216" font-size="18" fill="#F59E0B">🎵</text>
-        <text x="720" y="212" font-size="16" fill="#EC4899">🎶</text>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "pet_spot") {
-    if (itemId === "furn-panier-douillet") {
-      return `${wrapStart}
-        <ellipse cx="278" cy="350" rx="52" ry="20" fill="#D97706" stroke="#92400E" stroke-width="2.2"/>
-        <ellipse cx="278" cy="342" rx="42" ry="14" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-arbre-chat-bleu") {
-      return `${wrapStart}
-        <rect x="228" y="346" width="98" height="16" rx="6" fill="#0284C7" stroke="#0369A1" stroke-width="2"/>
-        <rect x="236" y="302" width="44" height="44" rx="8" fill="#38BDF8" stroke="#0284C7" stroke-width="2"/>
-        <circle cx="258" cy="326" r="12" fill="#0F172A"/>
-        <rect x="288" y="246" width="16" height="100" rx="4" fill="#FDE68A" stroke="#D97706" stroke-width="1.8"/>
-        <rect x="252" y="250" width="14" height="54" rx="4" fill="#FDE68A" stroke="#D97706" stroke-width="1.8"/>
-        <rect x="232" y="236" width="94" height="15" rx="7" fill="#7DD3FC" stroke="#0284C7" stroke-width="2"/>
-        <ellipse cx="278" cy="236" rx="40" ry="7" fill="#E0F2FE"/>
-        <line x1="314" y1="251" x2="314" y2="278" stroke="#0284C7" stroke-width="2"/>
-        <circle cx="314" cy="283" r="6" fill="#F472B6" stroke="#BE185D" stroke-width="1.4"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-tente-tipi") {
-      return `${wrapStart}
-        <polygon points="222,360 278,244 334,360" fill="#FB7185" stroke="#9F1239" stroke-width="2.4" stroke-linejoin="round"/>
-        <polygon points="256,360 278,296 300,360" fill="#FEF3C7"/>
-        <line x1="270" y1="234" x2="286" y2="256" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/>
-        <line x1="286" y1="234" x2="270" y2="256" stroke="#92400E" stroke-width="3.5" stroke-linecap="round"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-trone-coussin") {
-      return `${wrapStart}
-        <ellipse cx="278" cy="348" rx="54" ry="22" fill="#7C3AED" stroke="#4C1D95" stroke-width="2.5"/>
-        <ellipse cx="278" cy="340" rx="42" ry="13" fill="#A855F7"/>
-        <polygon points="266,342 268,332 274,337 278,329 282,337 288,332 290,342" fill="#FACC15"/>
-      ${wrapEnd}`;
-    }
-  }
-
-  if (slot === "decor_front") {
-    if (itemId === "furn-plante-monstera") {
-      return `${wrapStart}
-        <polygon points="494,360 526,360 532,324 488,324" fill="#D97706" stroke="#92400E" stroke-width="2"/>
-        <ellipse cx="494" cy="306" rx="18" ry="12" transform="rotate(-24 494 306)" fill="#22C55E" stroke="#15803D" stroke-width="1.6"/>
-        <ellipse cx="526" cy="304" rx="18" ry="12" transform="rotate(24 526 304)" fill="#16A34A" stroke="#14532D" stroke-width="1.6"/>
-        <ellipse cx="510" cy="292" rx="14" ry="18" fill="#4ADE80" stroke="#15803D" stroke-width="1.6"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-lampe-lune") {
-      return `${wrapStart}
-        <rect x="504" y="328" width="12" height="32" rx="4" fill="#92400E"/>
-        <ellipse cx="510" cy="360" rx="18" ry="6" fill="#78350F"/>
-        <circle cx="510" cy="306" r="24" fill="#FEF08A" opacity="0.35"/>
-        <circle cx="510" cy="306" r="18" fill="#FEF9C3" stroke="#F59E0B" stroke-width="2"/>
-        <circle cx="504" cy="302" r="3" fill="#FDE047"/><circle cx="516" cy="312" r="2.5" fill="#FDE047"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-boule-neige") {
-      return `${wrapStart}
-        <rect x="490" y="336" width="40" height="22" rx="6" fill="#78350F" stroke="#451A03" stroke-width="2"/>
-        <circle cx="510" cy="314" r="24" fill="#E0F2FE" stroke="#38BDF8" stroke-width="2.5"/>
-        <polygon points="500,330 510,302 520,330" fill="#EC4899"/>
-        <circle cx="500" cy="308" r="2" fill="#FFF"/><circle cx="520" cy="314" r="2" fill="#FFF"/>
-        <circle cx="512" cy="298" r="2" fill="#FDE047"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-aquarium") {
-      return `${wrapStart}
-        <rect x="478" y="330" width="64" height="30" rx="5" fill="#92400E"/>
-        <rect x="474" y="288" width="72" height="44" rx="8" fill="#BAE6FD" stroke="#0284C7" stroke-width="2.5"/>
-        <path d="M484 328 Q488 312 484 302 M532 328 Q528 310 534 300" stroke="#16A34A" stroke-width="3" fill="none"/>
-        <ellipse cx="505" cy="310" rx="8" ry="5" fill="#FB923C"/>
-        <polygon points="497,310 490,305 490,315" fill="#EA580C"/>
-        <circle cx="518" cy="298" r="2.2" fill="#FFF"/><circle cx="522" cy="306" r="1.6" fill="#FFF"/>
-      ${wrapEnd}`;
-    }
-    if (itemId === "furn-coffre-tresor") {
-      return `${wrapStart}
-        <rect x="480" y="324" width="60" height="34" rx="6" fill="#92400E" stroke="#FACC15" stroke-width="2.5"/>
-        <path d="M480 324 Q510 300 540 324 Z" fill="#B45309" stroke="#FACC15" stroke-width="2.5"/>
-        <circle cx="496" cy="322" r="5" fill="#FACC15"/><circle cx="510" cy="319" r="5" fill="#38BDF8"/>
-        <circle cx="524" cy="322" r="5" fill="#EC4899"/>
-        <rect x="505" y="328" width="10" height="12" rx="2" fill="#FACC15"/>
-      ${wrapEnd}`;
-    }
-  }
-  return "";
-}
-
-function renderHouseSvg(interactive = true) {
-  const st = (typeof state !== "undefined" && state) ? state : {};
-  const h = st.house || {};
-  const slots = h.slots || {};
-  const wallItem = getHouseItem(h.wall || "wall-ciel-doux") || { color: "#E0F2FE", trim: "#BAE6FD" };
-  const floorItem = getHouseItem(h.floor || "floor-parquet-miel") || { color: "#E6B88A", trim: "#C68B59" };
-  const winId = h.window || "win-jardin";
-
-  const isStarWall = h.wall === "wall-etoile";
-  const wallStars = isStarWall
-    ? `<circle cx="95" cy="48" r="2" fill="#FDE047"/><circle cx="215" cy="88" r="2.2" fill="#FFF"/>
-       <circle cx="445" cy="64" r="2" fill="#38BDF8"/><circle cx="725" cy="52" r="2.2" fill="#FDE047"/>`
-    : "";
-
   const petId = st.avatar?.pet;
   const hasPet = petId && petId !== "pet-none";
-  const petCustom = hasPet ? getPetCustom(petId) : null;
-  const petOnTree = slots.pet_spot === "furn-arbre-chat-bleu";
-  const petX = petOnTree ? 238 : 236;
-  const petY = petOnTree ? 162 : 278;
-
-  const petSvg = hasPet
-    ? `<g data-inspect-type="pet" data-inspect-id="${escHtml(petId)}" ${interactive ? 'style="cursor:pointer;"' : ""}>
-        <svg x="${petX}" y="${petY}" width="84" height="84" viewBox="0 0 100 100">${renderPetInnerSvg(petId, petCustom)}</svg>
-        <rect x="234" y="366" width="88" height="20" rx="10" fill="#FFFFFF" stroke="#38BDF8" stroke-width="2"/>
-        <text x="278" y="380" text-anchor="middle" font-size="11" font-weight="900" fill="#0369A1">💙 ${escHtml(petCustom.name)}</text>
+  const petCustom = hasPet && typeof getPetCustom === "function" ? getPetCustom(petId) : null;
+  const activePetHtml = hasPet
+    ? `<g id="house-pet-sprite" data-inspect-type="pet" data-inspect-id="${escHtml(petId)}" style="cursor:pointer;" transform="translate(${housePetPos.x}, ${housePetPos.y - housePetPos.jumpY})">
+        <svg x="-36" y="-68" width="72" height="72" viewBox="0 0 100 100">${typeof renderPetInnerSvg === "function" ? renderPetInnerSvg(petId, petCustom) : ""}</svg>
+        <rect x="-38" y="4" width="76" height="18" rx="9" fill="rgba(250,246,236,0.96)" stroke="#1B7A8C" stroke-width="1.8"/>
+        <text x="0" y="16.5" text-anchor="middle" font-size="10.5" font-weight="900" fill="#134E41">💙 ${escHtml(petCustom.name)}</text>
       </g>`
-    : `<g data-inspect-type="adopt-pet" ${interactive ? 'style="cursor:pointer;"' : ""}>
-        <rect x="226" y="294" width="104" height="32" rx="12" fill="rgba(255,255,255,0.85)" stroke="#94A3B8" stroke-dasharray="4 3" stroke-width="1.8"/>
-        <text x="278" y="314" text-anchor="middle" font-size="11" font-weight="800" fill="#475569">🐾 Adopte un ami !</text>
+    : `<g data-inspect-type="adopt-pet" style="cursor:pointer;" transform="translate(340, 395)">
+        <rect x="-64" y="-18" width="128" height="32" rx="14" fill="rgba(250,246,236,0.94)" stroke="#1B7A8C" stroke-dasharray="4 3" stroke-width="2"/>
+        <text x="0" y="2" text-anchor="middle" font-size="11.5" font-weight="900" fill="#135463">🐾 Adopter Azuro !</text>
       </g>`;
 
-  const heroSvg = `<g data-inspect-type="hero" ${interactive ? 'style="cursor:pointer;"' : ""}>
-    <ellipse cx="390" cy="368" rx="34" ry="8" fill="rgba(15,23,42,0.14)"/>
-    <svg x="330" y="242" width="120" height="126" viewBox="0 0 200 200">${renderAvatarCharacterSvg(st.avatar)}</svg>
+  const heroHtml = `<g id="house-hero-sprite" data-inspect-type="hero" style="cursor:pointer;" transform="translate(${houseHeroPos.x}, ${houseHeroPos.y})">
+    <ellipse cx="0" cy="4" rx="34" ry="9" fill="rgba(28,43,39,0.16)"/>
+    <g transform="scale(${houseHeroPos.facing}, 1)">
+      <svg x="-52" y="-108" width="104" height="108" viewBox="0 0 200 200">${typeof renderAvatarCharacterSvg === "function" ? renderAvatarCharacterSvg(st.avatar) : ""}</svg>
+    </g>
   </g>`;
 
-  return `<svg class="house-room-svg" viewBox="0 0 800 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ma Maison OrthoMonde">
-    <!-- Back wall & trim -->
-    <rect x="0" y="0" width="800" height="305" fill="${wallItem.color}"/>
-    ${wallStars}
-    <rect x="0" y="292" width="800" height="14" fill="${wallItem.trim || "#CBD5E1"}"/>
-
-    <!-- Floor & planks -->
-    <rect x="0" y="305" width="800" height="155" fill="${floorItem.color}"/>
-    <line x1="0" y1="342" x2="800" y2="342" stroke="${floorItem.trim || "#94A3B8"}" stroke-width="1.5" opacity="0.5"/>
-    <line x1="0" y1="384" x2="800" y2="384" stroke="${floorItem.trim || "#94A3B8"}" stroke-width="1.5" opacity="0.5"/>
-    <line x1="0" y1="428" x2="800" y2="428" stroke="${floorItem.trim || "#94A3B8"}" stroke-width="1.5" opacity="0.5"/>
-
-    <!-- Window & Wall of Belts/Trophies -->
-    ${renderHouseWindowSvg(winId)}
-    ${renderHouseWallBeltsAndTrophiesSvg()}
-
-    <!-- Wall furniture -->
-    ${renderHouseFurnitureSlotSvg("wall_left", slots.wall_left)}
-    ${renderHouseFurnitureSlotSvg("wall_right", slots.wall_right)}
-
-    <!-- Floor center rug -->
-    ${renderHouseFurnitureSlotSvg("floor_center", slots.floor_center)}
-
-    <!-- Left, Right, Pet Spot & Front Decor -->
-    ${renderHouseFurnitureSlotSvg("floor_left", slots.floor_left)}
-    ${renderHouseFurnitureSlotSvg("floor_right", slots.floor_right)}
-    ${renderHouseFurnitureSlotSvg("pet_spot", slots.pet_spot)}
-    ${renderHouseFurnitureSlotSvg("decor_front", slots.decor_front)}
-
-    <!-- Heroine & Pet -->
-    ${heroSvg}
-    ${petSvg}
+  return `<svg id="house-svg-el" class="house-room-svg" viewBox="0 0 920 500" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ma Maison Azuria">
+    ${backdrop}
+    ${furnBack}
+    ${gardenPetsHtml}
+    ${activePetHtml}
+    ${heroHtml}
+    ${furnFront}
+    ${renderHouseDecoratePadsSvg(activeRoom)}
+    <g id="house-hearts-layer" pointer-events="none"></g>
   </svg>`;
 }
 
-function bindHouseStageClicks(stageEl) {
+function _spawnHouseHearts(x, y) {
+  for (let i = 0; i < 6; i++) {
+    houseHearts.push({
+      x: x + (Math.random() - 0.5) * 36,
+      y: y - 42 + (Math.random() - 0.5) * 16,
+      vy: 38 + Math.random() * 24,
+      life: 0.9 + Math.random() * 0.4
+    });
+  }
+  _ensureHouseAnimLoop();
+}
+
+function _ensureHouseAnimLoop() {
+  if (houseAnimRaf) return;
+  houseAnimLast = 0;
+  const tick = (now) => {
+    const isHouseMode = typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function"
+      ? World25D.getSceneMode() === "house"
+      : false;
+    if (!isHouseMode) {
+      houseAnimRaf = 0;
+      return;
+    }
+
+    const dt = houseAnimLast ? Math.min(0.05, (now - houseAnimLast) / 1000) : 0.016;
+    houseAnimLast = now;
+    let active = false;
+
+    const dx = houseHeroPos.tx - houseHeroPos.x;
+    const dy = houseHeroPos.ty - houseHeroPos.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 3) {
+      const step = Math.min(dist, 240 * dt);
+      houseHeroPos.x += (dx / dist) * step;
+      houseHeroPos.y += (dy / dist) * step;
+      if (Math.abs(dx) > 2) houseHeroPos.facing = dx >= 0 ? 1 : -1;
+      active = true;
+    }
+
+    const pTargetX = Math.max(95, Math.min(820, houseHeroPos.x - houseHeroPos.facing * 72));
+    const pTargetY = houseHeroPos.y + 8;
+    const pdx = pTargetX - housePetPos.x;
+    const pdy = pTargetY - housePetPos.y;
+    const pDist = Math.hypot(pdx, pdy);
+    if (pDist > 4) {
+      const pStep = Math.min(pDist, 200 * dt);
+      housePetPos.x += (pdx / pDist) * pStep;
+      housePetPos.y += (pdy / pDist) * pStep;
+      active = true;
+    }
+
+    if (housePetPos.jumpY > 0 || housePetPos.jumpVel !== 0) {
+      housePetPos.jumpY += housePetPos.jumpVel * dt;
+      housePetPos.jumpVel -= 520 * dt;
+      if (housePetPos.jumpY <= 0) {
+        housePetPos.jumpY = 0;
+        housePetPos.jumpVel = 0;
+      } else {
+        active = true;
+      }
+    }
+
+    const heroEl = document.getElementById("house-hero-sprite");
+    if (heroEl) {
+      const hop = dist > 3 ? Math.abs(Math.sin(now * 0.016)) * 5 : 0;
+      heroEl.setAttribute("transform", `translate(${houseHeroPos.x.toFixed(1)}, ${(houseHeroPos.y - hop).toFixed(1)})`);
+      const innerScale = heroEl.querySelector("g");
+      if (innerScale) innerScale.setAttribute("transform", `scale(${houseHeroPos.facing}, 1)`);
+    }
+
+    const petEl = document.getElementById("house-pet-sprite");
+    if (petEl) {
+      petEl.setAttribute("transform", `translate(${housePetPos.x.toFixed(1)}, ${(housePetPos.y - housePetPos.jumpY).toFixed(1)})`);
+    }
+
+    const heartsLayer = document.getElementById("house-hearts-layer");
+    if (heartsLayer && houseHearts.length > 0) {
+      let hHtml = "";
+      for (let i = houseHearts.length - 1; i >= 0; i--) {
+        const hh = houseHearts[i];
+        hh.life -= dt;
+        hh.y -= hh.vy * dt;
+        if (hh.life <= 0) {
+          houseHearts.splice(i, 1);
+        } else {
+          hHtml += `<text x="${hh.x.toFixed(1)}" y="${hh.y.toFixed(1)}" text-anchor="middle" font-size="18" opacity="${Math.min(1, hh.life * 1.4).toFixed(2)}">💙</text>`;
+        }
+      }
+      heartsLayer.innerHTML = hHtml;
+      if (houseHearts.length > 0) active = true;
+    }
+
+    if (active) {
+      houseAnimRaf = requestAnimationFrame(tick);
+    } else {
+      houseAnimRaf = 0;
+    }
+  };
+  houseAnimRaf = requestAnimationFrame(tick);
+}
+
+function selectHouseSlot(slotKey, roomKey) {
+  if (!slotKey) return;
+  sfx.tap();
+  activeHouseSlotKey = slotKey;
+  lastPlacedHouseSlot = slotKey;
+  if (slotKey === "wall" || slotKey === "floor" || slotKey === "window") activeHouseCat = "shell";
+  else if (slotKey === "pet_spot") activeHouseCat = "pet_spot";
+  else if (slotKey === "decor_front") activeHouseCat = "decor";
+  else activeHouseCat = "furniture";
+
+  state.house = state.house || {};
+  const targetRoom = roomKey || state.house.activeRoom || "salon";
+  state.house.activeRoom = targetRoom;
+  houseUiMode = "decorate";
+
+  const placedId = getRoomSlotItem(targetRoom, slotKey);
+  const placedItem = placedId ? getHouseItem(placedId) : null;
+  const bar = document.getElementById("house-inspect-bar");
+  if (bar) {
+    const slotLabel = HOUSE_SLOT_LABELS[slotKey] || slotKey;
+    bar.innerHTML = placedItem
+      ? `🎯 <strong>${escHtml(slotLabel)} :</strong> ${escHtml(placedItem.emoji || "")} ${escHtml(placedItem.name)} — choisis un objet à droite ou clique 🔄 Retourner !`
+      : `🎯 <strong>Emplacement :</strong> ${escHtml(slotLabel)} — choisis un objet à droite !`;
+  }
+  renderHouseScreen();
+}
+
+function bindHouseStageEvents(stageEl) {
   const bar = document.getElementById("house-inspect-bar");
   const setBar = (html) => {
-    if (!bar) return;
-    bar.innerHTML = html;
+    if (bar) bar.innerHTML = html;
   };
+
+  stageEl.querySelectorAll("[data-door-room]").forEach((node) => {
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const targetRoom = node.dataset.doorRoom;
+      const unlocked = node.dataset.doorUnlocked === "1";
+      if (!unlocked) {
+        sfx.ko();
+        setBar(escHtml(node.dataset.lockMsg || "🔒 Pièce verrouillée !"));
+        return;
+      }
+      sfx.tap();
+      state.house = state.house || {};
+      state.house.activeRoom = targetRoom;
+      activeHouseSlotKey = null;
+      if (targetRoom === "trophies") activeHouseCat = "trophies";
+      else if (targetRoom === "jardin") activeHouseCat = "pet_spot";
+      else activeHouseCat = "furniture";
+      saveState();
+      renderHouseScreen();
+    });
+  });
+
+  stageEl.querySelectorAll("[data-slot-pick]").forEach((node) => {
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
+      selectHouseSlot(node.dataset.slotPick, node.dataset.slotRoom);
+    });
+  });
+
   stageEl.querySelectorAll("[data-inspect-type]").forEach((node) => {
-    node.addEventListener("click", () => {
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
       const kind = node.dataset.inspectType;
       const id = node.dataset.inspectId;
       if (kind === "pet") {
         sfx.ok();
         const petCustom = getPetCustom(id);
-        const treeSpot = state.house?.slots?.pet_spot === "furn-arbre-chat-bleu";
-        const msgs = [
-          `💕 <strong>${escHtml(petCustom.name)}</strong> ronronne de bonheur et fait des petits sauts !`,
-          `✨ <strong>${escHtml(petCustom.name)}</strong> te fait plein de câlins${treeSpot ? " depuis son Arbre à chat bleu" : ""} ! 💖`,
-          `🐾 <strong>${escHtml(petCustom.name)}</strong> adore vivre dans ta maison !`
-        ];
-        setBar(msgs[Math.floor(Math.random() * msgs.length)]);
+        if (node.id === "house-pet-sprite") {
+          housePetPos.jumpVel = 185;
+          _spawnHouseHearts(housePetPos.x, housePetPos.y);
+        } else {
+          _spawnHouseHearts(680, 340);
+        }
+        setBar(`💙 <strong>${escHtml(petCustom.name)}</strong> ronronne de bonheur et te fait plein de câlins !`);
       } else if (kind === "adopt-pet") {
         sfx.tap();
         if (typeof openAvatarView === "function") openAvatarView("pets");
       } else if (kind === "hero") {
         sfx.tap();
-        const totalB = (typeof countEarnedBelts === "function")
-          ? countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire")
-          : 0;
-        setBar(`🦸‍♀️ <strong>${escHtml(state.heroName || "Exploratrice")}</strong> admire sa pièce et ses <strong>${totalB} ceinture(s)</strong> !`);
+        setBar(`🦸‍♀️ <strong>${escHtml(state.heroName || "Exploratrice")}</strong> explore tranquillement sa maison !`);
       } else if (kind === "trophy") {
         sfx.tap();
         const tr = getTrophyById(id);
+        const unlocked = node.dataset.unlocked === "1";
         if (tr) {
-          setBar(`${escHtml(tr.emoji)} <strong>${escHtml(tr.title)}</strong> — Trophée exclusif obtenu via : <em>${escHtml(tr.originLabel)}</em> !`);
+          setBar(unlocked
+            ? `${escHtml(tr.emoji)} <strong>${escHtml(tr.title)}</strong> — Débloqué : ${escHtml(tr.originLabel)} !`
+            : `🔒 <strong>${escHtml(tr.title)}</strong> — À gagner : ${escHtml(tr.originLabel)}.`);
         }
       } else if (kind === "belts-wall") {
         sfx.tap();
         const totalB = (typeof countEarnedBelts === "function")
           ? countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire")
           : 0;
-        const tCnt = Object.keys(state.unlockedTrophies || {}).length;
-        setBar(`🥋 <strong>Mur des Récompenses</strong> : ${totalB} / 33 ceintures Charivari et ${tCnt} trophée(s) exposés !`);
+        setBar(`🥋 <strong>Grand Râtelier</strong> : ${totalB} / 33 ceinture(s) Charivari exposée(s) !`);
       } else if (kind === "item") {
         sfx.tap();
         const it = getHouseItem(id);
-        if (it) {
-          setBar(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> — ${escHtml(it.story || "Un bel objet de ta maison !")}`);
+        if (it) setBar(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> — ${escHtml(it.story || "")}`);
+        if (houseUiMode === "decorate" && node.dataset.inspectSlot) {
+          selectHouseSlot(node.dataset.inspectSlot, node.dataset.inspectRoom);
         }
       }
     });
   });
+
+  // Tap floor to move heroine inside the room
+  const svgEl = document.getElementById("house-svg-el");
+  if (svgEl) {
+    svgEl.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest("[data-door-room], [data-slot-pick], [data-inspect-type]")) {
+        return;
+      }
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const scale = Math.min(rect.width / 920, rect.height / 500);
+      const offX = (rect.width - 920 * scale) / 2;
+      const offY = (rect.height - 500 * scale) / 2;
+      const sx = (e.clientX - rect.left - offX) / scale;
+      const sy = (e.clientY - rect.top - offY) / scale;
+      houseHeroPos.tx = Math.max(105, Math.min(815, sx));
+      houseHeroPos.ty = Math.max(338, Math.min(470, sy));
+      _ensureHouseAnimLoop();
+    });
+  }
+}
+
+function setHouseModeUi(mode) {
+  houseUiMode = ["visit", "decorate", "contemplate"].includes(mode) ? mode : "visit";
+  const bar = document.getElementById("house-inspect-bar");
+  if (bar && houseUiMode === "contemplate") {
+    bar.innerHTML = "🌸 <strong>Mode Contemplation</strong> : admire ta maison et clique sur tes objets ou ton familier !";
+  } else if (bar && houseUiMode === "decorate") {
+    bar.innerHTML = "🛠️ <strong>Mode Décoration</strong> : clique sur une pastille bleue/verte ou choisis un meuble à droite !";
+  }
+  renderHouseScreen();
 }
 
 function renderHouseScreen() {
   if (typeof updateTopbar === "function") updateTopbar();
+  ensureHouseRoomSlots();
+  renderHouseBarVisibility();
 
-  const roomCard = document.getElementById("house-room-card");
-  const editorPanel = document.getElementById("house-editor-panel");
-  const contBtn = document.getElementById("btn-house-contemplate");
+  const btnVisit = document.getElementById("btn-house-mode-visit");
+  const btnDeco = document.getElementById("btn-house-mode-decorate");
+  const btnCont = document.getElementById("btn-house-mode-contemplate");
+  const drawerEl = document.getElementById("house-editor-drawer");
+  const layoutBody = document.getElementById("house-layout-body");
 
-  if (roomCard) roomCard.classList.toggle("contemplate-mode", houseContemplateMode);
-  if (editorPanel) editorPanel.classList.toggle("hidden", houseContemplateMode);
-  if (contBtn) {
-    contBtn.textContent = houseContemplateMode ? "🛠️ Mode Décoration" : "🌸 Mode Contemplation";
-    contBtn.classList.toggle("active", houseContemplateMode);
-  }
+  if (btnVisit) btnVisit.classList.toggle("active", houseUiMode === "visit");
+  if (btnDeco) btnDeco.classList.toggle("active", houseUiMode === "decorate");
+  if (btnCont) btnCont.classList.toggle("active", houseUiMode === "contemplate");
+  if (drawerEl) drawerEl.classList.toggle("hidden", houseUiMode !== "decorate");
+  if (layoutBody) layoutBody.classList.toggle("is-decorating", houseUiMode === "decorate");
 
-  const stageEl = document.getElementById("house-svg-stage");
+  const barTop = document.querySelector(".house-bar-top");
+  const inspectBar = document.getElementById("house-inspect-bar");
+  if (inspectBar) inspectBar.classList.toggle("is-contemplate", houseUiMode === "contemplate");
+  if (barTop) barTop.classList.toggle("is-contemplate", houseUiMode === "contemplate");
+
+  const stageEl = document.getElementById("house-25d-stage");
   if (stageEl) {
-    stageEl.innerHTML = renderHouseSvg(true);
-    bindHouseStageClicks(stageEl);
-  }
-
-  const barEl = document.getElementById("house-inspect-bar");
-  if (barEl && (!barEl.dataset.initialized || !barEl.textContent.trim())) {
-    barEl.dataset.initialized = "1";
-    barEl.innerHTML = "🏡 <strong>Bienvenue chez toi !</strong> Clique sur ton familier, un meuble ou un trophée pour l'admirer.";
+    stageEl.innerHTML = renderHouse25DSvg();
+    bindHouseStageEvents(stageEl);
   }
 
   const statsEl = document.getElementById("house-stats-pill");
@@ -1078,9 +1913,58 @@ function renderHouseScreen() {
     const beltCount = (typeof countEarnedBelts === "function")
       ? countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire")
       : 0;
-    statsEl.textContent = `🛋️ ${ownedCount} décos • 🏆 ${trCount} trophées • 🥋 ${beltCount} ceintures`;
+    statsEl.textContent = `🛋️ ${ownedCount} décos • 🏆 ${trCount} • 🥋 ${beltCount}`;
   }
 
+  // Room tabs
+  const activeRoom = state.house?.activeRoom || "salon";
+  const unlockedRooms = getUnlockedHouseRooms();
+  const roomTabsEl = document.getElementById("house-room-tabs");
+  if (roomTabsEl) {
+    roomTabsEl.innerHTML = "";
+    HOUSE_ROOMS_META.forEach((rm) => {
+      const unlocked = unlockedRooms[rm.id] !== false;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `chip-btn ${activeRoom === rm.id ? "active" : ""}`;
+      btn.textContent = unlocked ? rm.label : `🔒 ${rm.label}`;
+      btn.addEventListener("click", () => {
+        if (!unlocked) {
+          sfx.ko();
+          const bar = document.getElementById("house-inspect-bar");
+          if (bar) {
+            if (rm.id === "chambre") bar.innerHTML = "🔒 <strong>Chambre verrouillée :</strong> réussis 1 carte d'entraînement ou atteins 15 XP pour l'ouvrir !";
+            else if (rm.id === "trophies") bar.innerHTML = "🔒 <strong>Salle des Trophées :</strong> obtiens ta 1re ceinture Charivari ou maîtrise 1 dictée !";
+            else if (rm.id === "jardin") bar.innerHTML = "🔒 <strong>Jardin des Familiers :</strong> adopte un familier ou passe au niveau 2 !";
+          }
+          return;
+        }
+        sfx.tap();
+        state.house = state.house || {};
+        state.house.activeRoom = rm.id;
+        activeHouseSlotKey = null;
+        if (rm.id === "trophies") activeHouseCat = "trophies";
+        else if (rm.id === "jardin") activeHouseCat = "pet_spot";
+        else if (activeHouseCat === "trophies") activeHouseCat = "furniture";
+        saveState();
+        renderHouseScreen();
+      });
+      roomTabsEl.appendChild(btn);
+    });
+  }
+
+  // Slot filter chip
+  const slotFilterBtn = document.getElementById("house-slot-filter-chip");
+  if (slotFilterBtn) {
+    if (activeHouseSlotKey) {
+      slotFilterBtn.classList.remove("hidden");
+      slotFilterBtn.textContent = `🎯 ${HOUSE_SLOT_LABELS[activeHouseSlotKey] || activeHouseSlotKey} ✕`;
+    } else {
+      slotFilterBtn.classList.add("hidden");
+    }
+  }
+
+  // Category tabs
   const tabsEl = document.getElementById("house-cat-tabs");
   if (tabsEl) {
     tabsEl.innerHTML = "";
@@ -1093,6 +1977,7 @@ function renderHouseScreen() {
       btn.addEventListener("click", () => {
         sfx.tap();
         activeHouseCat = c.id;
+        activeHouseSlotKey = null;
         renderHouseScreen();
       });
       tabsEl.appendChild(btn);
@@ -1106,37 +1991,47 @@ function renderHouseScreen() {
   if (activeHouseCat === "trophies") {
     const trophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies : [];
     trophies.forEach((tr) => {
-      const unlockedAt = state.unlockedTrophies?.[tr.id];
-      const unlocked = Boolean(unlockedAt);
+      const unlocked = Boolean(state.unlockedTrophies?.[tr.id]);
       const card = document.createElement("div");
       card.className = `shop-item-card trophy-card ${unlocked ? "equipped" : ""}`;
       card.innerHTML = `
-        <div style="font-size:2.1rem; ${unlocked ? "" : "filter:grayscale(1); opacity:0.45;"}">${escHtml(tr.emoji)}</div>
-        <strong style="font-size:0.88rem;">${escHtml(tr.title)}</strong>
-        <span class="subtle-note" style="font-size:0.75rem;">${escHtml(tr.originLabel)}</span>
-        ${unlocked
-          ? `<span class="step-badge done">Exposé sur ton mur 🏆</span>`
-          : `<span class="tier-pill">🔒 Récompense d'épreuve</span>`
-        }
+        <div style="font-size:1.85rem; ${unlocked ? "" : "filter:grayscale(1); opacity:0.45;"}">${escHtml(tr.emoji)}</div>
+        <strong style="font-size:0.82rem;">${escHtml(tr.title)}</strong>
+        <span class="subtle-note" style="font-size:0.7rem;">${escHtml(tr.originLabel)}</span>
+        ${unlocked ? `<span class="step-badge done">Exposé 🏆</span>` : `<span class="tier-pill">🔒 Récompense</span>`}
       `;
       gridEl.appendChild(card);
     });
     return;
   }
 
-  const items = ((typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.items) || []).filter((it) => it.cat === activeHouseCat);
+  let items = ((typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.items) || []).slice();
+  if (activeHouseSlotKey) {
+    const slotMatches = items.filter((it) => it.slot === activeHouseSlotKey);
+    items = slotMatches.length ? slotMatches : items.filter((it) => it.cat === activeHouseCat);
+  } else {
+    items = items.filter((it) => it.cat === activeHouseCat);
+  }
+
+  items.sort((a, b) => {
+    const aMatch = a.room === activeRoom ? 0 : 1;
+    const bMatch = b.room === activeRoom ? 0 : 1;
+    return aMatch - bMatch;
+  });
+
   items.forEach((it) => {
     const owned = it.starter || Boolean(state.ownedHouseItems && state.ownedHouseItems[it.id]);
     const equipped = isHouseItemEquipped(it);
     const canAfford = (state.coins >= (it.coins || 0)) && (state.gems >= (it.gems || 0));
     const isWished = state.wishlistItemId === it.id;
     const isShell = it.slot === "wall" || it.slot === "floor" || it.slot === "window";
+    const roomMatch = !isShell && it.room === activeRoom;
 
     const card = document.createElement("div");
-    card.className = `shop-item-card ${equipped ? "equipped" : owned ? "owned" : ""}`;
+    card.className = `shop-item-card ${equipped ? "equipped" : owned ? "owned" : ""} ${roomMatch ? "is-room-match" : ""}`;
     const visual = (isShell && it.color)
       ? `<div class="swatch-dot" style="background:${it.color};"></div>`
-      : `<div style="font-size:2rem;">${escHtml(it.emoji || "🛋️")}</div>`;
+      : `<div style="font-size:1.7rem;">${escHtml(it.emoji || "🛋️")}</div>`;
 
     let badgeHtml = "";
     if (equipped) {
@@ -1150,10 +2045,11 @@ function renderHouseScreen() {
       badgeHtml = `<span class="tier-pill ${canAfford ? "tier-1" : ""}">${priceParts.join(" + ")}</span>`;
     }
 
+    const roomTag = !isShell && it.room ? ` • ${HOUSE_ROOM_BADGES[it.room] || it.room}` : "";
     card.innerHTML = `
       ${visual}
-      <strong style="font-size:0.88rem;">${escHtml(it.name)}</strong>
-      <span class="subtle-note" style="font-size:0.72rem;">${escHtml(HOUSE_SLOT_LABELS[it.slot] || it.slot)}</span>
+      <strong style="font-size:0.82rem;">${escHtml(it.name)}</strong>
+      <span class="subtle-note" style="font-size:0.68rem;">${escHtml(HOUSE_SLOT_LABELS[it.slot] || it.slot)}${escHtml(roomTag)}</span>
       ${badgeHtml}
     `;
 
@@ -1172,12 +2068,12 @@ function renderHouseScreen() {
     }
 
     card.addEventListener("click", () => {
-      state.house = state.house || { wall: "wall-ciel-doux", floor: "floor-parquet-miel", window: "win-jardin", slots: {} };
-      state.house.slots = state.house.slots || {};
+      ensureHouseRoomSlots();
+      const targetRoom = isShell ? activeRoom : (it.room || activeRoom);
 
       if (equipped) {
         if (isShell) { sfx.tap(); return; }
-        state.house.slots[it.slot] = null;
+        setRoomSlotItem(targetRoom, it.slot, null);
         sfx.tap();
         saveState();
         renderHouseScreen();
@@ -1207,7 +2103,17 @@ function renderHouseScreen() {
       if (it.slot === "wall") state.house.wall = it.id;
       else if (it.slot === "floor") state.house.floor = it.id;
       else if (it.slot === "window") state.house.window = it.id;
-      else state.house.slots[it.slot] = it.id;
+      else {
+        setRoomSlotItem(targetRoom, it.slot, it.id);
+        lastPlacedHouseSlot = it.slot;
+        activeHouseSlotKey = it.slot;
+      }
+
+      let switchedRoom = false;
+      if (it.room && !isShell && unlockedRooms[it.room] !== false) {
+        state.house.activeRoom = it.room;
+        switchedRoom = true;
+      }
 
       const bar = document.getElementById("house-inspect-bar");
       if (bar) {
@@ -1215,13 +2121,15 @@ function renderHouseScreen() {
         const petName = (petId && petId !== "pet-none") ? getPetCustom(petId).name : null;
         if (it.id === "furn-arbre-chat-bleu" && petName) {
           bar.innerHTML = `💙 <strong>${escHtml(it.name)} installé !</strong> ${escHtml(petName)} grimpe tout en haut pour faire la sieste !`;
+        } else if (!isShell && !switchedRoom && it.room && unlockedRooms[it.room] === false) {
+          bar.innerHTML = `${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> placé(e) dans ${escHtml(HOUSE_ROOM_BADGES[it.room] || it.room)} (pièce bientôt débloquée !).`;
         } else {
-          bar.innerHTML = `${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> installé(e) dans ta maison !`;
+          bar.innerHTML = `${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> installé(e) dans ${escHtml(HOUSE_ROOM_BADGES[targetRoom] || "ta maison")} !`;
         }
       }
 
       saveState();
-      updateTopbar();
+      renderWorldHudMeta();
       renderHouseScreen();
     });
 
@@ -1229,17 +2137,105 @@ function renderHouseScreen() {
   });
 }
 
+function rotateActiveHouseSlot() {
+  ensureHouseRoomSlots();
+  const activeRoom = state.house?.activeRoom || "salon";
+  const roomSlots = state.house.roomSlots[activeRoom] || {};
+
+  let targetSlot = null;
+  if (activeHouseSlotKey && roomSlots[activeHouseSlotKey]) {
+    targetSlot = activeHouseSlotKey;
+  } else if (lastPlacedHouseSlot && roomSlots[lastPlacedHouseSlot]) {
+    targetSlot = lastPlacedHouseSlot;
+  } else {
+    targetSlot = Object.keys(roomSlots).find((k) => roomSlots[k]) || null;
+  }
+
+  if (!targetSlot) {
+    sfx.ko();
+    const bar = document.getElementById("house-inspect-bar");
+    if (bar) bar.innerHTML = "🔄 Place d'abord un meuble ou clique dessus dans la pièce pour le retourner !";
+    return;
+  }
+
+  const flipKey = `${activeRoom}:${targetSlot}`;
+  state.house.flips = state.house.flips || {};
+  state.house.flips[flipKey] = !state.house.flips[flipKey];
+  saveState();
+  sfx.tap();
+
+  const item = getHouseItem(roomSlots[targetSlot]);
+  const bar = document.getElementById("house-inspect-bar");
+  if (bar) {
+    bar.innerHTML = `🔄 <strong>${escHtml(item?.name || HOUSE_SLOT_LABELS[targetSlot] || targetSlot)}</strong> retourné(e) !`;
+  }
+  renderHouseScreen();
+}
+
 function initHouseModule() {
-  const contBtn = document.getElementById("btn-house-contemplate");
+  const exitBtn = document.getElementById("btn-house-exit");
+  if (exitBtn) {
+    exitBtn.addEventListener("click", () => {
+      sfx.tap();
+      houseUiMode = "visit";
+      activeHouseSlotKey = null;
+      if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
+        World25D.setSceneMode("world");
+      }
+      renderHouseBarVisibility();
+      renderWorldHudMeta();
+    });
+  }
+
+  const visitBtn = document.getElementById("btn-house-mode-visit");
+  if (visitBtn) visitBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("visit"); });
+
+  const decoBtn = document.getElementById("btn-house-mode-decorate");
+  if (decoBtn) decoBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("decorate"); });
+
+  const contBtn = document.getElementById("btn-house-mode-contemplate");
   if (contBtn) {
     contBtn.addEventListener("click", () => {
       sfx.tap();
-      houseContemplateMode = !houseContemplateMode;
-      const bar = document.getElementById("house-inspect-bar");
-      if (bar && houseContemplateMode) {
-        bar.innerHTML = "🌸 <strong>Mode Contemplation activé</strong> : profite de ta pièce et clique sur tes objets ou ton familier !";
-      }
+      setHouseModeUi(houseUiMode === "contemplate" ? "visit" : "contemplate");
+    });
+  }
+
+  const rotateBtn = document.getElementById("btn-house-rotate");
+  if (rotateBtn) rotateBtn.addEventListener("click", rotateActiveHouseSlot);
+
+  const slotChip = document.getElementById("house-slot-filter-chip");
+  if (slotChip) {
+    slotChip.addEventListener("click", () => {
+      sfx.tap();
+      activeHouseSlotKey = null;
       renderHouseScreen();
+    });
+  }
+
+  document.querySelectorAll("#parcours-tabs [data-parcours-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.tap();
+      switchParcoursTab(btn.dataset.parcoursTab || "todo");
+    });
+  });
+
+  const visitTrophiesBtn = document.getElementById("btn-parcours-visit-trophies");
+  if (visitTrophiesBtn) {
+    visitTrophiesBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof closeModal === "function") closeModal("modal-quests");
+      const unlocked = getUnlockedHouseRooms();
+      state.house = state.house || {};
+      if (unlocked.trophies) {
+        state.house.activeRoom = "trophies";
+        activeHouseCat = "trophies";
+      }
+      if (typeof enterLandmark === "function") enterLandmark("house");
+      if (!unlocked.trophies) {
+        const bar = document.getElementById("house-inspect-bar");
+        if (bar) bar.innerHTML = "🔒 <strong>Salle des Trophées :</strong> décroche 1 ceinture ou maîtrise 1 dictée pour ouvrir la porte !";
+      }
     });
   }
 }

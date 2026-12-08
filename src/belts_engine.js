@@ -1,5 +1,9 @@
 /* =========================================================================
    CHARIVARI BELTS QUEST ENGINE (HOMOPHONES, CONJUGAISON, GRAMMAIRE)
+   3-Stage Progression:
+   1) 3 complete Training Cards with 0 mistakes (5/5 each -> perfectCards >= 3)
+   2) Practice Challenge (10 mixed exercises, >= 80% -> practicePassed)
+   3) Official Charivari Belt Exam (8/10 or 10/12 -> Master's Chest + 3D Trophy)
    ========================================================================= */
 let activeDiscipline = "homophones";
 let activeBeltObj = null;
@@ -14,6 +18,8 @@ let bpMaxCombo = 0;
 let bpAnswered = false;
 let bpRecap = [];
 let bpSelectedChunks = new Set();
+let bpCardNum = 1;
+let bpTrainRetryShift = 0;
 
 function getDisciplinePack(disc) {
   if (disc === "homophones") return HOMOPHONES_DATA;
@@ -25,6 +31,48 @@ function getBeltPassRuleText(disc) {
   if (disc === "homophones") return "8 / 10 minimum (dont révisions des ceintures précédentes)";
   if (disc === "conjugaison") return "10 / 12 minimum (QCM + conjugaison écrite)";
   return "8 / 10 minimum (natures & fonctions mélangées)";
+}
+
+function ensureBeltProgress(beltId) {
+  if (typeof state === "undefined" || !state) {
+    return {
+      perfectCards: 0,
+      completedCardNums: [],
+      trained: false,
+      trainedPassed: false,
+      trainBestPct: 0,
+      practiced: false,
+      practicePassed: false,
+      practiceBestPct: 0,
+      passed: false,
+      bestPct: 0
+    };
+  }
+  if (!state.beltsProgress || typeof state.beltsProgress !== "object") {
+    state.beltsProgress = {};
+  }
+  const raw = beltId ? state.beltsProgress[beltId] : null;
+  const bp = (raw && typeof raw === "object") ? raw : {};
+  if (!Array.isArray(bp.completedCardNums)) bp.completedCardNums = [];
+  bp.perfectCards = Math.max(0, Number(bp.perfectCards || 0) || 0);
+  bp.trained = Boolean(bp.trained);
+  bp.trainedPassed = Boolean(bp.trainedPassed);
+  bp.trainBestPct = Math.max(0, Number(bp.trainBestPct || 0) || 0);
+  bp.practiced = Boolean(bp.practiced);
+  bp.practicePassed = Boolean(bp.practicePassed);
+  bp.practiceBestPct = Math.max(0, Number(bp.practiceBestPct || 0) || 0);
+  bp.passed = Boolean(bp.passed);
+  bp.bestPct = Math.max(0, Number(bp.bestPct || 0) || 0);
+
+  if (bp.passed) {
+    bp.trained = true;
+    bp.trainedPassed = true;
+    bp.practiced = true;
+    bp.practicePassed = true;
+    if (bp.perfectCards < 3) bp.perfectCards = 3;
+  }
+  if (beltId) state.beltsProgress[beltId] = bp;
+  return bp;
 }
 
 function countEarnedBelts(disc) {
@@ -42,6 +90,28 @@ function pickPrioritizedCharivari(pool, count) {
   const charivari = shuffleArr((pool || []).filter((e) => getExerciseSourceType(e) === "charivari"));
   const generated = shuffleArr((pool || []).filter((e) => getExerciseSourceType(e) !== "charivari"));
   return charivari.concat(generated).slice(0, count);
+}
+
+function pickBeltTrainCardSlice(exercises, cardNum, retryShift = 0) {
+  const pool = Array.isArray(exercises) ? exercises : [];
+  const total = pool.length;
+  if (!total) return [];
+  const count = Math.min(5, total);
+  const sliceSize = 5;
+  const numSlices = Math.max(1, Math.ceil(total / sliceSize));
+  const sliceIndex = (Math.max(1, cardNum) - 1 + Math.max(0, retryShift)) % numSlices;
+  const start = (sliceIndex * sliceSize) % total;
+
+  const picked = [];
+  const usedIdx = new Set();
+  for (let offset = 0; offset < total && picked.length < count; offset++) {
+    const idx = (start + offset) % total;
+    if (!usedIdx.has(idx)) {
+      usedIdx.add(idx);
+      picked.push(pool[idx]);
+    }
+  }
+  return shuffleArr(picked);
 }
 
 function openBeltMap(disc) {
@@ -64,6 +134,64 @@ function openBeltMap(disc) {
   const firstPendingIdx = pack.belts.findIndex((b) => !state.beltsProgress?.[b.id]?.passed);
   const targetIdx = firstPendingIdx === -1 ? pack.belts.length - 1 : firstPendingIdx;
 
+  // Current belt priority banner ("Ta ceinture en cours")
+  const bannerEl = document.getElementById("bm-current-banner");
+  if (bannerEl) {
+    const allPassed = firstPendingIdx === -1;
+    const inProgressBelt = (pack.belts || []).find((b) => {
+      const bProg = ensureBeltProgress(b.id);
+      return !bProg.passed && Boolean(bProg.trained || (bProg.perfectCards || 0) > 0 || bProg.practiced);
+    });
+    const targetBelt = inProgressBelt || (allPassed ? null : pack.belts[targetIdx]);
+
+    bannerEl.className = "next-action-banner";
+    if (allPassed || !targetBelt) {
+      bannerEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:220px;">
+          <strong style="color:var(--primary-dark);">🏆 Bravo ! Toutes les 11 ceintures sont validées — tu peux rejouer n'importe laquelle pour t'entraîner !</strong>
+        </div>
+      `;
+    } else {
+      const tbProg = ensureBeltProgress(targetBelt.id);
+      const tbPerfect = Math.min(3, tbProg.perfectCards || (tbProg.trainedPassed ? 3 : 0));
+      const tbStarted = Boolean(tbProg.trained || tbPerfect > 0 || tbProg.practiced || tbProg.practicePassed);
+      const pillHtml = tbStarted
+        ? `<span class="state-pill is-progress">⏳ En cours</span>`
+        : `<span class="state-pill is-new">🆕 À commencer</span>`;
+      let stepMsg = "";
+      if (tbPerfect < 3) {
+        stepMsg = `Étape 1/3 • Réussis encore ${3 - tbPerfect} carte(s) sans faute (5/5), puis le Défi Pratique et l'Examen.`;
+      } else if (!tbProg.practicePassed) {
+        stepMsg = "Étape 2/3 • Tes 3 cartes sont validées ! Réussis maintenant le Défi Pratique (8/10).";
+      } else {
+        stepMsg = "Étape 3/3 • Défi Pratique réussi ! Tu peux passer l'Examen de ceinture 🥋 !";
+      }
+      const ctaLabel = tbStarted ? "▶ Continuer cette ceinture" : "▶ Commencer";
+
+      bannerEl.innerHTML = `
+        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:220px;">
+          <div class="belt-svg-wrap" style="width:56px; height:36px;">${renderBeltSvg(targetBelt.belt, false)}</div>
+          <div style="min-width:0; flex:1;">
+            <div style="font-size:0.74rem; font-weight:850; text-transform:uppercase; letter-spacing:0.04em; color:var(--primary-dark); margin-bottom:2px;">🎯 Ta ceinture en cours</div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
+              <strong style="font-size:0.98rem; color:var(--ink);">${escHtml(targetBelt.label)} — ${escHtml(targetBelt.shortTitle)}</strong>
+              ${pillHtml}
+            </div>
+            <div class="subtle-note" style="color:var(--ink);">${escHtml(stepMsg)}</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm js-bm-continue-btn">${ctaLabel}</button>
+      `;
+      const contBtn = bannerEl.querySelector(".js-bm-continue-btn");
+      if (contBtn) {
+        contBtn.addEventListener("click", () => {
+          sfx.tap();
+          openBeltMissionModal(disc, targetBelt);
+        });
+      }
+    }
+  }
+
   // Sinuous decorative SVG path behind nodes
   const svgBg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svgBg.setAttribute("class", "trail-svg-bg");
@@ -81,28 +209,45 @@ function openBeltMap(disc) {
 
   const positions = ["pos-left", "pos-center", "pos-right", "pos-center"];
   pack.belts.forEach((b, idx) => {
-    const bp = state.beltsProgress?.[b.id] || {};
+    const bp = ensureBeltProgress(b.id);
     const isTarget = idx === targetIdx;
+    const isPassed = Boolean(bp.passed);
+    const perfectCards = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
+    const step1Done = Boolean(perfectCards >= 3 || bp.trainedPassed || isPassed);
+    const step2Done = Boolean(bp.practicePassed || isPassed);
+    const isInProgress = !isPassed && Boolean(bp.trained || perfectCards > 0 || bp.practiced);
+
     const row = document.createElement("div");
     row.className = `trail-node-row ${positions[idx % positions.length]}`;
 
     const node = document.createElement("div");
-    node.className = `belt-node-card ${bp.passed ? "earned" : ""} ${isTarget ? "current-target" : ""}`;
-    const pip1 = bp.trainedPassed ? "✅" : bp.trained ? "⚔️" : "☆";
-    const pip2 = bp.practiced ? "⭐" : "☆";
-    const pip3 = bp.passed ? "🥋" : bp.trainedPassed ? "🔓" : "🔒";
+    node.className = `belt-node-card ${isPassed ? "earned" : ""} ${isInProgress ? "in-progress" : ""} ${isTarget ? "current-target" : ""}`.replace(/\s+/g, " ").trim();
+
+    let statusHtml = "";
+    if (isPassed) {
+      statusHtml = `<span class="state-pill is-done">✅ Ceinture obtenue</span> <span class="subtle-note">Score : ${bp.bestPct || 100} %</span>`;
+    } else if (step2Done) {
+      statusHtml = `<span class="state-pill is-ready">🥋 Examen prêt !</span> <span class="subtle-note">Il te reste l'examen du Maître</span>`;
+    } else if (step1Done) {
+      statusHtml = `<span class="state-pill is-ready">⚡ Défi Pratique prêt !</span> <span class="subtle-note">Objectif : 8 / 10 pour ouvrir l'examen</span>`;
+    } else if (isInProgress) {
+      statusHtml = `<span class="state-pill is-progress">⏳ En cours (${perfectCards}/3 cartes)</span> <span class="subtle-note">Encore ${3 - perfectCards} carte(s) sans faute</span>`;
+    } else {
+      statusHtml = `<span class="state-pill is-new">🆕 Pas commencée</span> <span class="subtle-note">3 cartes → Défi → Examen</span>`;
+    }
+
     const hasChest = b.milestone || b.belt === "noire";
 
     node.innerHTML = `
-      <div class="belt-svg-wrap">${renderBeltSvg(b.belt, Boolean(bp.passed))}</div>
+      <div class="belt-svg-wrap">${renderBeltSvg(b.belt, isPassed)}</div>
       <div style="min-width:0; flex:1;">
         ${b.milestone ? `<span class="milestone-tag">🎯 ${escHtml(b.milestone)}</span>` : ""}
         <div style="font-weight:900; font-size:1.02rem; color:var(--ink);">${escHtml(b.label)}</div>
-        <div class="subtle-note" style="margin-bottom:4px;">${escHtml(b.shortTitle)}</div>
-        <div style="font-size:0.84rem; font-weight:850;">${pip1} ${pip2} ${pip3} ${bp.bestPct ? `<span class="subtle-note">(${bp.bestPct}%)</span>` : ""}</div>
+        <div class="subtle-note" style="margin-bottom:5px;">${escHtml(b.shortTitle)}</div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${statusHtml}</div>
       </div>
       ${isTarget ? `<div class="node-avatar-pin">${renderAvatarSvg(state.avatar, 36, null)}</div>` : ""}
-      ${hasChest && !bp.passed ? `<div class="chest-badge-pin" title="Coffre bonus">🎁</div>` : ""}
+      ${hasChest && !isPassed ? `<div class="chest-badge-pin" title="Coffre bonus">🎁</div>` : ""}
     `;
     node.addEventListener("click", () => {
       sfx.tap();
@@ -116,72 +261,174 @@ function openBeltMap(disc) {
 }
 
 function openBeltMissionModal(disc, beltObj) {
+  if (!beltObj) return;
+  if (activeBeltObj?.id !== beltObj.id) {
+    bpTrainRetryShift = 0;
+  }
   activeDiscipline = disc;
   activeBeltObj = beltObj;
-  const bp = state.beltsProgress?.[beltObj.id] || {};
+  const bp = ensureBeltProgress(beltObj.id);
   const pack = getDisciplinePack(disc);
   const rankIdx = Math.max(0, (pack?.belts || []).findIndex((b) => b.id === beltObj.id));
   const chestCoins = 60 + rankIdx * 8;
 
-  document.getElementById("mbm-belt-svg").innerHTML = renderBeltSvg(beltObj.belt, Boolean(bp.passed));
-  document.getElementById("mbm-title").textContent = beltObj.label;
-  document.getElementById("mbm-short").textContent = beltObj.shortTitle;
+  const beltSvgEl = document.getElementById("mbm-belt-svg");
+  if (beltSvgEl) beltSvgEl.innerHTML = renderBeltSvg(beltObj.belt, Boolean(bp.passed));
+  const titleEl = document.getElementById("mbm-title");
+  if (titleEl) titleEl.textContent = beltObj.label;
+  const shortEl = document.getElementById("mbm-short");
+  if (shortEl) shortEl.textContent = beltObj.shortTitle;
 
   const exList = beltObj.exercises || [];
   const charivariCount = exList.filter((ex) => getExerciseSourceType(ex) === "charivari").length;
   const generatedCount = exList.length - charivariCount;
-  document.getElementById("mbm-source-summary").textContent =
-    `📘 ${charivariCount} question${charivariCount > 1 ? "s" : ""} du support Charivari • ✨ ${generatedCount} exercice${generatedCount > 1 ? "s" : ""} créé${generatedCount > 1 ? "s" : ""}`;
+  const sourceSumEl = document.getElementById("mbm-source-summary");
+  if (sourceSumEl) {
+    sourceSumEl.textContent =
+      `📘 ${charivariCount} question${charivariCount > 1 ? "s" : ""} du support Charivari • ✨ ${generatedCount} exercice${generatedCount > 1 ? "s" : ""} créé${generatedCount > 1 ? "s" : ""}`;
+    sourceSumEl.classList.add("hidden");
+  }
 
-  document.getElementById("mbm-rule").textContent = beltObj.rule;
+  const ruleEl = document.getElementById("mbm-rule");
+  if (ruleEl) ruleEl.textContent = beltObj.rule;
 
   const exListEl = document.getElementById("mbm-examples");
-  exListEl.innerHTML = "";
-  (beltObj.examples || []).forEach((ex) => {
-    const li = document.createElement("li");
-    li.textContent = ex;
-    exListEl.appendChild(li);
-  });
+  if (exListEl) {
+    exListEl.innerHTML = "";
+    (beltObj.examples || []).forEach((ex) => {
+      const li = document.createElement("li");
+      li.textContent = ex;
+      exListEl.appendChild(li);
+    });
+  }
 
-  const isTrainUnlocked = Boolean(bp.trainedPassed || bp.passed);
+  const lessonLinkBtn = document.getElementById("mbm-lesson-link");
+  if (lessonLinkBtn) {
+    const discLabel = disc === "homophones"
+      ? "Orthographe"
+      : disc === "conjugaison"
+        ? "Conjugaison / Verbes"
+        : "Grammaire";
+    lessonLinkBtn.textContent = `📜 Revoir les leçons (${discLabel})`;
+    lessonLinkBtn.classList.remove("hidden");
+  }
+
+  const perfectCards = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
+  const isPracticeUnlocked = Boolean(perfectCards >= 3 || bp.trainedPassed || bp.passed);
+  const isPracticePassed = Boolean(bp.practicePassed || bp.passed);
+  const isPassUnlocked = isPracticePassed;
+
+  // Stage 1: 3 perfect training cards (5/5 = 0 error each)
   const trainStatusEl = document.getElementById("mbm-train-status");
-  if (bp.passed) {
-    trainStatusEl.className = "train-status-pill unlocked";
-    trainStatusEl.textContent = `🥋 Ceinture déjà obtenue (meilleur score : ${bp.bestPct || 100} %)`;
-  } else if (bp.trainedPassed) {
-    trainStatusEl.className = "train-status-pill unlocked";
-    trainStatusEl.textContent = `✅ Entraînement réussi (${bp.trainBestPct || 75} %) — Examen de ceinture débloqué !`;
-  } else if (bp.trained) {
-    trainStatusEl.className = "train-status-pill progress";
-    trainStatusEl.textContent = `⚔️ Entraînement en cours (meilleur : ${bp.trainBestPct || 0} %) — Obtiens 6 / 8 pour débloquer l'examen.`;
-  } else {
-    trainStatusEl.className = "train-status-pill locked";
-    trainStatusEl.textContent = "🔒 Étape 1 requise : réussis la Quête d'Entraînement (6 / 8 minimum).";
+  if (trainStatusEl) {
+    if (bp.passed) {
+      trainStatusEl.className = "train-status-pill unlocked";
+      trainStatusEl.textContent = `🥋 Ceinture déjà obtenue (meilleur score : ${bp.bestPct || 100} %)`;
+    } else if (isPracticeUnlocked) {
+      trainStatusEl.className = "train-status-pill unlocked";
+      trainStatusEl.textContent = "✅ Étape 1 terminée : 3 / 3 cartes sans faute validées !";
+    } else if (perfectCards > 0 || bp.trained) {
+      trainStatusEl.className = "train-status-pill progress";
+      trainStatusEl.textContent = `⏳ ${perfectCards} / 3 carte(s) sans faute réussie(s) (meilleur : ${bp.trainBestPct || 0} %)`;
+    } else {
+      trainStatusEl.className = "train-status-pill progress";
+      trainStatusEl.textContent = "⏳ Étape 1 : réussis 3 cartes complètes sans faute (5 / 5 chacune).";
+    }
+  }
+
+  const trackerEl = document.getElementById("mbm-cards-tracker");
+  if (trackerEl) {
+    const cardsHtml = [1, 2, 3].map((num) => {
+      const done = perfectCards >= num || Boolean(bp.passed);
+      const isCurrent = !done && num === (perfectCards + 1);
+      return `<span class="card-step-pill ${done ? "done" : isCurrent ? "current" : ""}">Carte ${num} ${done ? "✅" : "☆"}</span>`;
+    }).join(" • ");
+    trackerEl.innerHTML = `${cardsHtml} <span class="subtle-note">(${perfectCards} / 3)</span>`;
+  }
+
+  const trainBtn = document.getElementById("mbm-btn-train");
+  if (trainBtn) {
+    if (isPracticeUnlocked) {
+      trainBtn.className = "btn btn-soft";
+      trainBtn.textContent = "🔁 Rejouer une carte";
+    } else {
+      trainBtn.className = "btn btn-primary";
+      trainBtn.textContent = `▶ Carte N°${perfectCards + 1} (5/5 sans faute)`;
+    }
+  }
+
+  // Stage 2: Practice Challenge (locked until 3 perfect cards or already passed)
+  const pracStatusEl = document.getElementById("mbm-practice-status");
+  if (pracStatusEl) {
+    if (isPracticePassed) {
+      pracStatusEl.className = "train-status-pill unlocked";
+      pracStatusEl.textContent = `✅ Étape 2 validée : Défi Pratique réussi (${bp.practiceBestPct || bp.bestPct || 80} %) !`;
+    } else if (isPracticeUnlocked && bp.practiced) {
+      pracStatusEl.className = "train-status-pill progress";
+      pracStatusEl.textContent = `⚡ Défi Pratique en cours (meilleur : ${bp.practiceBestPct || 0} %) — Objectif : 8 / 10 (80 %).`;
+    } else if (isPracticeUnlocked) {
+      pracStatusEl.className = "train-status-pill progress";
+      pracStatusEl.textContent = "⚡ Étape 2 débloquée ! Réussis 8 / 10 (80 %) pour ouvrir l'examen.";
+    } else {
+      pracStatusEl.className = "train-status-pill locked";
+      pracStatusEl.textContent = `🔒 Étape 2 • Défi Pratique (${perfectCards} / 3 cartes validées)`;
+    }
   }
 
   const pracLabel = disc === "conjugaison"
-    ? "✍️ Défi Pratique (écrire le verbe — mode Dys)"
+    ? "✍️ Défi Pratique (écrire 10 verbes — mode Dys)"
     : disc === "grammaire"
-      ? "🔍 Défi Chasse & Analyse (mixte)"
-      : "⚡ Défi Rapide (sans faute)";
-  document.getElementById("mbm-btn-practice").textContent = pracLabel;
+      ? "🔍 Défi Pratique : chasse & analyse (10 questions)"
+      : "⚡ Défi Pratique : quiz mixte (10 questions)";
+  const pracBtn = document.getElementById("mbm-btn-practice");
+  if (pracBtn) {
+    pracBtn.disabled = !isPracticeUnlocked;
+    if (isPracticePassed) {
+      pracBtn.className = "btn btn-soft";
+      pracBtn.textContent = "🔁 Rejouer le Défi";
+    } else if (isPracticeUnlocked) {
+      pracBtn.className = "btn btn-primary";
+      pracBtn.textContent = `▶ ${pracLabel}`;
+    } else {
+      pracBtn.className = "btn btn-soft is-locked";
+      pracBtn.textContent = "🔒 Défi Pratique — débloqué après 3 cartes sans faute";
+    }
+  }
 
+  const pracLockNote = document.getElementById("mbm-practice-lock-note");
+  if (pracLockNote) {
+    pracLockNote.className = `pass-lock-note ${isPracticeUnlocked ? "unlocked" : "locked"} hidden`;
+    pracLockNote.textContent = "";
+  }
+
+  // Stage 3: Official Belt Exam (locked until practicePassed or already passed)
   const passBtn = document.getElementById("mbm-btn-pass");
-  const lockNoteEl = document.getElementById("mbm-pass-lock-note");
-  passBtn.disabled = !isTrainUnlocked;
-  passBtn.classList.toggle("is-locked", !isTrainUnlocked);
-  passBtn.textContent = isTrainUnlocked
-    ? "🥋 Passage de Ceinture (Défi du Maître)"
-    : "🔒 Passage de Ceinture (finis d'abord l'entraînement !)";
+  if (passBtn) {
+    passBtn.disabled = !isPassUnlocked;
+    if (bp.passed) {
+      passBtn.className = "btn btn-soft";
+      passBtn.textContent = "🔁 Repasser l'examen";
+    } else if (isPassUnlocked) {
+      passBtn.className = "btn btn-primary";
+      passBtn.textContent = "▶ Passer l'examen de ceinture 🥋 !";
+    } else {
+      passBtn.className = "btn btn-soft is-locked";
+      passBtn.textContent = "🔒 Examen de ceinture — débloqué après le Défi Pratique";
+    }
+  }
 
-  lockNoteEl.className = `pass-lock-note ${isTrainUnlocked ? "unlocked" : "locked"}`;
-  lockNoteEl.textContent = isTrainUnlocked
-    ? "✅ Entraînement validé ! Tu peux passer le Défi du Maître."
-    : "Réussis d'abord la Quête d'Entraînement (6 / 8 minimum) pour débloquer l'examen de ceinture !";
+  const lockNoteEl = document.getElementById("mbm-pass-lock-note");
+  if (lockNoteEl) {
+    lockNoteEl.className = `pass-lock-note ${isPassUnlocked ? "unlocked" : "locked"} hidden`;
+    lockNoteEl.textContent = "";
+  }
 
   const trophyObj = typeof getBeltMilestoneTrophy === "function" ? getBeltMilestoneTrophy(disc, beltObj.belt) : null;
-  document.getElementById("mbm-pass-info").textContent =
-    `Objectif : ${getBeltPassRuleText(disc)} • Récompense : Ceinture + Coffre du Maître (${chestCoins} 🪙 + 2 💎${trophyObj ? " + Trophée " + trophyObj.emoji : ""})`;
+  const passInfoEl = document.getElementById("mbm-pass-info");
+  if (passInfoEl) {
+    passInfoEl.textContent =
+      `Objectif : ${getBeltPassRuleText(disc)} • Récompense : Ceinture + Coffre du Maître (${chestCoins} 🪙 + 2 💎${trophyObj ? " + Trophée " + trophyObj.emoji : ""})`;
+  }
 
   openModal("modal-belt-mission");
 }
@@ -193,11 +440,11 @@ function buildBeltQuestions(disc, beltObj, mode) {
   const tagEx = (ex, isCurr) => Object.assign({}, ex, { _isCurrentBelt: isCurr });
 
   if (mode === "train") {
-    return shuffleArr(beltObj.exercises).slice(0, 8).map((ex) => tagEx(ex, true));
+    return pickBeltTrainCardSlice(beltObj.exercises, bpCardNum, bpTrainRetryShift).map((ex) => tagEx(ex, true));
   }
 
   if (mode === "practice") {
-    return shuffleArr(beltObj.exercises).slice(0, 10).map((ex) => tagEx(ex, true));
+    return shuffleArr(beltObj.exercises || []).slice(0, 10).map((ex) => tagEx(ex, true));
   }
 
   // mode === "pass" (Charivari Belt Exam - prioritize Charivari questions first)
@@ -225,15 +472,23 @@ function buildBeltQuestions(disc, beltObj, mode) {
 }
 
 function startBeltSession(mode) {
-  if (mode === "pass") {
-    const bp = state.beltsProgress?.[activeBeltObj?.id] || {};
-    if (!bp.trainedPassed && !bp.passed) {
-      sfx.ko();
-      return;
-    }
+  if (!activeBeltObj) return;
+  const bp = ensureBeltProgress(activeBeltObj.id);
+  const perfectCards = Math.min(3, bp.perfectCards || 0);
+
+  if (mode === "practice" && perfectCards < 3 && !bp.passed) {
+    sfx.ko();
+    return;
   }
+  if (mode === "pass" && !bp.practicePassed && !bp.passed) {
+    sfx.ko();
+    return;
+  }
+  if (typeof stopSpeech === "function") stopSpeech();
+
   closeModal("modal-belt-mission");
   activeBeltMode = mode;
+  bpCardNum = (bp.perfectCards || 0) + 1;
   bpQuestions = buildBeltQuestions(activeDiscipline, activeBeltObj, mode);
   bpIdx = 0;
   bpScore = 0;
@@ -246,18 +501,63 @@ function startBeltSession(mode) {
   document.getElementById("bp-play-card").classList.remove("hidden");
   document.getElementById("bp-results-card").classList.add("hidden");
   document.getElementById("bp-res-unlock-banner").classList.add("hidden");
-  document.getElementById("bp-res-pass-now").classList.add("hidden");
+  const passNowBtn = document.getElementById("bp-res-pass-now");
+  passNowBtn.classList.add("hidden");
+  passNowBtn.dataset.nextMode = "";
   document.getElementById("bp-res-wishlist").innerHTML = "";
-  document.getElementById("bp-title").textContent = `${activeBeltObj.label} — ${mode === "pass" ? "Passage de ceinture 🥋" : mode === "practice" ? "Défi Pratique ⚡" : "Entraînement ⚔️"}`;
+
+  document.getElementById("bp-title").textContent = `${activeBeltObj.label} — ${
+    mode === "pass"
+      ? "Passage de ceinture 🥋"
+      : mode === "practice"
+        ? "Défi Pratique ⚡"
+        : `Carte d'Entraînement N°${bpCardNum} 🃏`
+  }`;
+
+  const cardBadge = document.getElementById("bp-card-badge");
+  if (cardBadge) {
+    cardBadge.classList.remove("hidden");
+    if (mode === "train") {
+      cardBadge.textContent = `Carte N°${bpCardNum} • Objectif : 5 / 5 sans faute`;
+    } else if (mode === "practice") {
+      cardBadge.textContent = "Défi Pratique • Objectif : 8 / 10 (80 %)";
+    } else {
+      cardBadge.textContent = activeDiscipline === "conjugaison"
+        ? "Examen officiel • Objectif : 10 / 12"
+        : "Examen officiel • Objectif : 8 / 10";
+    }
+  }
+
   document.getElementById("bp-rule-toggle").classList.toggle("hidden", mode === "pass");
-  document.getElementById("bp-rule-drawer").classList.add("hidden");
-  document.getElementById("bp-rule-drawer").innerHTML = `📜 <strong>Rappel :</strong> ${escHtml(activeBeltObj.rule)}`;
+  const drawer = document.getElementById("bp-rule-drawer");
+  const ruleSpeakBtn = document.getElementById("bp-rule-speak");
+  if (drawer) {
+    drawer.classList.add("hidden");
+    let ruleTextEl = drawer.querySelector("#bp-rule-text") || drawer.querySelector(".bp-rule-copy");
+    if (!ruleTextEl) {
+      if (ruleSpeakBtn && drawer.contains(ruleSpeakBtn)) {
+        Array.from(drawer.childNodes).forEach((ch) => {
+          if (ch !== ruleSpeakBtn && !(ch.contains && ch.contains(ruleSpeakBtn))) {
+            drawer.removeChild(ch);
+          }
+        });
+        ruleTextEl = document.createElement("span");
+        ruleTextEl.className = "bp-rule-copy";
+        drawer.insertBefore(ruleTextEl, drawer.firstChild);
+      } else {
+        drawer.innerHTML = `<span class="bp-rule-copy"></span>`;
+        ruleTextEl = drawer.querySelector(".bp-rule-copy");
+      }
+    }
+    ruleTextEl.innerHTML = `📜 <strong>Rappel :</strong> ${escHtml(activeBeltObj.rule)}`;
+  }
 
   renderBeltQuestion();
   showScreen("screen-belt-play");
 }
 
 function renderBeltQuestion() {
+  if (typeof stopSpeech === "function") stopSpeech();
   bpAnswered = false;
   bpSelectedChunks = new Set();
   const q = bpQuestions[bpIdx];
@@ -269,8 +569,10 @@ function renderBeltQuestion() {
   document.getElementById("bp-belt-pill").textContent = q._isCurrentBelt ? activeBeltObj.label : "Révision ceintures précédentes";
 
   const srcBadge = document.getElementById("bp-source-badge");
-  srcBadge.className = `source-pill ${srcType === "charivari" ? "charivari" : "generated"}`;
-  srcBadge.textContent = srcType === "charivari" ? "📘 Support Charivari" : "✨ Exercice créé";
+  if (srcBadge) {
+    srcBadge.className = `source-pill ${srcType === "charivari" ? "charivari" : "generated"} hidden`;
+    srcBadge.textContent = srcType === "charivari" ? "📘 Support Charivari" : "✨ Exercice créé";
+  }
 
   const fb = document.getElementById("bp-feedback");
   fb.classList.add("hidden");
@@ -367,6 +669,9 @@ function renderBeltQuestion() {
       input.setAttribute("spellcheck", "false");
       input.setAttribute("data-gramm", "false");
       input.placeholder = "Écris le verbe conjugué ici...";
+      input.addEventListener("focus", () => {
+        setTimeout(() => { try { input.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {} }, 220);
+      });
       form.appendChild(input);
 
       const bar = document.createElement("div");
@@ -580,26 +885,111 @@ function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, ext
     }
   }
 
-  bpRecap.push({ ok, expected: expectedText, user: userText, tip, source: srcType });
+  bpRecap.push({
+    ok,
+    expected: expectedText,
+    user: userText,
+    tip,
+    source: srcType,
+    headline: expObj?.headline || "",
+    reason: expObj?.reason || "",
+    speakable: expObj?.speakable || tip
+  });
   checkBadges();
   updateTopbar();
   saveState();
 
   const nxt = document.getElementById("bp-next");
   nxt.classList.remove("hidden");
-  nxt.textContent = bpIdx === bpQuestions.length - 1 ? "Voir le résultat de la ceinture 🏆" : "Question suivante →";
+  nxt.textContent = bpIdx === bpQuestions.length - 1
+    ? (activeBeltMode === "train" ? "Voir le bilan de la carte 🃏" : "Voir le résultat de la ceinture 🏆")
+    : "Question suivante →";
 }
 
 function finishBeltSession() {
+  if (typeof stopSpeech === "function") stopSpeech();
+
   document.getElementById("bp-play-card").classList.add("hidden");
   const resCard = document.getElementById("bp-results-card");
   resCard.classList.remove("hidden");
 
   const total = bpQuestions.length;
   const pct = total ? Math.round((bpScore / total) * 100) : 0;
+  const errCount = Math.max(0, total - bpScore);
+
+  const bp = ensureBeltProgress(activeBeltObj.id);
+  const wasPassed = Boolean(bp.passed);
+  const wasPracticeUnlocked = Boolean((bp.perfectCards || 0) >= 3 || bp.passed);
+  const wasPassUnlocked = Boolean(bp.practicePassed || bp.passed);
 
   let passedExam = false;
-  if (activeBeltMode === "pass") {
+  let bonusCoins = 0;
+  let bonusXp = 0;
+  let earnedBeltNow = false;
+  let unlockedPracticeNow = false;
+  let unlockedPassNow = false;
+  let cardPerfectNow = false;
+  let unlockedTrophyObj = null;
+  let chestCoins = 0;
+
+  if (activeBeltMode === "train") {
+    bp.trained = true;
+    bp.trainBestPct = Math.max(bp.trainBestPct || 0, pct);
+    bp.bestPct = Math.max(bp.bestPct || 0, pct);
+
+    if (total > 0 && bpScore === total) {
+      cardPerfectNow = true;
+      bp.perfectCards = (bp.perfectCards || 0) + 1;
+      if (!bp.completedCardNums.includes(bpCardNum)) {
+        bp.completedCardNums.push(bpCardNum);
+      }
+      if (bp.perfectCards >= 3) {
+        bp.trainedPassed = true;
+      }
+      unlockedPracticeNow = !wasPracticeUnlocked && bp.perfectCards >= 3 && !bp.passed;
+      bonusCoins = 12;
+      bonusXp = 15;
+      awardCoinsGems(bonusCoins, 0);
+      if (typeof addXp === "function") addXp(bonusXp);
+      if (typeof playAudioKey === "function") {
+        playAudioKey("fx", bp.perfectCards >= 3 ? "defi_debloque" : "carte_validee");
+      }
+    } else {
+      bpTrainRetryShift++;
+      bonusCoins = 4;
+      bonusXp = 5;
+      awardCoinsGems(bonusCoins, 0);
+      if (typeof addXp === "function") addXp(bonusXp);
+      if (typeof playAudioKey === "function") {
+        playAudioKey("fx", "essaie_encore");
+      }
+    }
+  } else if (activeBeltMode === "practice") {
+    bp.practiced = true;
+    bp.practiceBestPct = Math.max(bp.practiceBestPct || 0, pct);
+    bp.bestPct = Math.max(bp.bestPct || 0, pct);
+
+    if (pct >= 80) {
+      bp.practicePassed = true;
+      unlockedPassNow = !wasPassUnlocked && !bp.passed;
+      bonusCoins = 20;
+      bonusXp = 25;
+      awardCoinsGems(bonusCoins, 0);
+      if (typeof addXp === "function") addXp(bonusXp);
+      if (typeof playAudioKey === "function") {
+        playAudioKey("fx", bpScore === total ? "sans_faute" : "bravo");
+      }
+    } else {
+      bonusCoins = 6;
+      bonusXp = 8;
+      awardCoinsGems(bonusCoins, 0);
+      if (typeof addXp === "function") addXp(bonusXp);
+      if (typeof playAudioKey === "function") {
+        playAudioKey("fx", "essaie_encore");
+      }
+    }
+  } else {
+    // mode === "pass"
     if (activeDiscipline === "homophones") {
       passedExam = bpScore >= 8 && (bpCurrentBeltTotal >= 10 || bpCurrentBeltScore >= 4);
     } else if (activeDiscipline === "conjugaison") {
@@ -607,36 +997,20 @@ function finishBeltSession() {
     } else {
       passedExam = bpScore >= 8;
     }
-  }
+    bp.bestPct = Math.max(bp.bestPct || 0, pct);
 
-  state.beltsProgress[activeBeltObj.id] = state.beltsProgress[activeBeltObj.id] || {};
-  const bp = state.beltsProgress[activeBeltObj.id];
-  const wasPassed = Boolean(bp.passed);
-
-  if (activeBeltMode === "train") {
-    bp.trained = true;
-    bp.trainBestPct = Math.max(bp.trainBestPct || 0, pct);
-    if (bpScore >= 6) bp.trainedPassed = true;
-  }
-  if (activeBeltMode === "practice") {
-    bp.practiced = true;
-  }
-  bp.bestPct = Math.max(bp.bestPct || 0, pct);
-
-  let bonusCoins = 0;
-  let earnedBeltNow = false;
-  let unlockedTrophyObj = null;
-  let chestCoins = 0;
-
-  if (activeBeltMode === "pass") {
     if (passedExam) {
       bp.passed = true;
       bp.trained = true;
       bp.trainedPassed = true;
       bp.practiced = true;
+      bp.practicePassed = true;
+      if ((bp.perfectCards || 0) < 3) bp.perfectCards = 3;
+
       if (!wasPassed) {
         earnedBeltNow = true;
-        if (typeof addXp === "function") addXp(60);
+        bonusXp = 60;
+        if (typeof addXp === "function") addXp(bonusXp);
         const pack = getDisciplinePack(activeDiscipline);
         const rankIdx = Math.max(0, (pack?.belts || []).findIndex((b) => b.id === activeBeltObj.id));
         chestCoins = 60 + rankIdx * 8;
@@ -646,20 +1020,27 @@ function finishBeltSession() {
         if (mTrophy && typeof unlockTrophy === "function") {
           unlockedTrophyObj = unlockTrophy(mTrophy.id) || mTrophy;
         }
+        if (typeof playAudioKey === "function") {
+          playAudioKey("fx", "ceinture");
+        }
       } else {
         bonusCoins = 12;
+        bonusXp = 20;
         awardCoinsGems(bonusCoins, 0);
-        if (typeof addXp === "function") addXp(20);
+        if (typeof addXp === "function") addXp(bonusXp);
+        if (typeof playAudioKey === "function") {
+          playAudioKey("fx", "bravo");
+        }
       }
     } else {
       bonusCoins = 6;
+      bonusXp = 10;
       awardCoinsGems(bonusCoins, 0);
-      if (typeof addXp === "function") addXp(10);
+      if (typeof addXp === "function") addXp(bonusXp);
+      if (typeof playAudioKey === "function") {
+        playAudioKey("fx", "essaie_encore");
+      }
     }
-  } else {
-    bonusCoins = 12;
-    awardCoinsGems(bonusCoins, 0);
-    if (typeof addXp === "function") addXp(15);
   }
 
   if (typeof addWeeklySessionProgress === "function") addWeeklySessionProgress(1);
@@ -669,31 +1050,115 @@ function finishBeltSession() {
   saveState();
   updateTopbar();
 
-  const trainUnlockedNow = activeBeltMode === "train" && bpScore >= 6 && !bp.passed;
+  if (typeof World25D !== "undefined" && World25D) {
+    if (earnedBeltNow && typeof World25D.refreshAvatarAndPet === "function") {
+      World25D.refreshAvatarAndPet();
+    }
+    if (typeof World25D.refreshWorldState === "function") {
+      World25D.refreshWorldState();
+    }
+  }
+
   const unlockBanner = document.getElementById("bp-res-unlock-banner");
-  unlockBanner.classList.toggle("hidden", !trainUnlockedNow);
-  if (trainUnlockedNow) {
-    unlockBanner.textContent = "🎉 Entraînement réussi ! Tu as débloqué le Passage de Ceinture !";
+  const showUnlockBanner = unlockedPracticeNow || unlockedPassNow;
+  if (unlockBanner) {
+    unlockBanner.classList.toggle("hidden", !showUnlockBanner);
+    if (unlockedPracticeNow) {
+      unlockBanner.textContent = "🎉 3 / 3 cartes sans faute réussies ! Tu as débloqué le Défi Pratique ⚡ !";
+    } else if (unlockedPassNow) {
+      unlockBanner.textContent = "🎉 Défi Pratique réussi ! Tu as débloqué l'Examen de ceinture 🥋 !";
+    }
   }
 
   const passNowBtn = document.getElementById("bp-res-pass-now");
-  const showPassNow = Boolean((bp.trainedPassed && !bp.passed) && activeBeltMode !== "pass");
-  passNowBtn.classList.toggle("hidden", !showPassNow);
+  if (passNowBtn) {
+    if (activeBeltMode === "train" && (bp.perfectCards >= 3 || bp.passed) && !bp.practicePassed && !bp.passed) {
+      passNowBtn.textContent = "⚡ Défi Pratique débloqué ! Le lancer →";
+      passNowBtn.dataset.nextMode = "practice";
+      passNowBtn.classList.remove("hidden");
+    } else if ((bp.practicePassed && !bp.passed) && activeBeltMode !== "pass") {
+      passNowBtn.textContent = "🥋 Passer l'examen de ceinture maintenant !";
+      passNowBtn.dataset.nextMode = "pass";
+      passNowBtn.classList.remove("hidden");
+    } else {
+      passNowBtn.dataset.nextMode = "";
+      passNowBtn.classList.add("hidden");
+    }
+  }
+
+  const retryBtn = document.getElementById("bp-res-retry");
+  if (retryBtn) {
+    if (activeBeltMode === "train" && cardPerfectNow && bp.perfectCards < 3) {
+      retryBtn.textContent = `🃏 Carte suivante (N°${bp.perfectCards + 1}) →`;
+    } else {
+      retryBtn.textContent = "🔁 Recommencer";
+    }
+  }
 
   document.getElementById("bp-res-belt-svg").innerHTML = renderBeltSvg(activeBeltObj.belt, Boolean(bp.passed));
-  document.getElementById("bp-res-title").textContent = earnedBeltNow
-    ? `🥋 Félicitations ! ${activeBeltObj.label} obtenue !`
-    : passedExam
-      ? "🏆 Ceinture confirmée avec brio !"
-      : activeBeltMode === "pass"
-        ? "Presque ! Continue l'entraînement 💪"
-        : trainUnlockedNow
-          ? "⚔️ Entraînement réussi !"
-          : "Super entraînement ! 🌟";
+  const resTitleEl = document.getElementById("bp-res-title");
+  const resSumEl = document.getElementById("bp-res-summary");
+  const perfectCardsCount = Math.min(3, bp.perfectCards || 0);
+  const remainingCards = Math.max(0, 3 - perfectCardsCount);
 
-  document.getElementById("bp-res-summary").textContent = earnedBeltNow
-    ? `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • 🎁 Coffre du Maître (${chestCoins} 🪙 + 2 💎)`
-    : `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • +${bonusCoins} 🪙`;
+  if (activeBeltMode === "train") {
+    if (cardPerfectNow) {
+      if (bp.passed) {
+        resTitleEl.textContent = `🃏 Carte N°${bpCardNum} réussie sans faute !`;
+        resSumEl.textContent = `Score : ${bpScore} / ${total} (0 erreur !) • Ceinture déjà obtenue 🥋 • +${bonusCoins} 🪙 + ${bonusXp} XP`;
+      } else if (unlockedPracticeNow) {
+        resTitleEl.textContent = "🎉 3 cartes sans faute réussies !";
+        resSumEl.textContent = `Score : ${bpScore} / ${total} (0 erreur !) • Cartes validées : 3 / 3 ! Tu peux maintenant lancer le Défi Pratique ⚡ (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+      } else if (remainingCards > 0) {
+        resTitleEl.textContent = `🃏 Carte N°${bpCardNum} validée sans faute !`;
+        resSumEl.textContent = `Score : ${bpScore} / ${total} (0 erreur !) • Plus que ${remainingCards} carte(s) sans faute pour débloquer le Défi Pratique ⚡ ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+      } else {
+        resTitleEl.textContent = `🃏 Carte N°${bpCardNum} réussie sans faute !`;
+        resSumEl.textContent = bp.practicePassed
+          ? `Score : ${bpScore} / ${total} (0 erreur !) • L'Examen de ceinture 🥋 t'attend ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`
+          : `Score : ${bpScore} / ${total} (0 erreur !) • Tes 3 cartes sont validées : il te reste le Défi Pratique ⚡ (8/10) ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+      }
+    } else {
+      resTitleEl.textContent = `💪 Carte N°${bpCardNum} : ${bpScore} / ${total} — presque sans faute !`;
+      if (bp.passed) {
+        resSumEl.textContent = `Il y a ${errCount} erreur${errCount > 1 ? "s" : ""} : regarde les explications ci-dessous pour t'entraîner (+${bonusCoins} 🪙 + ${bonusXp} XP).`;
+      } else if (remainingCards > 0) {
+        resSumEl.textContent = `Il y a ${errCount} erreur${errCount > 1 ? "s" : ""} ! Relis les explications ci-dessous et retente : plus que ${remainingCards} carte(s) sans faute pour débloquer le Défi Pratique ⚡ (+${bonusCoins} 🪙 + ${bonusXp} XP).`;
+      } else {
+        resSumEl.textContent = `Il y a ${errCount} erreur${errCount > 1 ? "s" : ""}. Tes 3 cartes sont déjà validées : passe au Défi Pratique ⚡ quand tu es prête ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+      }
+    }
+  } else if (activeBeltMode === "practice") {
+    if (pct >= 80) {
+      resTitleEl.textContent = unlockedPassNow
+        ? "⚡ Défi Pratique réussi ! Examen débloqué 🥋"
+        : "⚡ Défi Pratique réussi avec brio !";
+      resSumEl.textContent = bp.passed
+        ? `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • Ceinture déjà obtenue 🥋 (+${bonusCoins} 🪙 + ${bonusXp} XP)`
+        : `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • Dernière étape : passe maintenant l'Examen de ceinture 🥋 ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+    } else {
+      const neededCorrect = Math.ceil(total * 0.8);
+      const missingPts = Math.max(1, neededCorrect - bpScore);
+      resTitleEl.textContent = "💪 Presque ! Vise 8 / 10 (80 %) pour ouvrir l'examen";
+      resSumEl.textContent = `Score : ${bpScore} / ${total} (${pct}%) • Il ne te manquait que ${missingPts} bonne(s) réponse(s) pour débloquer l'Examen de ceinture 🥋 ! Relis les explications et réessaie (+${bonusCoins} 🪙 + ${bonusXp} XP).`;
+    }
+  } else {
+    const examMin = activeDiscipline === "conjugaison" ? 10 : 8;
+    resTitleEl.textContent = earnedBeltNow
+      ? `🥋 Félicitations ! ${activeBeltObj.label} obtenue !`
+      : passedExam
+        ? "🏆 Ceinture confirmée avec brio !"
+        : "💪 Bel essai ! Continue, tu vas vite décrocher la ceinture !";
+    if (earnedBeltNow) {
+      resSumEl.textContent = `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • Toutes les étapes sont validées ! 🎁 Coffre du Maître (${chestCoins} 🪙 + 2 💎)`;
+    } else if (passedExam) {
+      resSumEl.textContent = `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • +${bonusCoins} 🪙 + ${bonusXp} XP`;
+    } else if (activeDiscipline === "homophones" && bpScore >= 8 && bpCurrentBeltTotal < 10 && bpCurrentBeltScore < 4) {
+      resSumEl.textContent = `Score : ${bpScore} / ${total} (${pct}%) — pense à réussir au moins 4 questions sur la règle de cette ceinture (${bpCurrentBeltScore}/${bpCurrentBeltTotal}) pour la valider 🥋 ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+    } else {
+      resSumEl.textContent = `Score : ${bpScore} / ${total} (${pct}%) • Série max : 🔥 ${bpMaxCombo} • Objectif pour décrocher la ceinture : ${examMin} / ${total}. Relis les astuces ci-dessous et retente l'examen 🥋 ! (+${bonusCoins} 🪙 + ${bonusXp} XP)`;
+    }
+  }
 
   if (typeof renderWishlistBanner === "function") {
     renderWishlistBanner("bp-res-wishlist");
@@ -705,13 +1170,35 @@ function finishBeltSession() {
     const d = document.createElement("div");
     d.className = `recap-item ${r.ok ? "ok" : "ko"}`;
     const isChar = r.source === "charivari";
+    const userLine = (!r.ok && r.user)
+      ? `<div class="subtle-note">Ta réponse : <strong>${escHtml(r.user)}</strong></div>`
+      : "";
+    const explainLine = (!r.ok && (r.headline || r.reason))
+      ? `<div class="error-explain-box" style="margin-top:4px;">
+           <div class="error-explain-head">👩‍🏫 <strong>${escHtml(r.headline || "Explication :")}</strong></div>
+           <div class="error-explain-reason">${escHtml(r.reason || r.tip)}</div>
+           <div><button type="button" class="btn btn-soft btn-sm js-bp-recap-speak">🔊 Écouter l'explication</button></div>
+         </div>`
+      : "";
     d.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <strong>${r.ok ? "✅" : "❌"} ${escHtml(r.expected)}</strong>
         <span class="source-pill ${isChar ? "charivari" : "generated"}">${isChar ? "📘 Charivari" : "✨ Créé"}</span>
       </div>
+      ${userLine}
+      ${explainLine}
       <div class="subtle-note">💡 ${escHtml(r.tip)}</div>
     `;
+    if (!r.ok) {
+      const recSpeakBtn = d.querySelector(".js-bp-recap-speak");
+      if (recSpeakBtn) {
+        recSpeakBtn.addEventListener("click", () => {
+          if (typeof speakTipText === "function") {
+            speakTipText(r.speakable || r.tip, false);
+          }
+        });
+      }
+    }
     recapEl.appendChild(d);
   });
 
@@ -727,7 +1214,11 @@ function finishBeltSession() {
         unlockedTrophyObj
       );
     }, 500);
-  } else if (pct >= 70) {
+  } else if (
+    (activeBeltMode === "train" && cardPerfectNow) ||
+    (activeBeltMode === "practice" && pct >= 80) ||
+    (activeBeltMode === "pass" && passedExam)
+  ) {
     sfx.win();
     launchConfetti();
   }
@@ -737,10 +1228,60 @@ function initBeltsModule() {
   document.getElementById("mbm-btn-train").addEventListener("click", () => startBeltSession("train"));
   document.getElementById("mbm-btn-practice").addEventListener("click", () => startBeltSession("practice"));
   document.getElementById("mbm-btn-pass").addEventListener("click", () => startBeltSession("pass"));
+
+  const mbmSpeakBtn = document.getElementById("mbm-speak-rule");
+  if (mbmSpeakBtn) {
+    mbmSpeakBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (activeBeltObj && typeof speakBeltRule === "function") {
+        speakBeltRule(activeBeltObj, false);
+      }
+    });
+  }
+
+  const mbmLessonLink = document.getElementById("mbm-lesson-link");
+  if (mbmLessonLink) {
+    mbmLessonLink.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof stopSpeech === "function") stopSpeech();
+      closeModal("modal-belt-mission");
+      if (typeof openLessonsScreen === "function") {
+        openLessonsScreen(null, activeDiscipline === "grammaire" ? "grammaire" : "orthographe");
+      }
+    });
+  }
+
+  const mbmModal = document.getElementById("modal-belt-mission");
+  if (mbmModal) {
+    mbmModal.addEventListener("click", (e) => {
+      if (e.target === mbmModal && typeof stopSpeech === "function") stopSpeech();
+    });
+    mbmModal.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (typeof stopSpeech === "function") stopSpeech();
+      });
+    });
+  }
+
   document.getElementById("bp-rule-toggle").addEventListener("click", () => {
     sfx.tap();
-    document.getElementById("bp-rule-drawer").classList.toggle("hidden");
+    const drawer = document.getElementById("bp-rule-drawer");
+    drawer.classList.toggle("hidden");
+    if (drawer.classList.contains("hidden") && typeof stopSpeech === "function") {
+      stopSpeech();
+    }
   });
+
+  const bpRuleSpeak = document.getElementById("bp-rule-speak");
+  if (bpRuleSpeak) {
+    bpRuleSpeak.addEventListener("click", () => {
+      sfx.tap();
+      if (activeBeltObj && typeof speakBeltRule === "function") {
+        speakBeltRule(activeBeltObj, false);
+      }
+    });
+  }
+
   document.getElementById("bp-next").addEventListener("click", () => {
     if (bpIdx < bpQuestions.length - 1) {
       bpIdx++;
@@ -749,7 +1290,15 @@ function initBeltsModule() {
       finishBeltSession();
     }
   });
-  document.getElementById("bp-res-pass-now").addEventListener("click", () => startBeltSession("pass"));
+
+  const passNowBtn = document.getElementById("bp-res-pass-now");
+  passNowBtn.addEventListener("click", () => {
+    const nextMode = passNowBtn.dataset.nextMode || "pass";
+    startBeltSession(nextMode);
+  });
   document.getElementById("bp-res-retry").addEventListener("click", () => startBeltSession(activeBeltMode));
-  document.getElementById("bp-res-back").addEventListener("click", () => openBeltMap(activeDiscipline));
+  document.getElementById("bp-res-back").addEventListener("click", () => {
+    if (typeof stopSpeech === "function") stopSpeech();
+    openBeltMap(activeDiscipline);
+  });
 }

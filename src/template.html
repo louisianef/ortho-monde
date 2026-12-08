@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#4F46E5">
+  <meta name="theme-color" content="#1B7A8C">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>OrthoMonde – L'aventure du français</title>
+  <title>Azuria – L'Atlas du Français</title>
   <!--__PWA_META__-->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234F46E5'/%3E%3Cstop offset='100%25' stop-color='%23EC4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Crect x='14' y='14' width='36' height='36' rx='7' fill='%23FFFFFF'/%3E%3Crect x='14' y='14' width='7' height='36' rx='3' fill='%23C7D2FE'/%3E%3Cline x1='25' y1='25' x2='44' y2='25' stroke='%23C7D2FE' stroke-width='3' stroke-linecap='round'/%3E%3Cline x1='25' y1='32' x2='42' y2='32' stroke='%23EC4899' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpolygon points='45,35 47.6,40.5 53.5,41.2 49.2,45.2 50.3,51 45,48.1 39.7,51 40.8,45.2 36.5,41.2 42.4,40.5' fill='%23F59E0B'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="/*__FAVICON_DATA__*/">
   <style>
     /*__STYLES__*/
   </style>
@@ -18,66 +18,836 @@
   <canvas id="confetti-canvas"></canvas>
 
   <div class="app-shell">
-    <!-- Persistent Topbar -->
+    <!-- Floating Game HUD Topbar -->
     <header class="topbar">
       <div class="topbar-left">
-        <button id="btn-back" class="icon-btn hidden" aria-label="Retour" title="Retour">←</button>
-        <div id="btn-topbar-avatar" class="hero-mini-btn" role="button" tabindex="0" title="Personnaliser mon avatar">
+        <button id="btn-back" type="button" class="icon-btn roblox-btn hidden" aria-label="Retour" title="Retour">← Carte</button>
+        <div id="btn-topbar-avatar" class="hero-mini-btn" role="button" tabindex="0" title="Personnaliser mon avatar et mon familier">
           <div id="top-av-mini" class="hero-mini-av"></div>
           <div class="hero-mini-text">
             <strong id="top-hero-name">Exploratrice</strong>
             <span id="top-hero-sub">0 ceinture • 0 mots</span>
           </div>
+          <div class="top-lvl-wrap">
+            <span class="top-lvl-tag">⭐ Niv. <span id="top-level">1</span></span>
+            <div class="top-xp-bar"><div id="top-xp-fill" class="top-xp-fill" style="width:0%"></div></div>
+          </div>
         </div>
       </div>
 
       <div class="topbar-right">
-        <div class="stat-pill level" title="Niveau de ton héroïne">⭐ Niv. <span id="top-level">1</span></div>
         <div class="stat-pill coins" title="Pièces d'or">🪙 <span id="top-coins">25</span></div>
         <div class="stat-pill gems" title="Gemmes magiques">💎 <span id="top-gems">0</span></div>
-        <div class="stat-pill streak" title="Meilleure série">🔥 <span id="top-streak">0</span></div>
-        <button id="btn-toggle-voice" class="icon-btn" title="Voix activée (cliquer pour couper)">🔊</button>
-        <button id="btn-toggle-fx" class="icon-btn" title="Effets sonores">🔔</button>
-        <button id="btn-toggle-speed" class="icon-btn" title="Vitesse de lecture">🐇</button>
+        <button id="btn-hud-quests" type="button" class="hud-pill-btn quest-btn" title="Mon Parcours, Quêtes &amp; Ceintures">
+          🎯 Parcours
+          <span id="hud-quests-dot" class="hud-dot hidden"></span>
+        </button>
+        <button id="btn-hud-compass" type="button" class="hud-pill-btn compass-btn" title="Boussole des lieux">🧭 Lieux</button>
+        <button id="btn-toggle-voice" type="button" class="icon-btn" title="Voix activée (cliquer pour couper)">🔊</button>
+        <button id="btn-hud-settings" type="button" class="icon-btn" title="Réglages, son &amp; sauvegarde">⚙️</button>
       </div>
     </header>
 
-    <!-- Primary 4-tab RPG Navigation -->
-    <nav class="rpg-nav" aria-label="Navigation principale">
-      <button class="rpg-nav-btn active" data-nav="map">🗺️ Aventure</button>
-      <button class="rpg-nav-btn" data-nav="house">🏠 Ma Maison</button>
-      <button class="rpg-nav-btn" data-nav="avatar">🦸‍♀️ Avatar &amp; Familiers</button>
-      <button class="rpg-nav-btn" data-nav="dojo">🥋 Dojo &amp; Trophées</button>
-    </nav>
-
-    <!-- SCREEN: QUEST MAP (HOME) -->
+    <!-- SCREEN: 2.5D WORLD & HOUSE LANDSCAPE VIEWPORT -->
     <section id="screen-map" class="screen active">
-      <div class="card map-hero-card">
-        <div class="map-hero-left">
-          <div id="map-hero-avatar" class="map-avatar-frame" title="Changer mon avatar"></div>
-          <div style="flex:1; min-width:200px;">
-            <h2 id="map-hero-name" class="hero-title">Bonjour, Exploratrice !</h2>
-            <div class="chips-row" style="margin:6px 0;">
-              <span id="map-hero-rank" class="rank-chip">🧭 Apprentie Voyageuse</span>
-              <span id="map-level-badge" class="rank-chip level-chip">⭐ Niveau 1</span>
-              <span id="map-day-streak" class="rank-chip streak-chip">🔥 0 jour</span>
+      <div id="world-25d-stage" class="world-25d-stage" aria-label="Carte d'aventure d'Azuria"></div>
+
+      <div id="portrait-lock-overlay" class="portrait-lock-overlay">
+        <div class="portrait-lock-card">
+          <div class="portrait-lock-icon" aria-hidden="true">📱⤵️</div>
+          <h2>Tourne ton écran en paysage 🔄</h2>
+          <p>L'Atlas d'Azuria et les exercices sont conçus pour le format paysage !</p>
+          <button id="btn-dismiss-portrait" type="button" class="btn btn-soft btn-sm">Continuer quand même</button>
+        </div>
+      </div>
+
+      <div id="welcome-guide-overlay" class="welcome-guide-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-guide-title">
+        <div class="welcome-guide-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <h2 id="welcome-guide-title">🗺️ Bienvenue dans Azuria !</h2>
+            <span class="state-pill is-ready">L'Atlas du Français</span>
+          </div>
+          <p class="subtle-note" style="margin:0; font-size:0.9rem; color:var(--ink);">
+            Navigue sur le planisphère, progresse à ton rythme et gagne des trésors pour personnaliser ton héroïne, Azuro et ta maison !
+          </p>
+          <div class="welcome-guide-steps">
+            <div class="welcome-guide-step">
+              <strong>1. 🌊 Dictées illustrées</strong>
+              <span>Explore les 5 voyages, repère les pièges et maîtrise les mots pas à pas.</span>
             </div>
-            <div class="progress-wrap" style="margin:6px 0;">
-              <div class="progress-meta">
-                <span>Expérience (XP)</span>
-                <span id="map-xp-text">0 / 100 XP</span>
-              </div>
-              <div class="progress-bar"><div id="map-xp-fill" class="progress-fill xp-fill" style="width:0%"></div></div>
+            <div class="welcome-guide-step">
+              <strong>2. 🌿 Ceintures &amp; Leçons</strong>
+              <span>Consulte le Grimoire et décroche tes 33 ceintures étape par étape.</span>
             </div>
-            <div id="map-stats-summary" class="subtle-note">0 / 33 ceintures obtenues • 0 / 220 mots maîtrisés</div>
+            <div class="welcome-guide-step">
+              <strong>3. 🏡 Maison &amp; Familiers</strong>
+              <span>Récolte des pièces 🪙 et des gemmes 💎 pour décorer tes 4 pièces !</span>
+            </div>
+          </div>
+          <div class="chips-row" style="justify-content:flex-end;">
+            <button id="btn-welcome-start" type="button" class="btn btn-primary">🚀 Explorer l'Atlas</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- World Exploration HUD (shown when sceneMode === "world") -->
+      <div class="hud-world-layer">
+        <div class="hud-bottom-left-meta">
+          <div id="hud-coach-pill" class="hud-coach-pill" role="button" tabindex="0" title="Aller directement au lieu conseillé">
+            🦉 Bienvenue dans Azuria !
+          </div>
+          <div id="hud-wishlist-mini" class="hud-wishlist-mini hidden" role="button" tabindex="0"></div>
+          <div class="hud-controls-tip">🖱️ Clique sur un lieu pour y aller automatiquement • ⌨️ Flèches / ZQSD</div>
+          <div id="hud-joystick-base" class="hud-joystick-base" aria-label="Joystick de déplacement">
+            <div id="hud-joystick-knob" class="hud-joystick-knob"></div>
           </div>
         </div>
 
-        <div class="quests-col">
+        <div class="hud-actions-cluster">
+          <button id="hud-interact-btn" type="button" class="hud-action-btn interact hidden" title="Entrer dans ce lieu (Touche E)">
+            🚪 Entrer
+          </button>
+        </div>
+      </div>
+
+      <!-- House 2.5D HUD (shown when World25D.getSceneMode() === "house") -->
+      <div id="hud-house-bar" class="hud-house-bar hidden">
+        <div class="house-bar-top">
+          <div class="chips-row">
+            <button id="btn-house-exit" type="button" class="btn btn-warn btn-sm">🌍 Sortir sur la Carte</button>
+            <span id="house-stats-pill" class="rank-chip">🛋️ 0 déco • 🏆 0</span>
+          </div>
+
+          <div id="house-room-tabs" class="house-room-tabs"></div>
+
+          <div class="chips-row">
+            <button id="btn-house-mode-visit" type="button" class="btn btn-soft btn-sm active">👀 Visiter</button>
+            <button id="btn-house-mode-decorate" type="button" class="btn btn-soft btn-sm">🛠️ Décorer</button>
+            <button id="btn-house-mode-contemplate" type="button" class="btn btn-soft btn-sm">🌸 Contempler</button>
+          </div>
+        </div>
+
+        <div id="house-inspect-bar" class="house-inspect-bar">
+          🏡 Bienvenue chez toi ! Clique sur un meuble, une porte ou ton familier pour interagir !
+        </div>
+
+        <div id="house-layout-body" class="house-layout-body">
+          <div id="house-25d-stage" class="house-25d-stage"></div>
+
+          <!-- Decoration Drawer (side-by-side on desktop/tablet, compact drawer on small screens) -->
+          <div id="house-editor-drawer" class="house-editor-drawer hidden">
+            <div class="house-drawer-head">
+              <div id="house-cat-tabs" class="chips-row"></div>
+              <div class="chips-row">
+                <button id="house-slot-filter-chip" type="button" class="chip-btn warn-chip hidden"></button>
+                <button id="btn-house-rotate" type="button" class="btn btn-primary btn-sm">🔄 Retourner</button>
+              </div>
+            </div>
+            <div id="house-shop-grid" class="house-shop-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: AVATAR STUDIO & PETS -->
+    <section id="screen-avatar" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <h2>🦸‍♀️ Échoppe Avatar &amp; Studio Familiers</h2>
+        </div>
+
+        <div class="avatar-studio-grid">
+          <div class="card avatar-stage-card">
+            <div class="av-preview-stage">
+              <div id="av-preview-box" class="avatar-large-frame" title="Clique pour animer !"></div>
+            </div>
+            <div class="subtle-note">✨ Clique sur ton personnage pour le voir s'animer !</div>
+            <div class="form-field" style="width:100%;">
+              <label for="av-hero-name">Nom de ton héroïne</label>
+              <input id="av-hero-name" type="text" maxlength="24" placeholder="Exploratrice">
+            </div>
+            <div id="av-wishlist-note" style="width:100%;"></div>
+            <div class="subtle-note">Gagne des pièces 🪙 et des gemmes 💎 en réussissant tes quêtes et ceintures !</div>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="tabs-bar">
+              <button id="av-mode-avatar" type="button" class="tab-btn active">🦸‍♀️ Avatar &amp; Tenues</button>
+              <button id="av-mode-pets" type="button" class="tab-btn">🐾 Studio Familiers</button>
+            </div>
+
+            <div id="av-avatar-pane" style="display:flex; flex-direction:column; gap:12px;">
+              <div id="av-cat-tabs" class="chips-row"></div>
+              <div id="av-shop-grid" class="shop-grid"></div>
+            </div>
+
+            <div id="av-pets-pane" class="pet-studio-pane hidden">
+              <div class="pet-studio-hero">
+                <div class="pet-preview-wrap">
+                  <div id="pet-studio-preview" class="pet-preview-frame" title="Clique pour faire un câlin !"></div>
+                </div>
+                <div style="flex:1; min-width:200px; display:flex; flex-direction:column; gap:8px;">
+                  <div class="form-field">
+                    <label for="pet-name-input">Prénom de ton familier</label>
+                    <input id="pet-name-input" type="text" maxlength="20" placeholder="Azuro">
+                  </div>
+                  <div id="pet-studio-status" class="subtle-note"></div>
+                </div>
+              </div>
+
+              <div class="pet-custom-group">
+                <div class="filter-label">1. Espèce de familier</div>
+                <div id="pet-species-row" class="chips-row"></div>
+              </div>
+              <div class="pet-custom-group">
+                <div class="filter-label">2. Couleur du pelage / plumage</div>
+                <div id="pet-colors-row" class="pet-swatches-row"></div>
+              </div>
+              <div class="pet-custom-group">
+                <div class="filter-label">3. Motif</div>
+                <div id="pet-patterns-row" class="chips-row"></div>
+              </div>
+              <div class="pet-custom-group">
+                <div class="filter-label">4. Accessoire</div>
+                <div id="pet-accessories-row" class="chips-row"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: DOJO & TROPHIES -->
+    <section id="screen-dojo" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <h2>🥋 Mon Dojo des 33 Ceintures &amp; Trophées</h2>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div id="dojo-belts-summary" class="subtle-note">0 / 33 ceintures obtenues</div>
+          <div id="dojo-rack" style="display:flex; flex-direction:column; gap:12px;"></div>
+          <div id="dojo-dictees-summary" class="clue-box"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 12px 0; font-size:1.12rem; font-weight:900;">🏆 Album des Badges</h3>
+          <div id="dojo-badges-grid" class="badges-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: BELT QUEST MAP (11 BELTS) -->
+    <section id="screen-belt-map" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <div class="hub-left">
+            <div id="bm-badge" class="kingdom-badge" style="background:#EEF2FF;">🎯</div>
+            <div>
+              <h2 id="bm-title" style="margin:0; font-size:1.28rem; font-weight:900;">Dojo</h2>
+              <div id="bm-subtitle" class="subtle-note"></div>
+            </div>
+          </div>
+          <div class="chips-row">
+            <span id="bm-count" class="rank-chip">0 / 11 ceintures</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="progress-bar">
+            <div id="bm-progress-fill" class="progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div id="bm-current-banner"></div>
+
+        <div class="card belt-trail-card">
+          <div id="bm-trail-wrap" class="trail-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: BELT PLAY -->
+    <section id="screen-belt-play" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div id="bp-play-card" class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="exercise-head">
+            <strong id="bp-title" style="font-size:1.05rem;">Ceinture</strong>
+            <div class="chips-row">
+              <span id="bp-belt-pill" class="tier-pill"></span>
+              <span id="bp-card-badge" class="tier-pill tier-2 hidden">Carte 1 • 5 / 5</span>
+              <span id="bp-source-badge" class="source-pill charivari">📘 Support Charivari</span>
+              <span id="bp-counter" class="q-counter">Question 1 / 10</span>
+              <span id="bp-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
+            </div>
+          </div>
+
+          <div class="progress-bar">
+            <div id="bp-progress" class="progress-fill" style="width:0%"></div>
+          </div>
+
+          <div class="chips-row" style="justify-content:space-between;">
+            <h3 id="bp-prompt" style="margin:0; font-size:1.12rem; font-weight:900;"></h3>
+            <button id="bp-rule-toggle" type="button" class="btn btn-warn btn-sm">📜 Astuce Charivari</button>
+          </div>
+
+          <div id="bp-rule-drawer" class="tip-box hidden">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+              <div id="bp-rule-text"></div>
+              <button id="bp-rule-speak" type="button" class="btn btn-soft btn-sm">🔊 Écouter la règle</button>
+            </div>
+          </div>
+
+          <div id="bp-source" class="clue-box hidden"></div>
+          <div id="bp-stage" style="display:flex; flex-direction:column; gap:12px;"></div>
+          <div id="bp-feedback" class="hidden"></div>
+
+          <div class="chips-row" style="justify-content:flex-end;">
+            <button id="bp-next" type="button" class="btn btn-primary hidden">Question suivante →</button>
+          </div>
+        </div>
+
+        <div id="bp-results-card" class="card hidden" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="results-hero">
+            <div id="bp-res-belt-svg" style="width:110px; height:72px;"></div>
+            <h2 id="bp-res-title" style="margin:0; font-size:1.4rem; font-weight:900;"></h2>
+            <p id="bp-res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
+            <div id="bp-res-unlock-banner" class="unlock-banner hidden">🎉 Bravo ! Étape suivante débloquée !</div>
+            <div id="bp-res-wishlist" style="width:100%;"></div>
+            <div class="chips-row" style="justify-content:center;">
+              <button id="bp-res-pass-now" type="button" class="btn btn-good hidden">🥋 Étape suivante →</button>
+              <button id="bp-res-retry" type="button" class="btn btn-warn">🔁 Recommencer</button>
+              <button id="bp-res-back" type="button" class="btn btn-primary">🗺️ Retour au parcours</button>
+            </div>
+          </div>
+          <div id="bp-res-recap" class="recap-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: DICTÉES ISLAND (HOME OF WORD LISTS) -->
+    <section id="screen-dictees" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <h2>📖 Port &amp; Île des Dictées du Monde</h2>
+        </div>
+
+        <div class="card hero-banner">
+          <div class="hero-top">
+            <div>
+              <h3 class="hero-title" style="margin:0;">Mes voyages d'orthographe</h3>
+              <p class="hero-sub">Apprends chaque liste étape par étape, repère les pièges et réussis tes dictées !</p>
+            </div>
+            <div id="explorer-rank" class="rank-chip">🧭 Apprentie Voyageuse</div>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-meta">
+              <span>Progression globale</span>
+              <span id="global-progress-text">0 / 220 mots maîtrisés</span>
+            </div>
+            <div class="progress-bar">
+              <div id="global-progress-fill" class="progress-fill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div id="home-review-banner" class="review-banner hidden">
+            <div>
+              <strong>🔁 Tu as <span id="home-review-count">0</span> mot(s) à revoir !</strong>
+              <div class="subtle-note">Entraîne-toi sur tes petits pièges de toutes les listes.</div>
+            </div>
+            <div class="chips-row">
+              <button id="btn-home-review-quiz" type="button" class="btn btn-warn btn-sm">🎯 Quiz erreurs</button>
+              <button id="btn-home-review-dict" type="button" class="btn btn-accent btn-sm">✍️ Dictée erreurs</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lists-grid" class="lists-grid"></div>
+
+        <div class="home-actions">
+          <button id="btn-open-custom" type="button" class="btn btn-soft">➕ Ajouter une liste</button>
+          <button id="btn-open-backup" type="button" class="btn btn-soft">⚙️ Réglages &amp; Sauvegarde</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: LIST HUB -->
+    <section id="screen-list" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card">
+          <div class="hub-hero-grid">
+            <div id="hub-artwork-banner" class="hub-artwork-banner"></div>
+            <div style="display:flex; flex-direction:column; gap:11px; min-width:0;">
+              <div class="hub-header">
+                <div class="hub-left">
+                  <div style="min-width:0;">
+                    <div id="hub-num" class="list-num-pill">Liste 1</div>
+                    <h2 id="hub-title" style="margin:0; font-size:1.3rem; font-weight:900;"></h2>
+                    <div id="hub-sub" class="subtle-note"></div>
+                  </div>
+                </div>
+                <div class="chips-row">
+                  <button id="btn-open-linked-lesson" type="button" class="btn btn-primary btn-sm hidden">📜 Voir la leçon</button>
+                  <button id="btn-open-sheet" type="button" class="btn btn-soft btn-sm">📋 Fiche complète</button>
+                  <button id="btn-delete-custom" type="button" class="btn btn-warn btn-sm hidden">🗑️ Supprimer</button>
+                </div>
+              </div>
+
+              <div class="progress-wrap">
+                <div class="progress-meta">
+                  <span>Maîtrise de cette liste</span>
+                  <span id="hub-mastery-text">0 / 0 maîtrisés</span>
+                </div>
+                <div class="progress-bar">
+                  <div id="hub-mastery-fill" class="progress-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card filter-block">
+          <div>
+            <div class="filter-label">Niveau de la fiche (comme à l'école)</div>
+            <div id="tier-chips" class="chips-row" style="margin-top:6px;">
+              <button type="button" class="chip-btn" data-tier="1">⭐ Niveau 1 (Gras)</button>
+              <button type="button" class="chip-btn" data-tier="2">⭐⭐ Niveaux 1+2</button>
+              <button type="button" class="chip-btn" data-tier="3">⭐⭐⭐ Toute la liste</button>
+            </div>
+          </div>
+
+          <details class="options-disclosure">
+            <summary>
+              <span>⚙️ Options avancées (catégories &amp; longueur)</span>
+              <span class="subtle-note"><span id="hub-selected-count">0</span> mot(s) prêts</span>
+            </summary>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div id="cat-chips" class="chips-row"></div>
+              <div class="chips-row">
+                <span class="subtle-note">Longueur Quiz / Jeux :</span>
+                <button type="button" class="chip-btn" data-slen="10">10 mots</button>
+                <button type="button" class="chip-btn" data-slen="all">Toute la sélection</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div id="hub-next-step-banner" class="next-action-banner"></div>
+
+        <div class="activities-grid">
+          <div class="activity-card" data-mode="learn">
+            <div class="activity-top">
+              <div class="activity-icon" style="background:#EEF2FF;">👀</div>
+              <div>
+                <div class="step-tag">Étape 1</div>
+                <h3>Découvrir &amp; Mémoriser</h3>
+                <p>Observe les pièges surlignés, écoute le mot, découvre l'astuce et joue à « Photo mentale ».</p>
+              </div>
+            </div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <span id="step-status-learn" class="state-pill is-new">🆕 À découvrir</span>
+              <span class="btn btn-soft btn-sm js-step-cta">Ouvrir →</span>
+            </div>
+          </div>
+
+          <div class="activity-card" data-mode="quiz">
+            <div class="activity-top">
+              <div class="activity-icon" style="background:#FEF3C7;">🎯</div>
+              <div>
+                <div class="step-tag">Étape 2</div>
+                <h3>Quiz des pièges</h3>
+                <p>Trouve la bonne orthographe parmi les pièges et complète les lettres manquantes (objectif ≥ 70 %).</p>
+              </div>
+            </div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <span id="step-status-quiz" class="state-pill is-new">🆕 À faire</span>
+              <span class="btn btn-soft btn-sm js-step-cta">Jouer →</span>
+            </div>
+          </div>
+
+          <div class="activity-card" data-mode="scramble">
+            <div class="activity-top">
+              <div class="activity-icon" style="background:#DCFCE7;">🧩</div>
+              <div>
+                <div class="step-tag">Étape 3</div>
+                <h3>Lettres en vrac</h3>
+                <p>Reconstruis chaque mot lettre par lettre en touchant les tuiles ou au clavier (objectif ≥ 70 %).</p>
+              </div>
+            </div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <span id="step-status-scramble" class="state-pill is-new">🆕 À faire</span>
+              <span class="btn btn-soft btn-sm js-step-cta">Construire →</span>
+            </div>
+          </div>
+
+          <div class="activity-card" data-mode="dictation">
+            <div class="activity-top">
+              <div class="activity-icon" style="background:#FCE7F3;">✍️</div>
+              <div>
+                <div class="step-tag">Étape 4</div>
+                <h3>Dictée intégrale</h3>
+                <p>Écoute et écris le mot complet sans aide. Chaque réussite sans indice valide le mot 🌟 (objectif ≥ 80 %).</p>
+              </div>
+            </div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <span id="step-status-dictation" class="state-pill is-new">🆕 À faire</span>
+              <span class="btn btn-soft btn-sm js-step-cta">Démarrer →</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: LEARN -->
+    <section id="screen-learn" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="tabs-bar">
+          <button id="tab-flashcards" type="button" class="tab-btn active">🃏 Cartes mémoire</button>
+          <button id="tab-sheet" type="button" class="tab-btn">📋 Fiche complète</button>
+        </div>
+
+        <div id="learn-flashcards-pane" class="card flashcard">
+          <div class="exercise-head" style="width:100%;">
+            <span id="fc-counter" class="q-counter">Mot 1 / 10</span>
+            <div id="fc-badges" class="meta-badges"></div>
+          </div>
+          <div id="fc-word-box" class="word-showcase"></div>
+          <div class="chips-row" style="justify-content:center;">
+            <button id="fc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
+            <button id="fc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢 Lentement</button>
+            <button id="fc-speak-tip" type="button" class="btn btn-soft btn-sm">💡 Écouter l'astuce</button>
+            <button id="fc-voice-toggle" type="button" class="btn btn-soft btn-sm">🔊 Voix auto</button>
+            <button id="fc-photo-btn" type="button" class="btn btn-warn btn-sm">🙈 Photo mentale</button>
+          </div>
+          <div id="fc-tip" class="tip-box"></div>
+          <div id="fc-clue" class="clue-box"></div>
+          <div id="fc-sentence" class="sentence-box"></div>
+          <div id="fc-feedback" class="hidden" style="width:100%; max-width:760px;"></div>
+          <div class="chips-row" style="width:100%; justify-content:space-between; margin-top:4px;">
+            <button id="fc-prev" type="button" class="btn btn-soft btn-sm">← Précédent</button>
+            <div class="chips-row">
+              <button id="fc-mark-review" type="button" class="btn btn-warn btn-sm">🔁 À revoir</button>
+              <button id="fc-mark-known" type="button" class="btn btn-good btn-sm">✅ Je connais</button>
+            </div>
+            <button id="fc-next" type="button" class="btn btn-soft btn-sm">Suivant →</button>
+          </div>
+        </div>
+
+        <div id="learn-sheet-pane" class="hidden">
+          <div class="card" style="margin-bottom:12px;">
+            <div class="chips-row" style="justify-content:space-between;">
+              <div>
+                <strong>Légende de la fiche :</strong>
+                <span class="tier-pill tier-1">Gras = Niveau 1</span>
+                <span class="tier-pill tier-2">Normal = Niveau 2</span>
+                <span class="tier-pill tier-3">Italique = Niveau 3</span>
+              </div>
+              <span class="subtle-note">Clique sur un mot pour l'écouter et voir son astuce !</span>
+            </div>
+            <div id="sheet-detail-card" class="tip-box hidden" style="margin-top:12px;"></div>
+          </div>
+          <div id="sheet-rows" class="sheet-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: QUIZ -->
+    <section id="screen-quiz" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="exercise-head">
+            <span id="qz-counter" class="q-counter">Question 1 / 10</span>
+            <div class="chips-row">
+              <span id="qz-source-badge" class="source-pill charivari">📋 Fiche école</span>
+              <span id="qz-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
+            </div>
+          </div>
+          <div class="progress-bar"><div id="qz-progress" class="progress-fill" style="width:0%"></div></div>
+          <div id="qz-badges" class="meta-badges"></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <h3 id="qz-prompt" style="margin:0; font-size:1.15rem; font-weight:900;">Trouve la bonne orthographe</h3>
+            <button id="qz-speak" type="button" class="btn btn-soft btn-sm">🔊 Écouter</button>
+          </div>
+          <div id="qz-clue" class="clue-box"></div>
+          <div id="qz-sentence" class="sentence-box"></div>
+          <div id="qz-gap" class="gap-display hidden"></div>
+          <div id="qz-options" class="options-grid"></div>
+          <div id="qz-feedback" class="hidden"></div>
+          <div class="chips-row" style="justify-content:flex-end;">
+            <button id="qz-next" type="button" class="btn btn-primary hidden">Suivant →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: SCRAMBLE -->
+    <section id="screen-scramble" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="exercise-head">
+            <span id="sc-counter" class="q-counter">Mot 1 / 10</span>
+            <div class="chips-row">
+              <span id="sc-source-badge" class="source-pill charivari">📋 Fiche école</span>
+              <span id="sc-form-badge" class="tier-pill hidden"></span>
+              <span id="sc-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
+            </div>
+          </div>
+          <div class="progress-bar"><div id="sc-progress" class="progress-fill" style="width:0%"></div></div>
+          <div class="chips-row" style="justify-content:space-between;">
+            <div id="sc-badges" class="meta-badges"></div>
+            <div class="chips-row">
+              <button id="sc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
+              <button id="sc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢</button>
+            </div>
+          </div>
+          <div id="sc-clue" class="clue-box"></div>
+          <div id="sc-sentence" class="sentence-box"></div>
+          <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
+            <span id="sc-det" class="det-pill hidden"></span>
+            <div id="sc-slots" class="slots-row"></div>
+          </div>
+          <div id="sc-tiles" class="tiles-bank"></div>
+          <div class="chips-row" style="justify-content:center;">
+            <button id="sc-backspace" type="button" class="btn btn-soft btn-sm">⌫ Effacer</button>
+            <button id="sc-shuffle" type="button" class="btn btn-soft btn-sm">🔄 Mélanger</button>
+            <button id="sc-hint-letter" type="button" class="btn btn-warn btn-sm">💡 1 lettre</button>
+            <button id="sc-check" type="button" class="btn btn-good btn-sm">✅ Valider</button>
+          </div>
+          <div id="sc-feedback" class="hidden"></div>
+          <div class="chips-row" style="justify-content:flex-end;">
+            <button id="sc-next" type="button" class="btn btn-primary hidden">Suivant →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: DICTATION -->
+    <section id="screen-dictation" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="exercise-head">
+            <span id="dc-counter" class="q-counter">Dictée 1 / 10</span>
+            <div class="chips-row">
+              <span id="dc-source-badge" class="source-pill charivari">📋 Fiche école</span>
+              <span id="dc-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
+            </div>
+          </div>
+          <div class="progress-bar"><div id="dc-progress" class="progress-fill" style="width:0%"></div></div>
+          <div class="chips-row" style="justify-content:space-between;">
+            <div id="dc-badges" class="meta-badges"></div>
+            <div class="chips-row">
+              <button id="dc-speak" type="button" class="btn btn-primary btn-sm">🔊 Réécouter</button>
+              <button id="dc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢 Lentement</button>
+            </div>
+          </div>
+          <div id="dc-tts-note" class="subtle-note hidden"></div>
+          <div id="dc-clue" class="clue-box"></div>
+          <div id="dc-sentence" class="sentence-box"></div>
+          <form id="dc-form" class="dictation-form" autocomplete="off">
+            <div class="input-pair">
+              <label id="dc-label-main" class="filter-label hidden" for="dc-input-main">Au masculin</label>
+              <div class="input-row">
+                <span id="dc-det" class="det-pill hidden"></span>
+                <input id="dc-input-main" class="dict-input" type="text"
+                       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
+                       placeholder="Écris le mot ici...">
+              </div>
+            </div>
+            <div id="dc-fem-wrap" class="input-pair hidden">
+              <label class="filter-label" for="dc-input-fem">Au féminin</label>
+              <div class="input-row">
+                <input id="dc-input-fem" class="dict-input" type="text"
+                       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
+                       placeholder="Forme au féminin...">
+              </div>
+            </div>
+            <div id="dc-accent-bar" class="accent-bar" aria-label="Accents rapides"></div>
+            <div id="dc-hint-tip" class="tip-box hidden"></div>
+            <div id="dc-hint-sil" class="silhouette-box hidden"></div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <button id="dc-hint-btn" type="button" class="btn btn-warn btn-sm">💡 Indice</button>
+              <button id="dc-submit-btn" type="submit" class="btn btn-primary">✅ Vérifier</button>
+            </div>
+          </form>
+          <div id="dc-feedback" class="hidden"></div>
+          <div class="chips-row" style="justify-content:flex-end;">
+            <button id="dc-next" type="button" class="btn btn-primary hidden">Mot suivant →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: DICTÉES RESULTS -->
+    <section id="screen-results" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card results-hero">
+          <div id="res-stars" class="stars-big">⭐⭐⭐</div>
+          <h2 id="res-title" style="margin:0; font-size:1.45rem; font-weight:900;">Bravo !</h2>
+          <p id="res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
+          <div class="chips-row" style="justify-content:center;">
+            <span id="res-xp" class="stat-pill coins">+0 🪙</span>
+            <span id="res-combo" class="stat-pill streak">🔥 Série max : 0</span>
+          </div>
+          <div id="res-wishlist" style="width:100%;"></div>
+          <div class="chips-row" style="justify-content:center; margin-top:6px;">
+            <button id="res-retry-errors" type="button" class="btn btn-warn hidden">🔁 Retravailler mes erreurs</button>
+            <button id="res-next-step" type="button" class="btn btn-primary hidden">➡️ Étape suivante</button>
+            <button id="res-back-list" type="button" class="btn btn-soft">🏠 Retour à la liste</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 10px 0; font-size:1.05rem; font-weight:900;">Récapitulatif de la session</h3>
+          <div id="res-recap" class="recap-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: LESSONS GRIMOIRE (G1–G7 & O.1–O.17) -->
+    <section id="screen-lessons" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <h2>📜 Grimoire des Leçons de Français</h2>
+        </div>
+
+        <div id="lessons-list-pane" style="display:flex; flex-direction:column; gap:13px;">
+          <div id="lessons-next-banner" class="next-action-banner hidden"></div>
+          <div class="card hero-banner">
+            <div class="hero-top">
+              <div>
+                <h3 class="hero-title" style="margin:0;">Mes fiches officielles de français</h3>
+                <p class="hero-sub">Consulte les règles de grammaire (G1–G7) et d'orthographe (O.1–O.17) et valide chaque mini-quiz !</p>
+              </div>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span>Progression du Grimoire</span>
+                <span id="lessons-progress-text">0 / 24 leçons</span>
+              </div>
+              <div class="progress-bar">
+                <div id="lessons-progress-fill" class="progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+
+            <div id="lessons-tabs" class="tabs-bar" style="margin-top:6px;">
+              <button type="button" class="tab-btn active" data-domain="all">📚 Toutes (24)</button>
+              <button type="button" class="tab-btn" data-domain="grammaire">🔍 Grammaire G1–G7</button>
+              <button type="button" class="tab-btn" data-domain="orthographe">✍️ Orthographe O.1–O.17</button>
+            </div>
+          </div>
+
+          <div id="lessons-grid" class="lessons-grid"></div>
+        </div>
+
+        <div id="lesson-detail-pane" class="hidden">
+          <div class="card lesson-detail-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="chips-row" style="justify-content:space-between;">
+              <button id="ld-back" type="button" class="btn btn-soft btn-sm">← Toutes les leçons</button>
+              <div class="chips-row">
+                <span id="ld-code" class="lesson-code-pill">G1</span>
+                <span id="ld-domain" class="lesson-domain-pill">Grammaire</span>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+              <div style="flex:1; min-width:220px;">
+                <h2 id="ld-title" style="margin:0;">Titre de la leçon</h2>
+                <p id="ld-summary" class="subtle-note" style="margin:6px 0 0 0;"></p>
+              </div>
+              <button id="ld-speak" type="button" class="btn btn-soft btn-sm">🔊 Écouter la leçon</button>
+            </div>
+
+            <div class="card-inner">
+              <strong>📌 Points essentiels à retenir :</strong>
+              <ul id="ld-points" class="lesson-points-list"></ul>
+            </div>
+
+            <div class="clue-box">
+              <strong>✏️ Exemples :</strong>
+              <ul id="ld-examples" class="lesson-examples-list"></ul>
+            </div>
+
+            <div id="ld-tip" class="tip-box"></div>
+
+            <div class="chips-row" style="justify-content:flex-start;">
+              <button id="ld-link-btn" type="button" class="btn btn-primary btn-sm hidden">🎯 S'entraîner</button>
+            </div>
+
+            <hr style="border:none; border-top:2px solid var(--border); width:100%; margin:2px 0;">
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <h3 style="margin:0; font-size:1.05rem; font-weight:900;">🎯 Mini-Quiz de validation (3 questions)</h3>
+              <div id="ld-quiz-rule" class="subtle-note">Réussis au moins 2 / 3 pour valider la leçon (+10 🪙, +15 XP)</div>
+              <div id="ld-quiz-wrap" style="display:flex; flex-direction:column; gap:10px;"></div>
+              <div id="ld-quiz-result" class="hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: COMPASS FAST TRAVEL -->
+  <div id="modal-compass" class="modal-backdrop">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🧭 Boussole d'Azuria — Voyage Rapide</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-compass">✕</button>
+      </div>
+      <p class="subtle-note" style="margin:0;">
+        Choisis un lieu pour y entrer directement ou y envoyer ton héroïne sur la carte d'Azuria !
+      </p>
+      <div id="compass-grid" class="compass-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: MON PARCOURS, QUÊTES, 33 CEINTURES & BADGES -->
+  <div id="modal-quests" class="modal-backdrop">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2>🎯 Mon Parcours &amp; Mes Prochaines Étapes</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-quests">✕</button>
+      </div>
+
+      <div id="parcours-tabs" class="tabs-bar" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <button type="button" class="tab-btn active" data-parcours-tab="todo">⏳ À faire &amp; Quêtes</button>
+        <button type="button" class="tab-btn" data-parcours-tab="belts">🥋 33 Ceintures</button>
+        <button type="button" class="tab-btn" data-parcours-tab="badges">🏆 Badges &amp; Trophées</button>
+      </div>
+
+      <div id="parcours-pane-todo" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="map-hero-card card-inner">
+          <div class="map-hero-left">
+            <div id="map-hero-avatar" class="map-avatar-frame" title="Changer mon avatar"></div>
+            <div style="flex:1; min-width:190px;">
+              <h3 id="map-hero-name" class="hero-title" style="margin:0;">Bonjour, Exploratrice !</h3>
+              <div class="chips-row" style="margin:6px 0;">
+                <span id="map-hero-rank" class="rank-chip">🧭 Apprentie Voyageuse</span>
+                <span id="map-level-badge" class="rank-chip level-chip">⭐ Niveau 1</span>
+                <span id="map-day-streak" class="rank-chip streak-chip">🔥 0 jour</span>
+                <span class="rank-chip streak-chip" title="Meilleure série sans faute">⚡ Record : <span id="top-streak">0</span></span>
+              </div>
+              <div class="progress-wrap" style="margin:6px 0;">
+                <div class="progress-meta">
+                  <span>Expérience (XP)</span>
+                  <span id="map-xp-text">0 / 100 XP</span>
+                </div>
+                <div class="progress-bar"><div id="map-xp-fill" class="progress-fill xp-fill" style="width:0%"></div></div>
+              </div>
+              <div id="map-stats-summary" class="subtle-note">0 / 33 ceintures • 0 / 220 mots</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="map-coach-bubble" class="coach-bubble"></div>
+        <div id="map-wishlist-wrap"></div>
+
+        <div class="quests-grid">
           <div class="daily-quest-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <strong style="font-size:0.95rem; color:#92400E;">⚡ Quête du jour</strong>
-              <button id="dq-claim-btn" class="btn btn-warn btn-sm hidden" style="min-height:34px;">🎁 Ouvrir le coffre !</button>
+              <button id="dq-claim-btn" type="button" class="btn btn-warn btn-sm hidden" style="min-height:34px;">🎁 Ouvrir le coffre !</button>
             </div>
             <div id="dq-progress-text" class="subtle-note">0 / 10 bonnes réponses</div>
             <div class="progress-bar"><div id="dq-progress-fill" class="progress-fill" style="width:0%"></div></div>
@@ -86,539 +856,33 @@
           <div class="weekly-quest-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <strong style="font-size:0.95rem; color:#075985;">🗓️ Défi de la semaine</strong>
-              <button id="wq-claim-btn" class="btn btn-primary btn-sm hidden" style="min-height:34px;">🏆 Coffre semaine !</button>
+              <button id="wq-claim-btn" type="button" class="btn btn-primary btn-sm hidden" style="min-height:34px;">🏆 Coffre semaine !</button>
             </div>
             <div id="wq-progress-text" class="subtle-note">0 / 5 sessions terminées</div>
             <div class="progress-bar"><div id="wq-progress-fill" class="progress-fill weekly-fill" style="width:0%"></div></div>
           </div>
         </div>
+
+        <h3 class="parcours-section-title">⏳ En cours — termine ce que tu as commencé</h3>
+        <div id="parcours-in-progress-list" class="parcours-list"></div>
+
+        <h3 class="parcours-section-title">🆕 Pas encore commencé — pour continuer ton niveau</h3>
+        <div id="parcours-todo-list" class="parcours-list"></div>
       </div>
 
-      <div id="map-coach-bubble" class="coach-bubble"></div>
-      <div id="map-wishlist-wrap"></div>
-
-      <div id="world-map-stage" class="card world-map-stage"></div>
-      <div id="kingdoms-map" class="kingdoms-map"></div>
-    </section>
-
-    <!-- SCREEN: MY HOUSE (INTERACTIVE & CONTEMPLATIVE) -->
-    <section id="screen-house" class="screen">
-      <div id="house-room-card" class="card house-room-card">
-        <div class="house-room-head">
-          <div>
-            <h2 style="margin:0; font-size:1.3rem; font-weight:900;">🏠 Ma Maison d'OrthoMonde</h2>
-            <span id="house-stats-pill" class="rank-chip" style="margin-top:4px;">🏠 0 meuble • 0 trophée</span>
-          </div>
-          <button id="btn-house-contemplate" type="button" class="btn btn-soft btn-sm">🌸 Mode contemplation</button>
-        </div>
-        <div id="house-svg-stage" class="house-svg-stage"></div>
-        <div id="house-inspect-bar" class="house-inspect-bar">
-          ✨ Clique sur ton familier, un meuble ou un trophée pour l'admirer !
-        </div>
+      <div id="parcours-pane-belts" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <div id="parcours-belts-summary" class="subtle-note">0 / 33 ceintures obtenues</div>
+        <div id="parcours-belts-rack" style="display:flex; flex-direction:column; gap:12px;"></div>
       </div>
 
-      <div id="house-editor-panel" class="card house-editor-panel">
-        <div id="house-cat-tabs" class="chips-row"></div>
-        <div id="house-shop-grid" class="shop-grid"></div>
-      </div>
-    </section>
-
-    <!-- SCREEN: AVATAR STUDIO & SHOP -->
-    <section id="screen-avatar" class="screen">
-      <div class="avatar-studio-grid">
-        <div class="card avatar-stage-card">
-          <div id="av-preview-box" class="avatar-large-frame"></div>
-          <div class="form-field" style="width:100%;">
-            <label for="av-hero-name">Nom de ton héroïne</label>
-            <input id="av-hero-name" type="text" maxlength="24" placeholder="Exploratrice">
-          </div>
-          <div id="av-wishlist-note" style="width:100%;"></div>
-          <div class="subtle-note">Gagne des pièces 🪙 et des gemmes 💎 en réussissant tes quêtes et ceintures !</div>
-        </div>
-
-        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
-          <div class="tabs-bar">
-            <button id="av-mode-avatar" type="button" class="tab-btn active">🦸‍♀️ Avatar &amp; Tenues</button>
-            <button id="av-mode-pets" type="button" class="tab-btn">🐾 Studio Familiers</button>
-          </div>
-
-          <div id="av-avatar-pane" style="display:flex; flex-direction:column; gap:12px;">
-            <div id="av-cat-tabs" class="chips-row"></div>
-            <div id="av-shop-grid" class="shop-grid"></div>
-          </div>
-
-          <div id="av-pets-pane" class="pet-studio-pane hidden">
-            <div class="pet-studio-hero">
-              <div id="pet-studio-preview" class="pet-preview-frame"></div>
-              <div style="flex:1; min-width:200px; display:flex; flex-direction:column; gap:8px;">
-                <div class="form-field">
-                  <label for="pet-name-input">Prénom de ton familier</label>
-                  <input id="pet-name-input" type="text" maxlength="20" placeholder="Azuro">
-                </div>
-                <div id="pet-studio-status" class="subtle-note"></div>
-              </div>
-            </div>
-
-            <div class="pet-custom-group">
-              <div class="filter-label">1. Espèce de familier</div>
-              <div id="pet-species-row" class="chips-row"></div>
-            </div>
-            <div class="pet-custom-group">
-              <div class="filter-label">2. Couleur du pelage / plumage</div>
-              <div id="pet-colors-row" class="pet-swatches-row"></div>
-            </div>
-            <div class="pet-custom-group">
-              <div class="filter-label">3. Motif</div>
-              <div id="pet-patterns-row" class="chips-row"></div>
-            </div>
-            <div class="pet-custom-group">
-              <div class="filter-label">4. Accessoire</div>
-              <div id="pet-accessories-row" class="chips-row"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN: DOJO & TROPHIES -->
-    <section id="screen-dojo" class="screen">
-      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="exercise-head">
-          <div>
-            <h2 style="margin:0; font-size:1.3rem; font-weight:900;">🥋 Mon Dojo des 33 Ceintures</h2>
-            <div id="dojo-belts-summary" class="subtle-note">0 / 33 ceintures obtenues</div>
-          </div>
-          <button id="btn-dojo-backup" class="btn btn-soft btn-sm">💾 Sauvegarde / Import</button>
-        </div>
-        <div id="dojo-rack" style="display:flex; flex-direction:column; gap:12px;"></div>
-        <div id="dojo-dictees-summary" class="clue-box"></div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin:0 0 12px 0; font-size:1.12rem; font-weight:900;">🏆 Album des Trophées</h3>
-        <div id="dojo-badges-grid" class="badges-grid"></div>
-      </div>
-    </section>
-
-    <!-- SCREEN: BELT QUEST MAP (11 BELTS) -->
-    <section id="screen-belt-map" class="screen">
-      <div class="card">
-        <div class="hub-header">
-          <div class="hub-left">
-            <div id="bm-badge" class="kingdom-badge" style="background:#EEF2FF;">🎯</div>
-            <div>
-              <h2 id="bm-title" style="margin:0; font-size:1.3rem; font-weight:900;">Dojo</h2>
-              <div id="bm-subtitle" class="subtle-note"></div>
-            </div>
-          </div>
-          <span id="bm-count" class="rank-chip">0 / 11 ceintures</span>
-        </div>
-        <div class="progress-bar" style="margin-top:12px;">
-          <div id="bm-progress-fill" class="progress-fill" style="width:0%"></div>
-        </div>
-      </div>
-
-      <div class="card belt-trail-card">
-        <div id="bm-trail-wrap" class="trail-container"></div>
-      </div>
-    </section>
-
-    <!-- SCREEN: BELT PLAY (HOMOPHONES / CONJUGAISON / GRAMMAIRE) -->
-    <section id="screen-belt-play" class="screen">
-      <div id="bp-play-card" class="card" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="exercise-head">
-          <strong id="bp-title" style="font-size:1.05rem;">Ceinture</strong>
-          <div class="chips-row">
-            <span id="bp-belt-pill" class="tier-pill"></span>
-            <span id="bp-source-badge" class="source-pill charivari">📘 Support Charivari</span>
-            <span id="bp-counter" class="q-counter">Question 1 / 10</span>
-            <span id="bp-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
-          </div>
-        </div>
-
-        <div class="progress-bar">
-          <div id="bp-progress" class="progress-fill" style="width:0%"></div>
-        </div>
-
-        <div class="chips-row" style="justify-content:space-between;">
-          <h3 id="bp-prompt" style="margin:0; font-size:1.12rem; font-weight:900;"></h3>
-          <button id="bp-rule-toggle" type="button" class="btn btn-warn btn-sm">📜 Astuce Charivari</button>
-        </div>
-
-        <div id="bp-rule-drawer" class="tip-box hidden"></div>
-        <div id="bp-source" class="clue-box hidden"></div>
-        <div id="bp-stage" style="display:flex; flex-direction:column; gap:12px;"></div>
-        <div id="bp-feedback" class="hidden"></div>
-
-        <div class="chips-row" style="justify-content:flex-end;">
-          <button id="bp-next" type="button" class="btn btn-primary hidden">Question suivante →</button>
-        </div>
-      </div>
-
-      <div id="bp-results-card" class="card hidden" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="results-hero">
-          <div id="bp-res-belt-svg" style="width:110px; height:72px;"></div>
-          <h2 id="bp-res-title" style="margin:0; font-size:1.4rem; font-weight:900;"></h2>
-          <p id="bp-res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
-          <div id="bp-res-unlock-banner" class="unlock-banner hidden">🎉 Entraînement réussi ! Tu as débloqué le Passage de Ceinture !</div>
-          <div id="bp-res-wishlist" style="width:100%;"></div>
-          <div class="chips-row" style="justify-content:center;">
-            <button id="bp-res-pass-now" type="button" class="btn btn-good hidden">🥋 Passer la vraie ceinture maintenant !</button>
-            <button id="bp-res-retry" class="btn btn-warn">🔁 Recommencer</button>
-            <button id="bp-res-back" class="btn btn-primary">🗺️ Retour au parcours</button>
-          </div>
-        </div>
-        <div id="bp-res-recap" class="recap-list"></div>
-      </div>
-    </section>
-
-    <!-- SCREEN: DICTÉES ISLAND (HOME OF WORD LISTS) -->
-    <section id="screen-dictees" class="screen">
-      <div class="card hero-banner">
-        <div class="hero-top">
-          <div>
-            <h2 class="hero-title">Île des Dictées du Monde</h2>
-            <p class="hero-sub">Apprends chaque liste étape par étape, repère les pièges et réussis tes dictées !</p>
-          </div>
-          <div id="explorer-rank" class="rank-chip">🧭 Apprentie Voyageuse</div>
-        </div>
-
-        <div class="progress-wrap">
-          <div class="progress-meta">
-            <span>Progression globale</span>
-            <span id="global-progress-text">0 / 220 mots maîtrisés</span>
-          </div>
-          <div class="progress-bar">
-            <div id="global-progress-fill" class="progress-fill" style="width:0%"></div>
-          </div>
-        </div>
-
-        <div id="home-review-banner" class="review-banner hidden">
-          <div>
-            <strong>🔁 Tu as <span id="home-review-count">0</span> mot(s) à revoir !</strong>
-            <div class="subtle-note">Entraîne-toi sur tes petits pièges de toutes les listes.</div>
-          </div>
-          <div class="chips-row">
-            <button id="btn-home-review-quiz" class="btn btn-warn btn-sm">🎯 Quiz erreurs</button>
-            <button id="btn-home-review-dict" class="btn btn-accent btn-sm">✍️ Dictée erreurs</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="lists-grid" class="lists-grid"></div>
-
-      <div class="home-actions">
-        <button id="btn-open-custom" class="btn btn-soft">➕ Ajouter une liste</button>
-        <button id="btn-open-backup" class="btn btn-soft">💾 Sauvegarde / Import</button>
-      </div>
-    </section>
-
-    <!-- SCREEN: LIST HUB -->
-    <section id="screen-list" class="screen">
-      <div class="card">
-        <div class="hub-header">
-          <div class="hub-left">
-            <div id="hub-art" class="hub-art"></div>
-            <div>
-              <div id="hub-num" class="list-num-pill">Liste 1</div>
-              <h2 id="hub-title" style="margin:0; font-size:1.3rem; font-weight:900;"></h2>
-              <div id="hub-sub" class="subtle-note"></div>
-            </div>
-          </div>
-          <div class="chips-row">
-            <button id="btn-open-sheet" class="btn btn-soft btn-sm">📋 Fiche complète</button>
-            <button id="btn-delete-custom" class="btn btn-warn btn-sm hidden">🗑️ Supprimer</button>
-          </div>
-        </div>
-
-        <div class="progress-wrap" style="margin-top:12px;">
-          <div class="progress-meta">
-            <span>Maîtrise de cette liste</span>
-            <span id="hub-mastery-text">0 / 0 maîtrisés</span>
-          </div>
-          <div class="progress-bar">
-            <div id="hub-mastery-fill" class="progress-fill" style="width:0%"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card filter-block">
-        <div>
-          <div class="filter-label">Niveau de la fiche (comme à l'école)</div>
-          <div id="tier-chips" class="chips-row" style="margin-top:6px;">
-            <button class="chip-btn" data-tier="1">⭐ Niveau 1 (Gras)</button>
-            <button class="chip-btn" data-tier="2">⭐⭐ Niveaux 1+2</button>
-            <button class="chip-btn" data-tier="3">⭐⭐⭐ Toute la liste</button>
-          </div>
-        </div>
-
-        <div>
-          <div class="filter-label">Catégories &amp; longueur de session (<span id="hub-selected-count">0</span> mot(s) prêts)</div>
-          <div id="cat-chips" class="chips-row" style="margin-top:6px;"></div>
-          <div class="chips-row" style="margin-top:8px;">
-            <span class="subtle-note">Longueur Quiz / Jeux :</span>
-            <button class="chip-btn" data-slen="10">10 mots</button>
-            <button class="chip-btn" data-slen="all">Toute la sélection</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="activities-grid">
-        <div class="activity-card" data-mode="learn">
-          <div class="activity-top">
-            <div class="activity-icon" style="background:#EEF2FF;">👀</div>
-            <div>
-              <div class="step-tag">Étape 1</div>
-              <h3>Découvrir &amp; Mémoriser</h3>
-              <p>Observe les pièges surlignés, écoute le mot, découvre l'astuce et joue à « Photo mentale ».</p>
-            </div>
-          </div>
-          <div class="chips-row" style="justify-content:space-between;">
-            <span id="step-status-learn" class="step-badge">À découvrir</span>
-            <span class="btn btn-soft btn-sm">Ouvrir →</span>
-          </div>
-        </div>
-
-        <div class="activity-card" data-mode="quiz">
-          <div class="activity-top">
-            <div class="activity-icon" style="background:#FEF3C7;">🎯</div>
-            <div>
-              <div class="step-tag">Étape 2</div>
-              <h3>Quiz des pièges</h3>
-              <p>Trouve la bonne orthographe parmi les pièges et complète les lettres manquantes.</p>
-            </div>
-          </div>
-          <div class="chips-row" style="justify-content:space-between;">
-            <span id="step-status-quiz" class="step-badge">Pas encore fait</span>
-            <span class="btn btn-soft btn-sm">Jouer →</span>
-          </div>
-        </div>
-
-        <div class="activity-card" data-mode="scramble">
-          <div class="activity-top">
-            <div class="activity-icon" style="background:#DCFCE7;">🧩</div>
-            <div>
-              <div class="step-tag">Étape 3</div>
-              <h3>Lettres en vrac</h3>
-              <p>Reconstruis chaque mot lettre par lettre en touchant les tuiles ou au clavier.</p>
-            </div>
-          </div>
-          <div class="chips-row" style="justify-content:space-between;">
-            <span id="step-status-scramble" class="step-badge">Pas encore fait</span>
-            <span class="btn btn-soft btn-sm">Construire →</span>
-          </div>
-        </div>
-
-        <div class="activity-card" data-mode="dictation">
-          <div class="activity-top">
-            <div class="activity-icon" style="background:#FCE7F3;">✍️</div>
-            <div>
-              <div class="step-tag">Étape 4</div>
-              <h3>Dictée intégrale</h3>
-              <p>Écoute et écris le mot complet sans aide. Chaque réussite du premier coup valide le mot 🌟 !</p>
-            </div>
-          </div>
-          <div class="chips-row" style="justify-content:space-between;">
-            <span id="step-status-dictation" class="step-badge">Objectif final</span>
-            <span class="btn btn-primary btn-sm">Démarrer →</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN: LEARN -->
-    <section id="screen-learn" class="screen">
-      <div class="tabs-bar">
-        <button id="tab-flashcards" class="tab-btn active">🃏 Cartes mémoire</button>
-        <button id="tab-sheet" class="tab-btn">📋 Fiche complète</button>
-      </div>
-
-      <div id="learn-flashcards-pane" class="card flashcard">
-        <div class="exercise-head" style="width:100%;">
-          <span id="fc-counter" class="q-counter">Mot 1 / 10</span>
-          <div id="fc-badges" class="meta-badges"></div>
-        </div>
-        <div id="fc-word-box" class="word-showcase"></div>
+      <div id="parcours-pane-badges" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+        <div id="parcours-trophies-summary" class="clue-box"></div>
+        <div id="parcours-badges-grid" class="badges-grid"></div>
         <div class="chips-row" style="justify-content:center;">
-          <button id="fc-speak" class="btn btn-primary btn-sm">🔊 Écouter</button>
-          <button id="fc-speak-slow" class="btn btn-soft btn-sm">🐢 Lentement</button>
-          <button id="fc-speak-tip" class="btn btn-soft btn-sm">💡 Écouter l'astuce</button>
-          <button id="fc-voice-toggle" class="btn btn-soft btn-sm">🔊 Voix auto</button>
-          <button id="fc-photo-btn" class="btn btn-warn btn-sm">🙈 Photo mentale</button>
-        </div>
-        <div id="fc-tip" class="tip-box"></div>
-        <div id="fc-clue" class="clue-box"></div>
-        <div id="fc-sentence" class="sentence-box"></div>
-        <div class="chips-row" style="width:100%; justify-content:space-between; margin-top:4px;">
-          <button id="fc-prev" class="btn btn-soft btn-sm">← Précédent</button>
-          <div class="chips-row">
-            <button id="fc-mark-review" class="btn btn-warn btn-sm">🔁 À revoir</button>
-            <button id="fc-mark-known" class="btn btn-good btn-sm">✅ Je connais</button>
-          </div>
-          <button id="fc-next" class="btn btn-soft btn-sm">Suivant →</button>
+          <button id="btn-parcours-visit-trophies" type="button" class="btn btn-primary btn-sm">🏡 Visiter ma Salle des Trophées</button>
         </div>
       </div>
-
-      <div id="learn-sheet-pane" class="hidden">
-        <div class="card" style="margin-bottom:12px;">
-          <div class="chips-row" style="justify-content:space-between;">
-            <div>
-              <strong>Légende de la fiche :</strong>
-              <span class="tier-pill tier-1">Gras = Niveau 1</span>
-              <span class="tier-pill tier-2">Normal = Niveau 2</span>
-              <span class="tier-pill tier-3">Italique = Niveau 3</span>
-            </div>
-            <span class="subtle-note">Clique sur un mot pour l'écouter et voir son astuce !</span>
-          </div>
-          <div id="sheet-detail-card" class="tip-box hidden" style="margin-top:12px;"></div>
-        </div>
-        <div id="sheet-rows" class="sheet-table"></div>
-      </div>
-    </section>
-
-    <!-- SCREEN: QUIZ -->
-    <section id="screen-quiz" class="screen">
-      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="exercise-head">
-          <span id="qz-counter" class="q-counter">Question 1 / 10</span>
-          <div class="chips-row">
-            <span id="qz-source-badge" class="source-pill charivari">📋 Fiche école</span>
-            <button id="qz-len-toggle" class="chip-btn" style="min-height:34px; font-size:0.8rem;">10 mots</button>
-            <span id="qz-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
-          </div>
-        </div>
-        <div class="progress-bar"><div id="qz-progress" class="progress-fill" style="width:0%"></div></div>
-        <div id="qz-badges" class="meta-badges"></div>
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-          <h3 id="qz-prompt" style="margin:0; font-size:1.15rem; font-weight:900;">Trouve la bonne orthographe</h3>
-          <button id="qz-speak" class="btn btn-soft btn-sm">🔊 Écouter</button>
-        </div>
-        <div id="qz-clue" class="clue-box"></div>
-        <div id="qz-sentence" class="sentence-box"></div>
-        <div id="qz-gap" class="gap-display hidden"></div>
-        <div id="qz-options" class="options-grid"></div>
-        <div id="qz-feedback" class="hidden"></div>
-        <div class="chips-row" style="justify-content:flex-end;">
-          <button id="qz-next" class="btn btn-primary hidden">Suivant →</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN: SCRAMBLE -->
-    <section id="screen-scramble" class="screen">
-      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="exercise-head">
-          <span id="sc-counter" class="q-counter">Mot 1 / 10</span>
-          <div class="chips-row">
-            <span id="sc-source-badge" class="source-pill charivari">📋 Fiche école</span>
-            <span id="sc-form-badge" class="tier-pill hidden"></span>
-            <span id="sc-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
-          </div>
-        </div>
-        <div class="progress-bar"><div id="sc-progress" class="progress-fill" style="width:0%"></div></div>
-        <div class="chips-row" style="justify-content:space-between;">
-          <div id="sc-badges" class="meta-badges"></div>
-          <div class="chips-row">
-            <button id="sc-speak" class="btn btn-primary btn-sm">🔊 Écouter</button>
-            <button id="sc-speak-slow" class="btn btn-soft btn-sm">🐢</button>
-          </div>
-        </div>
-        <div id="sc-clue" class="clue-box"></div>
-        <div id="sc-sentence" class="sentence-box"></div>
-        <div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
-          <span id="sc-det" class="det-pill hidden"></span>
-          <div id="sc-slots" class="slots-row"></div>
-        </div>
-        <div id="sc-tiles" class="tiles-bank"></div>
-        <div class="chips-row" style="justify-content:center;">
-          <button id="sc-backspace" class="btn btn-soft btn-sm">⌫ Effacer</button>
-          <button id="sc-shuffle" class="btn btn-soft btn-sm">🔄 Mélanger</button>
-          <button id="sc-hint-letter" class="btn btn-warn btn-sm">💡 1 lettre</button>
-          <button id="sc-check" class="btn btn-good btn-sm">✅ Valider</button>
-        </div>
-        <div id="sc-feedback" class="hidden"></div>
-        <div class="chips-row" style="justify-content:flex-end;">
-          <button id="sc-next" class="btn btn-primary hidden">Suivant →</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN: DICTATION -->
-    <section id="screen-dictation" class="screen">
-      <div class="card" style="display:flex; flex-direction:column; gap:14px;">
-        <div class="exercise-head">
-          <span id="dc-counter" class="q-counter">Dictée 1 / 10</span>
-          <div class="chips-row">
-            <span id="dc-source-badge" class="source-pill charivari">📋 Fiche école</span>
-            <span id="dc-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
-          </div>
-        </div>
-        <div class="progress-bar"><div id="dc-progress" class="progress-fill" style="width:0%"></div></div>
-        <div class="chips-row" style="justify-content:space-between;">
-          <div id="dc-badges" class="meta-badges"></div>
-          <div class="chips-row">
-            <button id="dc-speak" class="btn btn-primary btn-sm">🔊 Réécouter</button>
-            <button id="dc-speak-slow" class="btn btn-soft btn-sm">🐢 Lentement</button>
-          </div>
-        </div>
-        <div id="dc-tts-note" class="subtle-note hidden"></div>
-        <div id="dc-clue" class="clue-box"></div>
-        <div id="dc-sentence" class="sentence-box"></div>
-        <form id="dc-form" class="dictation-form" autocomplete="off">
-          <div class="input-pair">
-            <label id="dc-label-main" class="filter-label hidden" for="dc-input-main">Au masculin</label>
-            <div class="input-row">
-              <span id="dc-det" class="det-pill hidden"></span>
-              <input id="dc-input-main" class="dict-input" type="text"
-                     autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
-                     placeholder="Écris le mot ici...">
-            </div>
-          </div>
-          <div id="dc-fem-wrap" class="input-pair hidden">
-            <label class="filter-label" for="dc-input-fem">Au féminin</label>
-            <div class="input-row">
-              <input id="dc-input-fem" class="dict-input" type="text"
-                     autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
-                     placeholder="Forme au féminin...">
-            </div>
-          </div>
-          <div id="dc-accent-bar" class="accent-bar" aria-label="Accents rapides"></div>
-          <div id="dc-hint-tip" class="tip-box hidden"></div>
-          <div id="dc-hint-sil" class="silhouette-box hidden"></div>
-          <div class="chips-row" style="justify-content:space-between;">
-            <button id="dc-hint-btn" type="button" class="btn btn-warn btn-sm">💡 Indice</button>
-            <button id="dc-submit-btn" type="submit" class="btn btn-primary">✅ Vérifier</button>
-          </div>
-        </form>
-        <div id="dc-feedback" class="hidden"></div>
-        <div class="chips-row" style="justify-content:flex-end;">
-          <button id="dc-next" class="btn btn-primary hidden">Mot suivant →</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- SCREEN: DICTÉES RESULTS -->
-    <section id="screen-results" class="screen">
-      <div class="card results-hero">
-        <div id="res-stars" class="stars-big">⭐⭐⭐</div>
-        <h2 id="res-title" style="margin:0; font-size:1.45rem; font-weight:900;">Bravo !</h2>
-        <p id="res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
-        <div class="chips-row" style="justify-content:center;">
-          <span id="res-xp" class="stat-pill coins">+0 🪙</span>
-          <span id="res-combo" class="stat-pill streak">🔥 Série max : 0</span>
-        </div>
-        <div id="res-wishlist" style="width:100%;"></div>
-        <div class="chips-row" style="justify-content:center; margin-top:6px;">
-          <button id="res-retry-errors" class="btn btn-warn hidden">🔁 Retravailler mes erreurs</button>
-          <button id="res-next-step" class="btn btn-primary hidden">➡️ Étape suivante</button>
-          <button id="res-back-list" class="btn btn-soft">🏠 Retour à la liste</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3 style="margin:0 0 10px 0; font-size:1.05rem; font-weight:900;">Récapitulatif de la session</h3>
-        <div id="res-recap" class="recap-list"></div>
-      </div>
-    </section>
+    </div>
   </div>
 
   <!-- MODAL: BELT MISSION BRIEFING -->
@@ -632,18 +896,37 @@
             <div id="mbm-short" class="subtle-note"></div>
           </div>
         </div>
-        <button class="icon-btn" data-close-modal="modal-belt-mission">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="modal-belt-mission">✕</button>
       </div>
+
       <div id="mbm-source-summary" class="subtle-note"></div>
+
       <div class="tip-box">
-        <strong>📜 Règle :</strong> <span id="mbm-rule"></span>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <strong>📜 Règle de la ceinture :</strong>
+          <div class="chips-row">
+            <button id="mbm-lesson-link" type="button" class="btn btn-soft btn-sm hidden">📜 Revoir les leçons</button>
+            <button id="mbm-speak-rule" type="button" class="btn btn-soft btn-sm">🔊 Écouter la règle</button>
+          </div>
+        </div>
+        <div id="mbm-rule"></div>
         <ul id="mbm-examples" style="margin:8px 0 0 18px; padding:0;"></ul>
       </div>
-      <div id="mbm-train-status" class="train-status-pill locked"></div>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button id="mbm-btn-train" type="button" class="btn btn-soft">⚔️ Quête d'Entraînement (8 questions)</button>
-        <button id="mbm-btn-practice" type="button" class="btn btn-warn">⚡ Défi Pratique</button>
-        <button id="mbm-btn-pass" type="button" class="btn btn-primary">🥋 Passage de Ceinture (Défi du Maître)</button>
+
+      <div class="belt-step-box">
+        <div id="mbm-train-status" class="train-status-pill locked"></div>
+        <div id="mbm-cards-tracker" class="cards-tracker"></div>
+        <button id="mbm-btn-train" type="button" class="btn btn-soft">🃏 Étape 1 : Carte d'Entraînement (5 / 5 sans faute)</button>
+      </div>
+
+      <div class="belt-step-box">
+        <div id="mbm-practice-status" class="train-status-pill locked"></div>
+        <button id="mbm-btn-practice" type="button" class="btn btn-warn">⚡ Étape 2 : Défi Pratique</button>
+        <div id="mbm-practice-lock-note" class="pass-lock-note locked"></div>
+      </div>
+
+      <div class="belt-step-box">
+        <button id="mbm-btn-pass" type="button" class="btn btn-primary">🥋 Étape 3 : Passage de Ceinture (Défi du Maître)</button>
         <div id="mbm-pass-lock-note" class="pass-lock-note locked"></div>
         <div id="mbm-pass-info" class="subtle-note" style="text-align:center;"></div>
       </div>
@@ -656,9 +939,9 @@
       <div class="chest-hero">
         <h2 id="chest-title" style="margin:0; font-size:1.35rem; font-weight:900;">Coffre au trésor !</h2>
         <p id="chest-desc" class="subtle-note" style="margin:0;">Clique sur le coffre pour l'ouvrir !</p>
-        <button id="btn-open-chest" class="chest-big-btn" title="Ouvrir le coffre">🎁</button>
+        <button id="btn-open-chest" type="button" class="chest-big-btn" title="Ouvrir le coffre">🎁</button>
         <div id="chest-rewards" class="hidden"></div>
-        <button id="chest-close-btn" class="btn btn-good hidden">✨ Super !</button>
+        <button id="chest-close-btn" type="button" class="btn btn-good hidden">✨ Super !</button>
       </div>
     </div>
   </div>
@@ -668,10 +951,10 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2>➕ Ajouter une nouvelle liste</h2>
-        <button class="icon-btn" data-close-modal="modal-custom">✕</button>
+        <button type="button" class="icon-btn" data-close-modal="modal-custom">✕</button>
       </div>
       <p class="subtle-note" style="margin:0;">
-        Sépare les mots par des virgules ou des retours à la ligne (ex. <code>le volcan, une éruption, l'océan</code>). OrthoMonde repère automatiquement les pièges et prépare tous les jeux !
+        Sépare les mots par des virgules ou des retours à la ligne (ex. <code>le volcan, une éruption, l'océan</code>). Azuria repère automatiquement les pièges et prépare tous les jeux !
       </p>
       <form id="custom-list-form" style="display:flex; flex-direction:column; gap:10px;">
         <div class="form-field">
@@ -706,49 +989,101 @@
     </div>
   </div>
 
-  <!-- MODAL: BACKUP / IMPORT -->
-  <div id="modal-backup" class="modal-backdrop">
+  <!-- MODAL: SETTINGS, AUDIO & BACKUP -->
+  <div id="modal-settings" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>💾 Sauvegarde &amp; Transfert</h2>
-        <button class="icon-btn" data-close-modal="modal-backup">✕</button>
+        <h2>⚙️ Réglages, Son &amp; Sauvegarde</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-settings">✕</button>
       </div>
+
+      <div class="settings-grid">
+        <button id="settings-voice-btn" type="button" class="setting-tile is-active">
+          <span class="setting-tile-main">
+            <span class="js-setting-icon">🔊</span>
+            <span class="setting-tile-text">
+              <strong>Voix auto</strong>
+              <span>Lecture des mots &amp; astuces</span>
+            </span>
+          </span>
+          <span class="setting-tile-state js-setting-state">Activée</span>
+        </button>
+
+        <button id="btn-toggle-fx" type="button" class="setting-tile is-active">
+          <span class="setting-tile-main">
+            <span class="js-setting-icon">🔔</span>
+            <span class="setting-tile-text">
+              <strong>Effets sonores</strong>
+              <span>Sons de réussite et clics</span>
+            </span>
+          </span>
+          <span class="setting-tile-state js-setting-state">Activés</span>
+        </button>
+
+        <button id="btn-toggle-speed" type="button" class="setting-tile">
+          <span class="setting-tile-main">
+            <span class="js-setting-icon">🐇</span>
+            <span class="setting-tile-text">
+              <strong>Vitesse de lecture</strong>
+              <span>Normale ou lente (Dys)</span>
+            </span>
+          </span>
+          <span class="setting-tile-state js-setting-state">Normale</span>
+        </button>
+
+        <button id="btn-toggle-fullscreen" type="button" class="setting-tile">
+          <span class="setting-tile-main">
+            <span class="js-setting-icon">⛶</span>
+            <span class="setting-tile-text">
+              <strong>Plein écran paysage</strong>
+              <span>Confort tablette &amp; PC</span>
+            </span>
+          </span>
+          <span class="setting-tile-state js-setting-state">Ouvrir</span>
+        </button>
+      </div>
+
+      <div class="form-field">
+        <label for="voice-select">🗣️ Voix française de secours (si les MP3 neuraux ne sont pas générés)</label>
+        <select id="voice-select"></select>
+        <div class="subtle-note">Les voix neurales MP3 Denise sont utilisées automatiquement dès que le dossier <code>audio/</code> est généré.</div>
+      </div>
+
+      <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <p class="subtle-note" style="margin:0;">
-        Exporte les progrès, ceintures, avatar et listes personnalisées en fichier JSON (utile pour passer du PC à la tablette), ou importe une sauvegarde.
+        Exporte les progrès, ceintures, maison, avatar et listes personnalisées en fichier JSON (utile pour passer du PC à la tablette), ou importe une sauvegarde.
       </p>
       <div class="chips-row">
-        <button id="btn-export-json" class="btn btn-primary btn-sm">⬇️ Télécharger ma sauvegarde</button>
+        <button id="btn-export-json" type="button" class="btn btn-primary btn-sm">⬇️ Télécharger ma sauvegarde</button>
         <label class="btn btn-soft btn-sm" style="cursor:pointer;">
           ⬆️ Importer un fichier JSON
           <input id="input-import-json" type="file" accept=".json,application/json" style="display:none;">
         </label>
       </div>
       <div id="backup-msg" class="subtle-note"></div>
-      <hr style="border:none; border-top:1px solid var(--border); width:100%;">
-      <div class="form-field">
-        <label for="voice-select">🗣️ Voix française pour les dictées &amp; astuces</label>
-        <select id="voice-select"></select>
-        <div class="subtle-note">Choisis une voix naturelle (ex. Denise, Eloise, Google français) si ton appareil propose plusieurs voix.</div>
-      </div>
-      <hr style="border:none; border-top:1px solid var(--border); width:100%;">
+      <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div class="chips-row" style="justify-content:space-between;">
         <span class="subtle-note">Tout remettre à zéro ?</span>
-        <button id="btn-reset-progress" class="btn btn-warn btn-sm">⚠️ Effacer les progrès</button>
+        <button id="btn-reset-progress" type="button" class="btn btn-warn btn-sm">⚠️ Effacer les progrès</button>
       </div>
     </div>
   </div>
 
   <script>
     const WORDS_DATA = /*__WORDS_DATA__*/null;
+    const ARTWORKS_DATA = /*__ARTWORKS_DATA__*/null;
     const HOMOPHONES_DATA = /*__HOMOPHONES_DATA__*/null;
     const CONJUGAISON_DATA = /*__CONJUGAISON_DATA__*/null;
     const GRAMMAIRE_DATA = /*__GRAMMAIRE_DATA__*/null;
+    const LESSONS_DATA = /*__LESSONS_DATA__*/null;
     const SHOP_DATA = /*__SHOP_DATA__*/null;
     const HOUSE_DATA = /*__HOUSE_DATA__*/null;
+    const AUDIO_MANIFEST = /*__AUDIO_MANIFEST__*/null;
     const INITIAL_DATA = WORDS_DATA;
 
     /*__PEDAGOGY_JS__*/
     /*__AVATAR_JS__*/
+    /*__WORLD_25D_JS__*/
     /*__HOUSE_JS__*/
     /*__BELTS_JS__*/
     /*__APP_JS__*/

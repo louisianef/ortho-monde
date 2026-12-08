@@ -1,13 +1,13 @@
 {
   "appId": "fr.orthomonde.app",
-  "appName": "OrthoMonde",
+  "appName": "Azuria",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#F5F7FF"
+    "backgroundColor": "#E8F1EC"
   },
   "plugins": {
     "StatusBar": {

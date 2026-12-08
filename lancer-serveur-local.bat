@@ -1,4 +1,4 @@
 @echo off
-title OrthoMonde - Serveur local
+title Azuria - Serveur local
 python "%~dp0lancer-serveur-local.py"
 pause

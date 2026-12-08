@@ -1,13 +1,13 @@
 {
-  "name": "OrthoMonde – Dictée & Orthographe",
-  "short_name": "OrthoMonde",
-  "description": "Application ludique hors-ligne pour apprendre l'orthographe et réussir ses dictées.",
+  "name": "Azuria – L'Atlas du Français",
+  "short_name": "Azuria",
+  "description": "Application ludique hors-ligne pour explorer l'orthographe, la grammaire, la conjugaison et les dictées du monde.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#F5F7FF",
-  "theme_color": "#4F46E5",
+  "orientation": "landscape",
+  "background_color": "#E8F1EC",
+  "theme_color": "#1B7A8C",
   "lang": "fr",
   "icons": [
     {

@@ -1,4 +1,4 @@
-name: Deploy OrthoMonde PWA to GitHub Pages
+name: Deploy Azuria PWA to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -10,9 +10,11 @@ on:
       - "manifest.webmanifest"
       - "sw.js"
       - "icons/**"
+      - "assets/**"
       - "data/**"
       - "src/**"
       - "scripts/build_app.py"
+      - "scripts/generate_audio.py"
       - ".github/workflows/deploy-pages.yml"
 
 permissions:
@@ -39,6 +41,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Generate neural French voice clips (edge-tts)
+        run: |
+          pip install --no-cache-dir edge-tts
+          python scripts/generate_audio.py || echo "Fallback TTS"
+
       - name: Rebuild PWA files
         run: python scripts/build_app.py
 
@@ -47,6 +54,7 @@ jobs:
           mkdir -p _site/icons
           cp index.html manifest.webmanifest sw.js _site/
           cp icons/icon-192.png icons/icon-512.png _site/icons/
+          if [ -d audio ]; then cp -r audio _site/audio; fi
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -1,4 +1,4 @@
-name: Build OrthoMonde Android APK
+name: Build Azuria Android APK
 
 on:
   workflow_dispatch:
@@ -9,7 +9,9 @@ on:
       - "data/**"
       - "src/**"
       - "icons/**"
+      - "assets/**"
       - "scripts/build_app.py"
+      - "scripts/generate_audio.py"
       - "android-app/**"
       - ".github/workflows/build-apk.yml"
 
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build OrthoMonde.apk (Capacitor + Gradle)
+    name: Build Azuria.apk (Capacitor + Gradle)
     runs-on: ubuntu-latest
 
     steps:
@@ -29,6 +31,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Generate neural French voice clips (edge-tts)
+        run: |
+          pip install --no-cache-dir edge-tts
+          python scripts/generate_audio.py || echo "Fallback TTS"
 
       - name: Build offline web & Capacitor bundle
         run: |
@@ -56,7 +63,43 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx cap add android
-          npx cap sync android
+
+      - name: Lock Android screen orientation to sensorLandscape
+        run: |
+          python - << 'PYEOF'
+          import pathlib, re
+          import xml.etree.ElementTree as ET
+
+          manifest = pathlib.Path("android-app/android/app/src/main/AndroidManifest.xml")
+          if not manifest.is_file():
+              raise FileNotFoundError(f"Missing {manifest}")
+          xml_txt = manifest.read_text(encoding="utf-8")
+          if "android:screenOrientation" not in xml_txt:
+              xml_txt, count = re.subn(
+                  r"(<activity)(?=\s|>)",
+                  r'\1 android:screenOrientation="sensorLandscape"',
+                  xml_txt,
+                  count=1,
+              )
+              assert count == 1, "Could not locate <activity> in AndroidManifest.xml"
+          else:
+              xml_txt = re.sub(
+                  r'android:screenOrientation="[^"]*"',
+                  'android:screenOrientation="sensorLandscape"',
+                  xml_txt,
+              )
+          root = ET.fromstring(xml_txt)
+          ns_attr = "{http://schemas.android.com/apk/res/android}screenOrientation"
+          activities = root.findall(".//activity")
+          assert activities, "No <activity> found in AndroidManifest.xml"
+          assert activities[0].attrib.get(ns_attr) == "sensorLandscape", "screenOrientation attribute missing after parse"
+          manifest.write_text(xml_txt, encoding="utf-8")
+          print("[OK] Locked AndroidManifest.xml <activity> to sensorLandscape")
+          PYEOF
+
+      - name: Sync Capacitor Android assets
+        working-directory: android-app
+        run: npx cap sync android
 
       - name: Bump Android versionCode & versionName
         run: |
@@ -95,7 +138,7 @@ jobs:
               styles.write_text(xml, encoding="utf-8")
           PYEOF
 
-      - name: Generate OrthoMonde Android app icons
+      - name: Generate Azuria Android app icons
         run: |
           pip install --no-cache-dir pillow
           python - << 'PYEOF'
@@ -139,7 +182,7 @@ jobs:
           bg_xml.write_text(
               '<?xml version="1.0" encoding="utf-8"?>\n'
               '<resources>\n'
-              '    <color name="ic_launcher_background">#4F46E5</color>\n'
+              '    <color name="ic_launcher_background">#1B7A8C</color>\n'
               '</resources>\n',
               encoding="utf-8",
           )
@@ -155,7 +198,7 @@ jobs:
         run: |
           chmod +x gradlew
           mkdir -p ../../dist
-          VERSIONED_APK="OrthoMonde-v1.0.${{ github.run_number }}.apk"
+          VERSIONED_APK="Azuria-v1.0.${{ github.run_number }}.apk"
           echo "VERSIONED_APK=${VERSIONED_APK}" >> "$GITHUB_ENV"
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
@@ -171,28 +214,28 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk "../../dist/${VERSIONED_APK}"
             echo "APK_SIGNED=debug" >> "$GITHUB_ENV"
           fi
-          cp "../../dist/${VERSIONED_APK}" ../../dist/OrthoMonde.apk
-          ls -lh "../../dist/${VERSIONED_APK}" ../../dist/OrthoMonde.apk
+          cp "../../dist/${VERSIONED_APK}" ../../dist/Azuria.apk
+          ls -lh "../../dist/${VERSIONED_APK}" ../../dist/Azuria.apk
 
       - name: Publish GitHub Release (latest) with direct APK download
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.0.${{ github.run_number }}"
-          NOTES="Build automatique OrthoMonde ${TAG} (${APK_SIGNED}) depuis \`${GITHUB_SHA::7}\`. Téléchargez **${VERSIONED_APK}** ou **OrthoMonde.apk** pour installer l'application sur Android."
+          NOTES="Build automatique Azuria ${TAG} (${APK_SIGNED}) depuis \`${GITHUB_SHA::7}\`. Téléchargez **${VERSIONED_APK}** ou **Azuria.apk** pour installer l'application sur Android."
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$TAG" "dist/${VERSIONED_APK}" dist/OrthoMonde.apk --repo "${{ github.repository }}" --clobber
+            gh release upload "$TAG" "dist/${VERSIONED_APK}" dist/Azuria.apk --repo "${{ github.repository }}" --clobber
           else
-            gh release create "$TAG" "dist/${VERSIONED_APK}" dist/OrthoMonde.apk \
+            gh release create "$TAG" "dist/${VERSIONED_APK}" dist/Azuria.apk \
               --repo "${{ github.repository }}" \
               --latest \
-              --title "OrthoMonde ${TAG}" \
+              --title "Azuria ${TAG}" \
               --notes "$NOTES"
           fi
 
-      - name: Upload OrthoMonde APK artifact
+      - name: Upload Azuria APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OrthoMonde-APK
-          path: dist/OrthoMonde-v1.0.${{ github.run_number }}.apk
+          name: Azuria-APK
+          path: dist/Azuria-v1.0.${{ github.run_number }}.apk
           retention-days: 30

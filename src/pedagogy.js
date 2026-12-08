@@ -1,14 +1,21 @@
 /* =========================================================================
-   ORTHOMONDE PEDAGOGY & FRENCH VOICE ENGINE
+   AZURIA PEDAGOGY & NEURAL FRENCH VOICE ENGINE
+   - Neural MP3 playback via AUDIO_MANIFEST (fr-FR-DeniseNeural) with seamless
+     automatic fallback to expressive Web Speech API
    - Smart French voice selection (prefers Natural/Neural/Google before Hortense)
    - French phonetic TTS normalizer (prevents swallowing isolated "é" as "e")
-   - Auto-sequencing for Learn cards with race-safe cancellation token
+   - Race-safe Learn card sequencing (word -> astuce) & belt rule narration
    - Kind CM1/CM2 teacher error explainers (Homophones, Conjugaison, Grammaire, Dictées)
    ========================================================================= */
 
 let pedFrVoice = null;
 let pedLearnSpeechSeqId = 0;
 let pedActiveUtterance = null;
+let pedAudioEl = null;
+let pedAudioPlayToken = 0;
+let pedSpeechChainToken = 0;
+let pedSpeechMicroTimer = null;
+const pedFailedAudioPaths = new Set();
 
 const PED_PHONETIC_BRACKETS = {
   "é": "son hé",
@@ -147,9 +154,53 @@ if (typeof window !== "undefined" && "speechSynthesis" in window) {
   } catch (e) {}
 }
 
+function _pedGetAudioEl() {
+  if (pedAudioEl) return pedAudioEl;
+  if (typeof document !== "undefined" && typeof document.createElement === "function") {
+    try {
+      pedAudioEl = document.createElement("audio");
+      pedAudioEl.preload = "auto";
+      return pedAudioEl;
+    } catch (e) {}
+  }
+  if (typeof window !== "undefined" && typeof window.Audio === "function") {
+    try {
+      pedAudioEl = new window.Audio();
+      return pedAudioEl;
+    } catch (e) {}
+  }
+  return null;
+}
+
+function _pedStopAudioEl() {
+  pedAudioPlayToken++;
+  if (!pedAudioEl) return;
+  try {
+    pedAudioEl.onended = null;
+    pedAudioEl.onerror = null;
+    pedAudioEl.pause();
+    if (typeof pedAudioEl.removeAttribute === "function") {
+      pedAudioEl.removeAttribute("src");
+      if (typeof pedAudioEl.load === "function") pedAudioEl.load();
+    } else {
+      pedAudioEl.src = "";
+    }
+  } catch (e) {}
+}
+
+function _pedClearSpeechTimers() {
+  pedSpeechChainToken++;
+  if (pedSpeechMicroTimer) {
+    clearTimeout(pedSpeechMicroTimer);
+    pedSpeechMicroTimer = null;
+  }
+}
+
 function stopSpeech() {
   pedLearnSpeechSeqId++;
   pedActiveUtterance = null;
+  _pedStopAudioEl();
+  _pedClearSpeechTimers();
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     try {
       window.speechSynthesis.cancel();
@@ -208,7 +259,6 @@ function prepareFrenchForTts(text, opts = {}) {
   // Strip emojis and UI symbols that confuse French TTS
   s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, " ");
   s = s.replace(/[✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]/g, " ");
-  s = s.replace(/\s*→\s*/g, ", donc ");
   s = s.replace(/•••/g, "quelque chose");
 
   // Convert phonetic brackets [é], [sion], etc. without duplicating "son"
@@ -279,6 +329,7 @@ function prepareFrenchForTts(text, opts = {}) {
   s = s.replace(/«\s*û\s*»/g, "u accent circonflexe");
   s = s.replace(/«\s*ç\s*»/g, "c cédille");
   s = s.replace(/«\s*œ\s*»/g, "o et e collés");
+  s = s.replace(/«\s*-([aei])\s*»/gi, "$1");
 
   // Double letters (avoiding "deux deux L")
   s = s.replace(/(?:deux|2|double)\s+«\s*([lnmrstpfcai])\1\s*»/gi, (_, ch) => {
@@ -373,6 +424,160 @@ function prepareFrenchForTts(text, opts = {}) {
   return s;
 }
 
+function _pedSplitSpeechChunks(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return [];
+  const sentences = raw.split(/(?<=[.!?])\s+/).map((seg) => seg.trim()).filter(Boolean);
+  if (sentences.length <= 1) return [raw];
+  const merged = [];
+  for (let i = 0; i < sentences.length; i++) {
+    const seg = sentences[i];
+    if (merged.length > 0 && seg.length < 14 && merged[merged.length - 1].length < 140) {
+      merged[merged.length - 1] += " " + seg;
+    } else if (merged.length > 0 && merged[merged.length - 1].length < 16) {
+      merged[merged.length - 1] += " " + seg;
+    } else {
+      merged.push(seg);
+    }
+  }
+  return merged.length ? merged : [raw];
+}
+
+function _pedSpeakChunksWithUtterance(chunks, isSlow, chainToken, onEndCb, onErrorCb) {
+  let idx = 0;
+  const speakNext = () => {
+    if (chainToken !== pedSpeechChainToken) return;
+    if (idx >= chunks.length) {
+      if (onEndCb) onEndCb();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(chunks[idx]);
+    pedActiveUtterance = u;
+    u.lang = "fr-FR";
+    const voice = pedFrVoice || resolveFrenchVoice();
+    if (voice) u.voice = voice;
+    u.rate = isSlow ? 0.80 : 0.98;
+    u.pitch = 1.0;
+
+    u.onend = () => {
+      if (pedActiveUtterance === u) pedActiveUtterance = null;
+      if (chainToken !== pedSpeechChainToken) return;
+      idx++;
+      if (idx < chunks.length) {
+        pedSpeechMicroTimer = setTimeout(() => {
+          pedSpeechMicroTimer = null;
+          speakNext();
+        }, 75);
+      } else if (onEndCb) {
+        onEndCb();
+      }
+    };
+
+    u.onerror = () => {
+      if (pedActiveUtterance === u) pedActiveUtterance = null;
+      if (chainToken !== pedSpeechChainToken) return;
+      if (onErrorCb) onErrorCb();
+    };
+
+    window.speechSynthesis.speak(u);
+  };
+  speakNext();
+}
+
+function playAudioKey(category, id, opts = {}) {
+  const voiceEnabled = (typeof state === "undefined" || !state) ? true : (state.voiceEnabled !== false);
+  if (!voiceEnabled && !opts.ignoreMute) return false;
+
+  const onEndCb = typeof opts.onend === "function"
+    ? opts.onend
+    : (typeof opts.onEnd === "function" ? opts.onEnd : null);
+  const runFallback = () => {
+    if (typeof opts.fallbackFn === "function") {
+      try {
+        return Boolean(opts.fallbackFn());
+      } catch (e) {
+        return false;
+      }
+    }
+    return false;
+  };
+
+  if (!opts.fromSequence) {
+    pedLearnSpeechSeqId++;
+  }
+  if (!opts.keepQueue) {
+    _pedStopAudioEl();
+    _pedClearSpeechTimers();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {}
+    }
+  }
+
+  const manifest = (typeof AUDIO_MANIFEST !== "undefined" && AUDIO_MANIFEST) ? AUDIO_MANIFEST : null;
+  const relPath = (manifest && category && id && manifest[category] && manifest[category][id])
+    ? String(manifest[category][id])
+    : "";
+
+  if (!relPath || pedFailedAudioPaths.has(relPath)) {
+    return runFallback();
+  }
+
+  const el = _pedGetAudioEl();
+  if (!el) {
+    return runFallback();
+  }
+
+  const token = ++pedAudioPlayToken;
+  const isSlow = Boolean(opts.forceSlow || (typeof state !== "undefined" && state && state.speechSlow));
+  const rate = isSlow ? 0.82 : 1.0;
+
+  let settled = false;
+  const triggerFallback = (keepCache = false) => {
+    if (settled || token !== pedAudioPlayToken) return;
+    settled = true;
+    try {
+      el.onended = null;
+      el.onerror = null;
+    } catch (e) {}
+    if (!keepCache) pedFailedAudioPaths.add(relPath);
+    runFallback();
+  };
+
+  try {
+    el.onended = () => {
+      if (settled || token !== pedAudioPlayToken) return;
+      settled = true;
+      el.onended = null;
+      el.onerror = null;
+      if (onEndCb) onEndCb();
+    };
+    el.onerror = () => triggerFallback(false);
+    if ("preservesPitch" in el) el.preservesPitch = true;
+    if ("mozPreservesPitch" in el) el.mozPreservesPitch = true;
+    if ("webkitPreservesPitch" in el) el.webkitPreservesPitch = true;
+    el.defaultPlaybackRate = rate;
+    el.src = relPath;
+    el.playbackRate = rate;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise.then(() => {
+        if (token === pedAudioPlayToken) {
+          el.playbackRate = rate;
+        }
+      }).catch((err) => {
+        const isAutoplayBlock = Boolean(err && err.name === "NotAllowedError");
+        triggerFallback(isAutoplayBlock);
+      });
+    }
+    return true;
+  } catch (e) {
+    triggerFallback(false);
+    return false;
+  }
+}
+
 function speakText(text, forceSlow = false, opts = {}) {
   const voiceEnabled = (typeof state === "undefined" || !state) ? true : (state.voiceEnabled !== false);
   if (!voiceEnabled && !opts.ignoreMute) return false;
@@ -383,32 +588,28 @@ function speakText(text, forceSlow = false, opts = {}) {
     : prepareFrenchForTts(text, opts);
   if (!clean) return false;
 
+  const onEndCb = typeof opts.onend === "function"
+    ? opts.onend
+    : (typeof opts.onEnd === "function" ? opts.onEnd : null);
+  const onErrorCb = typeof opts.onerror === "function"
+    ? opts.onerror
+    : (typeof opts.onError === "function" ? opts.onError : null);
+
   try {
     if (!opts.fromSequence) {
       pedLearnSpeechSeqId++;
     }
     if (!opts.keepQueue) {
+      _pedStopAudioEl();
+      _pedClearSpeechTimers();
       window.speechSynthesis.cancel();
     }
-    const u = new SpeechSynthesisUtterance(clean);
-    pedActiveUtterance = u;
-    u.lang = "fr-FR";
-    const voice = pedFrVoice || resolveFrenchVoice();
-    if (voice) u.voice = voice;
+    const chainToken = ++pedSpeechChainToken;
     const isSlow = Boolean(forceSlow || (typeof state !== "undefined" && state && state.speechSlow));
-    u.rate = isSlow ? 0.78 : 0.94;
-    u.pitch = 1.0;
+    const chunks = _pedSplitSpeechChunks(clean);
+    if (!chunks.length) return false;
 
-    u.onend = () => {
-      if (pedActiveUtterance === u) pedActiveUtterance = null;
-      if (typeof opts.onend === "function") opts.onend();
-    };
-    u.onerror = () => {
-      if (pedActiveUtterance === u) pedActiveUtterance = null;
-      if (typeof opts.onerror === "function") opts.onerror();
-    };
-
-    window.speechSynthesis.speak(u);
+    _pedSpeakChunksWithUtterance(chunks, isSlow, chainToken, onEndCb, onErrorCb);
     return true;
   } catch (e) {
     return false;
@@ -419,14 +620,60 @@ function speakWordObj(wObj, forceSlow = false, opts = {}) {
   if (!wObj || !wObj.word) return false;
   let phrase = ((wObj.det || "") + wObj.word).normalize("NFC");
   if (wObj.fem) phrase += (", ou " + wObj.fem).normalize("NFC");
-  return speakText(phrase, forceSlow, Object.assign({ raw: true }, opts));
+  if (wObj.id) {
+    const fbOpts = Object.assign({}, opts, { raw: true, fromSequence: true });
+    return playAudioKey("words", wObj.id, Object.assign({}, opts, {
+      forceSlow,
+      fallbackFn: () => speakText(phrase, forceSlow, fbOpts)
+    }));
+  }
+  return speakText(phrase, forceSlow, Object.assign({}, opts, { raw: true }));
 }
 
 function speakTipText(tipText, forceSlow = false, opts = {}) {
   if (!tipText) return false;
   const prepared = prepareFrenchForTts(tipText, opts);
   if (!prepared) return false;
-  return speakText(prepared, forceSlow, Object.assign({ raw: true }, opts));
+  return speakText(prepared, forceSlow, Object.assign({}, opts, { raw: true }));
+}
+
+function speakWordTip(wObj, forceSlow = false, opts = {}) {
+  if (!wObj || !wObj.tip) return false;
+  const rawTip = opts.withPrefix ? ("Astuce : " + wObj.tip) : wObj.tip;
+  if (wObj.id) {
+    const fbOpts = Object.assign({}, opts, { fromSequence: true });
+    return playAudioKey("tips", wObj.id, Object.assign({}, opts, {
+      forceSlow,
+      fallbackFn: () => speakTipText(rawTip, forceSlow, fbOpts)
+    }));
+  }
+  return speakTipText(rawTip, forceSlow, opts);
+}
+
+function speakBeltRule(beltObj, forceSlow = false, opts = {}) {
+  if (!beltObj) return false;
+  const parts = [];
+  if (beltObj.label) {
+    parts.push(beltObj.label + (beltObj.shortTitle ? ", " + beltObj.shortTitle : "") + ".");
+  }
+  if (beltObj.rule) parts.push(beltObj.rule);
+  const examples = Array.isArray(beltObj.examples)
+    ? beltObj.examples.slice(0, 2).map((ex) => String(ex || "").trim()).filter(Boolean)
+    : [];
+  if (examples.length) {
+    parts.push("Exemples : " + examples.join(". "));
+  }
+  const fallbackText = parts.join(" ").trim();
+  if (!fallbackText) return false;
+
+  if (beltObj.id) {
+    const fbOpts = Object.assign({}, opts, { fromSequence: true });
+    return playAudioKey("rules", beltObj.id, Object.assign({}, opts, {
+      forceSlow,
+      fallbackFn: () => speakText(fallbackText, forceSlow, fbOpts)
+    }));
+  }
+  return speakText(fallbackText, forceSlow, opts);
 }
 
 function speakLearnCardSequence(wObj) {
@@ -437,15 +684,13 @@ function speakLearnCardSequence(wObj) {
   const seqId = ++pedLearnSpeechSeqId;
   return speakWordObj(wObj, false, {
     fromSequence: true,
-    onend: () => {
+    onEnd: () => {
       setTimeout(() => {
         if (seqId !== pedLearnSpeechSeqId) return;
         if (typeof currentScreen !== "undefined" && currentScreen !== "screen-learn") return;
         if (typeof state === "undefined" || !state || state.voiceEnabled === false || state.autoReadTip === false) return;
         if (!wObj.tip) return;
-        const preparedTip = prepareFrenchForTts("Astuce : " + wObj.tip);
-        if (!preparedTip) return;
-        speakText(preparedTip, false, { fromSequence: true, raw: true });
+        speakWordTip(wObj, false, { fromSequence: true, withPrefix: true });
       }, 90);
     }
   });
@@ -540,14 +785,30 @@ const PED_HOMO_ROLES = {
 function explainHomophoneError(q, chosenOpt) {
   const chosen = String(chosenOpt || "").trim();
   const ans = String((q && q.answer) || "").trim();
+  const tip = (q && q.tip) ? String(q.tip).trim() : "";
   const chLow = chosen.toLowerCase();
   const ansLow = ans.toLowerCase();
+
+  if (!ans && !chosen) {
+    const headline = "Vérifions cet homophone :";
+    const reason = tip || "Relis la phrase et remplace le mot par un équivalent pour vérifier son sens.";
+    return { headline, reason, speakable: prepareFrenchForTts(`${headline} ${reason}`) };
+  }
 
   const chDesc = PED_HOMO_ROLES[chLow] || "a un sens différent dans la phrase";
   const ansDesc = PED_HOMO_ROLES[ansLow] || "convient ici d'après le sens de la phrase";
 
-  const headline = `Attention à ne pas confondre « ${chosen} » et « ${ans} » !`;
-  let reason = `Tu as choisi « ${chosen} », qui ${chDesc}. Or ici, il fallait « ${ans} », qui ${ansDesc}.`;
+  let headline = chosen && ans
+    ? `Attention à ne pas confondre « ${chosen} » et « ${ans} » !`
+    : ans
+      ? `Regardons pourquoi il fallait « ${ans} » :`
+      : "Vérifions le sens de la phrase :";
+
+  let reason = chosen && ans
+    ? `Tu as choisi « ${chosen} », qui ${chDesc}. Or ici, il fallait « ${ans} », qui ${ansDesc}.`
+    : ans
+      ? `Il fallait écrire « ${ans} », qui ${ansDesc}.`
+      : (tip || "Relis bien la phrase en testant les remplacements.");
 
   // Extra targeted hints for nuanced pairs
   if ((chLow === "peux" && ansLow === "peut") || (chLow === "peut" && ansLow === "peux")) {
@@ -562,10 +823,45 @@ function explainHomophoneError(q, chosenOpt) {
     reason = chLow === "leurs"
       ? `Tu as mis un -s à « leurs », mais « leur » ne prend un -s QUE devant un nom au pluriel (jamais devant un verbe ou un nom singulier) !`
       : `Tu as choisi « leur » sans -s, mais le nom qui suit est au pluriel : comme il y en a plusieurs, on écrit « leurs » !`;
+  } else if ((chLow === "ses" && ansLow === "ces") || (chLow === "ces" && ansLow === "ses")) {
+    reason = ansLow === "ses"
+      ? `Ici, on parle d'appartenance (« les siens / à lui / à elle ») : c'est le déterminant possessif « ses ». (« ces » sert à montrer : ceux-là).`
+      : `Ici, on montre quelque chose (« ceux-là ») : c'est le démonstratif « ces ». (« ses » indique l'appartenance : les siens).`;
+  } else if ((chLow === "ce" && ansLow === "se") || (chLow === "se" && ansLow === "ce")) {
+    reason = ansLow === "ce"
+      ? `« ce » est un démonstratif placé devant un nom (ou qui signifie « cela »), alors que « se » se place devant un verbe pronominal.`
+      : `« se » est un pronom placé juste devant un verbe pronominal (on peut changer de personne : je me, tu te…), alors que « ce » est démonstratif.`;
+  } else if ((chLow === "son" && ansLow === "sont") || (chLow === "sont" && ansLow === "son")) {
+    reason = ansLow === "son"
+      ? `« son » indique l'appartenance devant un nom (on peut dire « mon » ou « ton »), ce n'est pas le verbe être au pluriel (« étaient »).`
+      : `« sont » est le verbe être au pluriel : on peut le remplacer par « étaient » ! (« son » montre l'appartenance).`;
+  } else if ((chLow === "a" && ansLow === "à") || (chLow === "à" && ansLow === "a")) {
+    reason = ansLow === "a"
+      ? `C'est le verbe avoir ! On peut dire « avait » à l'imparfait : donc « a » sans accent.`
+      : `On ne peut pas remplacer par « avait » : c'est donc la préposition invariable « à » avec un accent grave.`;
+  } else if ((chLow === "et" && ansLow === "est") || (chLow === "est" && ansLow === "et")) {
+    reason = ansLow === "est"
+      ? `C'est le verbe être : on peut remplacer par « était », donc « est ».`
+      : `On ne peut pas remplacer par « était » ; on relie deux mots ou actions (« et puis »), donc « et ».`;
+  } else if ((chLow === "on" && ansLow === "ont") || (chLow === "ont" && ansLow === "on")) {
+    reason = ansLow === "ont"
+      ? `C'est le verbe avoir au pluriel : on peut remplacer par « avaient », donc « ont ».`
+      : `C'est le pronom sujet « on » (remplaçable par « il »), et non le verbe avoir au pluriel (« avaient »).`;
+  } else if (/^-?(é|er|ait)$/.test(chLow) && /^-?(é|er|ait)$/.test(ansLow) && chLow !== ansLow) {
+    if (ansLow.includes("er")) {
+      reason = `On peut remplacer par un verbe du 3e groupe à l'infinitif comme « vendre » : c'est donc l'infinitif en « -er » !`;
+    } else if (ansLow.includes("é")) {
+      reason = `On peut remplacer par « vendu » (participe passé, souvent après être ou avoir) : c'est donc « -é » !`;
+    } else {
+      reason = `On peut remplacer par « vendait » (imparfait avec il/elle/on) : c'est donc « -ait » !`;
+    }
+  } else if (/^qu'elle/.test(ansLow) || /^qu'elle/.test(chLow)) {
+    reason = ansLow.startsWith("qu'elle")
+      ? `Ici on peut remplacer par « qu'il(s) » : c'est « que + elle(s) » → « ${ans} ».`
+      : `On ne peut pas remplacer par « qu'il(s) » : il s'agit du déterminant qui s'accorde avec le nom → « ${ans} ».`;
   }
 
-  const tip = (q && q.tip) ? String(q.tip).trim() : "";
-  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`);
+  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`) || `${headline} ${reason}`;
   return { headline, reason, speakable };
 }
 
@@ -597,13 +893,28 @@ function explainConjugationError(q, userVal) {
   const uLow = user.toLowerCase();
   const inf = String((q && q.infinitive) || "").trim();
   const tense = String((q && q.tense) || "").trim();
+  const tip = (q && q.tip) ? String(q.tip).trim() : "";
   const subj = _pedDetectSubjectInfo(q?.before || "", q?.after || "", q?.prompt || "");
+  const tensePhrase = tense
+    ? (/^impératif/i.test(tense) ? "à l'impératif" : `au ${tense}`)
+    : "à ce temps";
 
-  let headline = `Regardons le verbe « ${inf || expected} » (${tense}) :`;
+  if (!expected && !user) {
+    const headline = "Regardons cette conjugaison :";
+    const reason = tip || "Vérifie d'abord qui fait l'action (le sujet) et à quel temps est la phrase.";
+    return { headline, reason, speakable: prepareFrenchForTts(`${headline} ${reason}`) };
+  }
+
+  const verbLabel = inf || expected || "ce verbe";
+  let headline = tense
+    ? `Regardons le verbe « ${verbLabel} » (${tense}) :`
+    : `Regardons le verbe « ${verbLabel} » :`;
   let reason = "";
 
   if (!user) {
-    reason = `Il fallait écrire « ${expected} » avec ${subj.label} au ${tense}.`;
+    reason = `Il fallait écrire « ${expected} » avec ${subj.label} ${tensePhrase}.`;
+  } else if (!expected) {
+    reason = tip || `Vérifie la terminaison avec ${subj.label} ${tensePhrase} (tu as écrit « ${user} »).`;
   } else if (uLow !== expLow && _pedStripAccents(uLow) === _pedStripAccents(expLow)) {
     if (expLow.includes("ç") && !uLow.includes("ç")) {
       headline = "Attention à la cédille « ç » !";
@@ -622,26 +933,26 @@ function explainConjugationError(q, userVal) {
       reason = `Tu as les bonnes lettres, mais vérifie bien l'accent dans « ${expected} » (tu as écrit « ${user} »).`;
     }
   } else if (/g(a|o)/.test(expLow) && !/ge(a|o)/.test(uLow) && /g(a|o)/.test(uLow)) {
-    headline = `Piège des verbes en -ger (« ${inf} ») !`;
+    headline = `Piège des verbes en -ger (« ${verbLabel} ») !`;
     reason = `Tu as écrit « ${user} », ce qui ferait le son [g] ! Pour garder le son [j] devant « a » ou « o », on garde le « e » après le « g » : « ${expected} ».`;
   } else if (/gi/.test(expLow) && /gei/.test(uLow)) {
     headline = "Pas de « e » devant « i » après « g » !";
     reason = `Tu as écrit « ${user} », mais devant le « i » de -ions/-iez, le « g » fait déjà [j] tout seul : « ${expected} ».`;
   } else if (/c(a|o)/.test(uLow) && /ç(a|o)/.test(expLow)) {
-    headline = `Piège des verbes en -cer (« ${inf} ») !`;
+    headline = `Piège des verbes en -cer (« ${verbLabel} ») !`;
     reason = `Devant « a » ou « o », le « c » ferait le son [k] : il faut mettre une cédille « ç » pour obtenir « ${expected} ».`;
   } else if (/ç(e|i)/.test(uLow) && /c(e|i)/.test(expLow)) {
     headline = "Pas de cédille devant « e » ou « i » !";
     reason = `Dans « ${expected} », le « c » est suivi d'un « e » ou d'un « i » : il se prononce déjà [s] sans cédille.`;
   } else if (/ii/.test(expLow) && !/ii/.test(uLow)) {
     headline = "Attention aux deux « i » collés !";
-    reason = `Les verbes en -ier comme « ${inf} » gardent le « i » du radical ET prennent le « i » de -ions / -iez à l'imparfait : « ${expected} ».`;
+    reason = `Les verbes en -ier comme « ${verbLabel} » gardent le « i » du radical ET prennent le « i » de -ions / -iez à l'imparfait : « ${expected} ».`;
   } else if (/iss/.test(expLow) && (/is[^s]/.test(uLow) || !/ss/.test(uLow))) {
     headline = "Verbe en -ir : pense aux deux « ss » !";
-    reason = `Les verbes du 2e groupe comme « ${inf} » (nous finissons) prennent deux « ss » devant -ais/-ait/-ions/-iez/-ent : « ${expected} ».`;
+    reason = `Les verbes du 2e groupe comme « ${verbLabel} » (nous finissons) prennent deux « ss » devant -ais/-ait/-ions/-iez/-ent : « ${expected} ».`;
   } else if (/rr/.test(expLow) && /[^r]r[^r]/.test(uLow)) {
-    headline = `Attention aux deux « rr » de « ${inf} » !`;
-    reason = `Au ${tense}, ce verbe double le « r » (verr-, courr-, pourr-, enverr-) : « ${expected} ».`;
+    headline = `Attention aux deux « rr » de « ${verbLabel} » !`;
+    reason = `${tense ? "Au " + tense + ", ce" : "Ce"} verbe double le « r » (verr-, courr-, pourr-, enverr-) : « ${expected} ».`;
   } else if (/futur/.test(tense) && /ais$/.test(uLow) && /ai$/.test(expLow)) {
     headline = "Futur avec « je » : jamais de -s !";
     reason = `Tu as mis un -s (« ${user} »), comme à l'imparfait ou au conditionnel. Au futur avec « je », on écrit toujours -ai : « ${expected} » !`;
@@ -662,7 +973,7 @@ function explainConjugationError(q, userVal) {
     const uParts = uLow.split(/\s+/);
     if (uParts.length >= 2 && expParts.length >= 2 && uParts[0] !== expParts[0]) {
       headline = "Vérifie l'auxiliaire ou son temps !";
-      reason = `Tu as écrit « ${user} » au lieu de « ${expected} ». Regarde bien s'il faut l'auxiliaire « être » ou « avoir », et à quel temps (${tense}).`;
+      reason = `Tu as écrit « ${user} » au lieu de « ${expected} ». Regarde bien s'il faut l'auxiliaire « être » ou « avoir », et à quel temps (${tense || "composé"}).`;
     } else if (uParts.length >= 2 && expParts.length >= 2 && /er$/.test(uParts[uParts.length - 1]) && /é$/.test(expParts[expParts.length - 1])) {
       headline = "Participe passé en -é (et non infinitif -er) !";
       reason = `Après l'auxiliaire, on met le participe passé (« vendu » → -é), jamais l'infinitif -er : « ${expected} ».`;
@@ -672,7 +983,7 @@ function explainConjugationError(q, userVal) {
         ? `Avec l'auxiliaire « être », le participe passé s'accorde en genre et en nombre avec le sujet → « ${expected} ».`
         : `Avec l'auxiliaire « avoir », le participe passé NE s'accorde jamais avec le sujet → « ${expected} ».`;
     } else {
-      reason = `Tu as écrit « ${user} », mais au ${tense} avec ${subj.label}, le verbe « ${inf} » s'écrit « ${expected} ».`;
+      reason = `Tu as écrit « ${user} », mais ${tensePhrase} avec ${subj.label}, le verbe « ${verbLabel} » s'écrit « ${expected} ».`;
     }
   } else if (subj.key === "tu" && !/(s|x)$/.test(uLow) && /(s|x)$/.test(expLow)) {
     headline = "Avec « tu », pense à la marque finale !";
@@ -684,14 +995,13 @@ function explainConjugationError(q, userVal) {
     headline = "Le sujet est au singulier !";
     reason = `Tu as utilisé une terminaison du pluriel (« ${user} »), alors que le sujet est singulier → « ${expected} ».`;
   } else if (/dre$/.test(inf) && /ns$|nt$/.test(uLow) && /ds$|d$/.test(expLow)) {
-    headline = `N'oublie pas le « d » du verbe en -dre (« ${inf} ») !`;
+    headline = `N'oublie pas le « d » du verbe en -dre (« ${verbLabel} ») !`;
     reason = `Les verbes en -dre gardent leur « d » au présent avec je/tu/il : « ${expected} ».`;
   } else {
-    reason = `Tu as répondu « ${user} », alors qu'au ${tense} avec ${subj.label}, le verbe « ${inf} » devient « ${expected} ».`;
+    reason = `Tu as répondu « ${user} », alors que ${tensePhrase} avec ${subj.label}, le verbe « ${verbLabel} » devient « ${expected} ».`;
   }
 
-  const tip = (q && q.tip) ? String(q.tip).trim() : "";
-  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`);
+  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`) || `${headline} ${reason}`;
   return { headline, reason, speakable };
 }
 
@@ -730,27 +1040,38 @@ const PED_GRAM_CAT_EXPLAIN = {
 
 function explainGrammarError(q, chosenAnswer) {
   const chosen = String(chosenAnswer || "").trim();
-  if (!q) return { headline: "Analysons ensemble :", reason: "", speakable: "" };
+  if (!q) {
+    const headline = "Analysons ensemble :";
+    const reason = "Relis bien la phrase pour repérer le rôle et la nature de chaque mot.";
+    return { headline, reason, speakable: prepareFrenchForTts(`${headline} ${reason}`) };
+  }
+
+  const tip = (q.tip || "").trim();
 
   if (q.kind === "pick") {
     const qLow = String(q.question || "").toLowerCase();
-    const expected = (q.answerIndices || []).map((i) => q.tokens[i]).filter(Boolean).join(" + ");
+    const tokens = Array.isArray(q.tokens) ? q.tokens : [];
+    const answerIndices = Array.isArray(q.answerIndices) ? q.answerIndices : [];
+    const expected = answerIndices.map((i) => tokens[i]).filter(Boolean).join(" + ") || "la bonne réponse";
+    const chosenLabel = chosen || "aucun mot";
     let headline = "Regardons de plus près la phrase :";
-    let reason = `Tu as sélectionné « ${chosen || "rien"} », alors qu'il fallait trouver « ${expected} ».`;
+    let reason = chosen
+      ? `Tu as sélectionné « ${chosen} », alors qu'il fallait trouver « ${expected} ».`
+      : `Il fallait trouver « ${expected} » dans cette phrase.`;
 
     if (/verbe/.test(qLow)) {
-      if (/(er|ir|re)[.,!?]?$/i.test(chosen) && !/(er|ir|re)[.,!?]?$/i.test(expected)) {
+      if (chosen && /(er|ir|re)[.,!?]?$/i.test(chosen) && !/(er|ir|re)[.,!?]?$/i.test(expected)) {
         headline = "Attention au piège de l'infinitif !";
         reason = `Tu as cliqué sur « ${chosen} », mais c'est un verbe à l'infinitif (non conjugué) ! Le verbe conjugué qui change avec le temps et la négation est « ${expected} ».`;
       } else if (expected.includes(" ") && chosen && expected.includes(chosen)) {
         headline = "N'oublie pas les deux mots du verbe !";
         reason = `Aux temps composés (passé composé…), le verbe conjugué est formé de 2 mots (auxiliaire + participe) : « ${expected} ».`;
-      } else if ((q.answerIndices || []).length > 1) {
-        headline = `Il y avait ${(q.answerIndices || []).length} verbes conjugués à trouver !`;
-        reason = `Tu as sélectionné « ${chosen} », mais les verbes conjugués de la phrase sont : « ${expected} ».`;
+      } else if (answerIndices.length > 1) {
+        headline = `Il y avait ${answerIndices.length} verbes conjugués à trouver !`;
+        reason = `Tu as sélectionné « ${chosenLabel} », mais les verbes conjugués de la phrase sont : « ${expected} ».`;
       } else {
         headline = "Comment repérer le verbe conjugué ?";
-        reason = `« ${chosen} » n'est pas le verbe conjugué. Mets la phrase à la forme négative (ne … pas) ou change le temps : le mot qui change est « ${expected} ».`;
+        reason = `« ${chosenLabel} » n'est pas le verbe conjugué. Mets la phrase à la forme négative (ne … pas) ou change le temps : le mot qui change est « ${expected} ».`;
       }
     } else if (/sujet/.test(qLow)) {
       if (chosen && expected.includes(chosen) && chosen.length < expected.length) {
@@ -758,17 +1079,17 @@ function explainGrammarError(q, chosenAnswer) {
         reason = `Tu as cliqué sur une partie seulement (« ${chosen} »), mais le groupe sujet complet est « ${expected} » (on peut dire « Ce sont / C'est ${expected} qui… »).`;
       } else {
         headline = "Pour trouver le sujet, pose « Qui est-ce qui… ? »";
-        reason = `« ${chosen} » ne fait pas l'action du verbe. Le sujet complet est « ${expected} » (encadrable par « C'est … qui »).`;
+        reason = `« ${chosenLabel} » ne fait pas l'action du verbe. Le sujet complet est « ${expected} » (encadrable par « C'est … qui »).`;
       }
     } else if (/pronom/.test(qLow) && /complément|cod|coi/.test(qLow)) {
       headline = "Attention à ne pas confondre article et pronom !";
       reason = `Le pronom personnel complément est placé juste devant un VERBE (« ${expected} »), alors qu'un article est placé devant un nom.`;
     } else if (/pronom/.test(qLow)) {
       headline = "Repère les pronoms personnels sujets !";
-      reason = `Tu as choisi « ${chosen} », alors que les pronoms personnels sujets (je, tu, il, elle, on, nous, vous, ils, elles) ici sont « ${expected} ».`;
+      reason = `Tu as choisi « ${chosenLabel} », alors que les pronoms personnels sujets (je, tu, il, elle, on, nous, vous, ils, elles) ici sont « ${expected} ».`;
     } else if (/adjectif/.test(qLow)) {
       headline = "L'adjectif dit COMMENT est le nom !";
-      reason = `Tu as choisi « ${chosen} », mais les adjectifs qui décrivent les noms dans cette phrase sont « ${expected} ».`;
+      reason = `Tu as choisi « ${chosenLabel} », mais les adjectifs qui décrivent les noms dans cette phrase sont « ${expected} ».`;
     } else if (/circonstanciel|ccl|cct|ccc/.test(qLow)) {
       const kindHint = /temps|cct/i.test(qLow)
         ? "de TEMPS (question « Quand ? »)"
@@ -776,7 +1097,7 @@ function explainGrammarError(q, chosenAnswer) {
           ? "de LIEU (question « Où ? »)"
           : "de CAUSE (question « Pourquoi / à cause de quoi ? »)";
       headline = "Repère le complément circonstanciel !";
-      reason = `Tu as choisi « ${chosen} ». On cherchait le complément circonstanciel ${kindHint} : « ${expected} ».`;
+      reason = `Tu as choisi « ${chosenLabel} ». On cherchait le complément circonstanciel ${kindHint} : « ${expected} ».`;
     } else if (/cod|coi/.test(qLow)) {
       headline = "Distingue bien COD et COI !";
       reason = /coi/i.test(qLow)
@@ -784,31 +1105,38 @@ function explainGrammarError(q, chosenAnswer) {
         : `Le COD répond directement à « qui ? » ou « quoi ? » juste après le verbe, sans préposition : « ${expected} ».`;
     } else if (/nom|cdn/.test(qLow)) {
       headline = "Le Complément du Nom complète un NOM !";
-      reason = `Tu as choisi « ${chosen} ». Il fallait « ${expected} », qui précise un nom à l'aide d'une préposition (de, à, en…).`;
+      reason = `Tu as choisi « ${chosenLabel} ». Il fallait « ${expected} », qui précise un nom à l'aide d'une préposition (de, à, en…).`;
     } else if (/attribut|ads/.test(qLow)) {
       headline = "L'Attribut du sujet suit un verbe d'état !";
       reason = `Après le verbe d'état (être, sembler, devenir, rester…), le mot ou groupe qui décrit le sujet est « ${expected} ».`;
     } else if (/adverbe/.test(qLow)) {
       headline = "L'adverbe est un mot invariable !";
-      reason = `Tu as choisi « ${chosen} ». Les adverbes (manière, temps, lieu ou intensité) sont ici « ${expected} ».`;
+      reason = `Tu as choisi « ${chosenLabel} ». Les adverbes (manière, temps, lieu ou intensité) sont ici « ${expected} ».`;
     } else if (/préposition|conjonction/.test(qLow)) {
       headline = "Préposition ou conjonction de coordination ?";
       reason = `Rappel : « mais, ou, et, donc, or, ni, car » sont les 7 conjonctions de coordination ; les mots qui introduisent un groupe (à, dans, par, pour, de, sous…) sont des prépositions. Ici : « ${expected} ».`;
     }
 
-    const tip = (q.tip || "").trim();
-    const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`);
+    const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`) || `${headline} ${reason}`;
     return { headline, reason, speakable };
   }
 
   // Classify mode
   const ans = String(q.answer || "").trim();
-  const hi = String(q.highlight || "").trim();
+  const hi = String(q.highlight || "").trim() || "ce mot";
   const chosenDef = PED_GRAM_CAT_EXPLAIN[chosen] || "correspond à une autre nature ou fonction";
   const ansDef = PED_GRAM_CAT_EXPLAIN[ans] || "convient ici selon son rôle dans la phrase";
 
-  let headline = `Pour « ${hi} », c'est « ${ans} » (et non « ${chosen} ») !`;
-  let reason = `Tu as choisi « ${chosen} », qui ${chosenDef}. Or ici, « ${hi} » ${ansDef} : c'est donc « ${ans} ».`;
+  let headline = ans && chosen
+    ? `Pour « ${hi} », c'est « ${ans} » (et non « ${chosen} ») !`
+    : ans
+      ? `Pour « ${hi} », la réponse est « ${ans} » !`
+      : `Analysons « ${hi} » :`;
+  let reason = ans && chosen
+    ? `Tu as choisi « ${chosen} », qui ${chosenDef}. Or ici, « ${hi} » ${ansDef} : c'est donc « ${ans} ».`
+    : ans
+      ? `Ici, « ${hi} » ${ansDef} : c'est donc « ${ans} ».`
+      : (tip || "Observe bien le mot et son rôle dans la phrase.");
 
   // Extra crisp contrasts for classic CM1/CM2 traps
   if (chosen === "Pronom personnel" && ans === "Déterminant possessif") {
@@ -831,14 +1159,26 @@ function explainGrammarError(q, chosenAnswer) {
     reason = `Attention ! Un adverbe est invariable, alors que « ${hi} » qualifie un nom et s'accorde avec lui : c'est un Adjectif !`;
   }
 
-  const tip = (q.tip || "").trim();
-  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`);
+  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " " + tip : ""}`) || `${headline} ${reason}`;
   return { headline, reason, speakable };
 }
 
 function explainSpellingError(wObj, userVal, expectedVal) {
   const expected = String(expectedVal || (wObj && wObj.word) || "").trim();
   const actual = String(userVal || "").trim();
+  const tip = (wObj && wObj.tip) ? String(wObj.tip).trim() : "";
+
+  if (!expected && !actual) {
+    const headline = "Vérifions l'orthographe :";
+    const reason = tip || "Observe bien chaque lettre, les accents et les lettres muettes du mot.";
+    return { headline, reason, speakable: prepareFrenchForTts(`${headline} ${reason}`) };
+  }
+  if (!expected) {
+    const headline = `Vérifions « ${actual} » :`;
+    const reason = tip || "Relis bien le mot lettre par lettre en écoutant les sons.";
+    return { headline, reason, speakable: prepareFrenchForTts(`${headline} ${reason}`) };
+  }
+
   const expLow = expected.toLowerCase();
   const actLow = actual.toLowerCase();
   const expNoAcc = _pedStripAccents(expLow);
@@ -854,7 +1194,6 @@ function explainSpellingError(wObj, userVal, expectedVal) {
     reason = `C'est un nom propre : il faut toujours commencer « ${expected} » par une majuscule !`;
   } else if (expNoAcc === actNoAcc && expLow !== actLow) {
     headline = "Les lettres sont bonnes, vérifie l'accent ou la cédille !";
-    // Locate first accent difference
     let diffExp = "";
     let diffAct = "";
     const arrE = Array.from(expected);
@@ -876,8 +1215,8 @@ function explainSpellingError(wObj, userVal, expectedVal) {
   } else if ((expLow.includes("mb") && actLow.includes("nb")) || (expLow.includes("mp") && actLow.includes("np")) || (expLow.includes("mm") && actLow.includes("nm"))) {
     headline = "Règle du « m » devant m, b, p !";
     reason = `Tu as écrit un « n » dans « ${actual} », mais devant les lettres m, b et p, le « n » devient toujours un « m » → « ${expected} » !`;
-  } else if (/([lnmrtspfc])\1/.test(expLow)) {
-    for (const mDbl of expLow.matchAll(/([lnmrtspfc])\1/g)) {
+  } else if (/([bcdfglmnprst])\1/.test(expLow)) {
+    for (const mDbl of expLow.matchAll(/([bcdfglmnprst])\1/g)) {
       const c = mDbl[1];
       if (c && !actLow.includes(c + c) && actLow.includes(c)) {
         headline = `Attention à la consonne double « ${c}${c} » !`;
@@ -922,7 +1261,7 @@ function explainSpellingError(wObj, userVal, expectedVal) {
     } else if (wObj && wObj.fem && expected === wObj.fem) {
       headline = "Vérifie la terminaison du féminin !";
       reason = `Tu as écrit « ${actual} », mais au féminin on écrit « ${expected} ».`;
-    } else if (actLow === expLow.slice(0, -1) && /[tdsxeg]$/.test(expLow)) {
+    } else if (actLow === expLow.slice(0, -1) && /[tdsxegpzc]$/.test(expLow)) {
       const last = expected.slice(-1);
       headline = `N'oublie pas la lettre finale muette « ${last} » !`;
       reason = `Tu as oublié la lettre muette à la fin de « ${expected} » (tu as écrit « ${actual} »).`;
@@ -935,7 +1274,6 @@ function explainSpellingError(wObj, userVal, expectedVal) {
     }
   }
 
-  const tip = (wObj && wObj.tip) ? String(wObj.tip).trim() : "";
-  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " Astuce : " + tip : ""}`);
+  const speakable = prepareFrenchForTts(`${headline} ${reason}${tip ? " Astuce : " + tip : ""}`) || `${headline} ${reason}`;
   return { headline, reason, speakable };
 }

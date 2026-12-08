@@ -615,6 +615,15 @@ function renderAvatarWishlistSummary() {
   noteEl.textContent = "Astuce : clique sur ⭐ sur un objet verrouillé pour en faire ton objectif d'aventure !";
 }
 
+function syncAvatarToWorld() {
+  if (typeof World25D !== "undefined" && typeof World25D.refreshAvatarAndPet === "function") {
+    World25D.refreshAvatarAndPet();
+  }
+  if (typeof renderWorldHudMeta === "function") {
+    renderWorldHudMeta();
+  }
+}
+
 function renderAvatarPetStudio() {
   const speciesList = ((typeof SHOP_DATA !== "undefined" && SHOP_DATA?.items) || []).filter((it) => it.cat === "pet" && it.id !== "pet-none");
   if (!speciesList.some((sp) => sp.id === avStudioSpecies)) {
@@ -629,7 +638,7 @@ function renderAvatarPetStudio() {
 
   const prevEl = document.getElementById("pet-studio-preview");
   if (prevEl) {
-    prevEl.innerHTML = `${renderPetSvg(avStudioSpecies, custom, 145)}
+    prevEl.innerHTML = `${renderPetSvg(avStudioSpecies, custom, 148)}
       <div class="pet-preview-name" style="font-weight:900; font-size:1.05rem; color:var(--ink); margin-top:2px;">${escHtml(custom.name)}</div>
       <div class="subtle-note">${escHtml(speciesObj?.name || "")}</div>`;
   }
@@ -721,6 +730,7 @@ function renderAvatarPetStudio() {
         sfx.win();
         launchConfetti();
         saveState();
+        syncAvatarToWorld();
         checkBadges();
         updateTopbar();
         renderAvatarScreen();
@@ -735,6 +745,7 @@ function renderAvatarPetStudio() {
         state.avatar.pet = speciesObj.id;
         sfx.ok();
         saveState();
+        syncAvatarToWorld();
         updateTopbar();
         renderAvatarScreen();
       });
@@ -748,6 +759,7 @@ function renderAvatarPetStudio() {
         state.avatar.pet = "pet-none";
         sfx.tap();
         saveState();
+        syncAvatarToWorld();
         updateTopbar();
         renderAvatarScreen();
       });
@@ -817,6 +829,7 @@ function renderAvatarPetStudio() {
         state.petCustoms[avStudioSpecies] = getPetCustom(avStudioSpecies);
         state.petCustoms[avStudioSpecies][fieldKey] = isColor ? st.color : st.id;
         saveState();
+        syncAvatarToWorld();
         updateTopbar();
         renderAvatarScreen();
       });
@@ -832,7 +845,11 @@ function renderAvatarPetStudio() {
 
 function renderAvatarScreen() {
   const preview = document.getElementById("av-preview-box");
-  if (preview) preview.innerHTML = renderAvatarSvg(state.avatar, 210);
+  if (preview) {
+    preview.classList.remove("hidden");
+    preview.innerHTML = renderAvatarSvg(state.avatar, 210);
+  }
+
   const nameIn = document.getElementById("av-hero-name");
   if (nameIn && document.activeElement !== nameIn && nameIn.value !== state.heroName) {
     nameIn.value = state.heroName || "Exploratrice";
@@ -949,6 +966,7 @@ function renderAvatarScreen() {
         if (it.cat === "pet" && it.id !== "pet-none") avStudioSpecies = it.id;
         sfx.tap();
         saveState();
+        syncAvatarToWorld();
         updateTopbar();
         renderAvatarScreen();
         return;
@@ -976,6 +994,7 @@ function renderAvatarScreen() {
       launchConfetti();
       checkBadges();
       saveState();
+      syncAvatarToWorld();
       updateTopbar();
       renderAvatarScreen();
     });
@@ -991,12 +1010,34 @@ function openAvatarView(mode = "avatar", cat = null, species = null) {
   if (typeof showScreen === "function") showScreen("screen-avatar");
 }
 
+function triggerPreviewBounce(el) {
+  if (!el) return;
+  el.classList.remove("is-bouncing");
+  void el.offsetWidth;
+  el.classList.add("is-bouncing");
+}
+
 function initAvatarModule() {
+  const avPrev = document.getElementById("av-preview-box");
+  if (avPrev) {
+    avPrev.addEventListener("click", () => {
+      sfx.ok();
+      triggerPreviewBounce(avPrev);
+    });
+  }
+  const petPrev = document.getElementById("pet-studio-preview");
+  if (petPrev) {
+    petPrev.addEventListener("click", () => {
+      sfx.ok();
+      triggerPreviewBounce(petPrev);
+    });
+  }
   const nameIn = document.getElementById("av-hero-name");
   if (nameIn) {
     nameIn.addEventListener("input", () => {
       state.heroName = nameIn.value.trim() || "Exploratrice";
       saveState();
+      syncAvatarToWorld();
       updateTopbar();
     });
   }
@@ -1025,6 +1066,7 @@ function initAvatarModule() {
       cur.name = rawVal.trim() || PET_SPECIES_DEFAULTS[avStudioSpecies]?.name || "Azuro";
       state.petCustoms[avStudioSpecies] = cur;
       saveState();
+      syncAvatarToWorld();
       const prevEl = document.getElementById("pet-studio-preview");
       if (prevEl) {
         const titleEl = prevEl.querySelector(".pet-preview-name");

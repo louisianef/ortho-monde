@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Comprehensive automated validation for OrthoMonde RPG data, house/pets, JS modules, DOM IDs, HTML bundles, PWA, and icons."""
+"""Comprehensive automated validation for Azuria 2.5D data, artworks, house/pets, 2.5D world/house modules, audio, DOM IDs, HTML bundles, PWA, workflows, and icons."""
 from __future__ import annotations
 
 import json
 import re
 import struct
+import textwrap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,15 +14,76 @@ BELT_ORDER = [
     "vert-clair", "vert-fonce", "bleu-clair", "bleu-fonce",
     "violette", "marron", "noire",
 ]
-JS_MODULES = ["pedagogy.js", "avatar.js", "house.js", "belts_engine.js", "app.js"]
-REQUIRED_SCREENS = [
-    "screen-map", "screen-house", "screen-avatar", "screen-dojo", "screen-belt-map",
-    "screen-belt-play", "screen-dictees", "screen-list", "screen-learn", "screen-quiz",
-    "screen-scramble", "screen-dictation", "screen-results",
+JS_MODULES = [
+    "pedagogy.js",
+    "avatar.js",
+    "world25d.js",
+    "house.js",
+    "belts_engine.js",
+    "app.js",
 ]
+REQUIRED_SCREENS = [
+    "screen-map", "screen-avatar", "screen-dojo", "screen-belt-map",
+    "screen-belt-play", "screen-dictees", "screen-list", "screen-learn", "screen-quiz",
+    "screen-scramble", "screen-dictation", "screen-results", "screen-lessons",
+]
+REQUIRED_KEY_DOM_IDS = {
+    "world-25d-stage",
+    "house-25d-stage",
+    "hud-house-bar",
+    "house-editor-drawer",
+    "av-preview-box",
+    "pet-studio-preview",
+    "mbm-speak-rule",
+    "mbm-cards-tracker",
+    "mbm-lesson-link",
+    "bm-current-banner",
+    "bp-rule-speak",
+    "btn-back",
+    "btn-hud-settings",
+    "btn-toggle-fullscreen",
+    "portrait-lock-overlay",
+    "btn-dismiss-portrait",
+    "welcome-guide-overlay",
+    "btn-welcome-start",
+    "btn-open-linked-lesson",
+    "hub-artwork-banner",
+    "hub-next-step-banner",
+    "parcours-tabs",
+    "parcours-in-progress-list",
+    "parcours-todo-list",
+    "parcours-belts-rack",
+    "parcours-badges-grid",
+    "modal-settings",
+    "settings-voice-btn",
+    "lessons-next-banner",
+    "lessons-grid",
+    "lesson-detail-pane",
+    "ld-quiz-wrap",
+    "ld-quiz-result",
+}
+REQUIRED_LESSON_IDS = {
+    "screen-lessons", "lessons-next-banner", "lessons-progress-text", "lessons-progress-fill",
+    "lessons-tabs", "lessons-list-pane", "lessons-grid", "lesson-detail-pane",
+    "ld-back", "ld-code", "ld-domain", "ld-title", "ld-summary", "ld-speak",
+    "ld-points", "ld-examples", "ld-tip", "ld-link-btn", "ld-quiz-rule", "ld-quiz-wrap", "ld-quiz-result",
+}
+FORBIDDEN_LEGACY_TOKENS = (
+    "World3D",
+    "House3D",
+    "VoxelLib",
+    "mountStudioPreview3D",
+    "unmountStudioPreview3D",
+    "hud-jump-btn",
+    "canvas-3d",
+    "av-3d-canvas",
+    "pet-3d-canvas",
+    "house-svg-stage",
+    "webgl-fallback-nav",
+)
 DATASET_VARS = [
-    "WORDS_DATA", "HOMOPHONES_DATA", "CONJUGAISON_DATA",
-    "GRAMMAIRE_DATA", "SHOP_DATA", "HOUSE_DATA",
+    "WORDS_DATA", "ARTWORKS_DATA", "HOMOPHONES_DATA", "CONJUGAISON_DATA",
+    "GRAMMAIRE_DATA", "LESSONS_DATA", "SHOP_DATA", "HOUSE_DATA", "AUDIO_MANIFEST",
 ]
 
 
@@ -276,6 +338,7 @@ def extract_top_level_decls(stripped_code: str) -> list[str]:
 
 def validate_words_data() -> set[str]:
     data = json.loads((ROOT / "data" / "words.json").read_text(encoding="utf-8"))
+    assert data.get("appTitle") == "Azuria", f"Expected appTitle 'Azuria', got {data.get('appTitle')!r}"
     lists = data["lists"]
     assert len(lists) == 5, f"Expected 5 lists, found {len(lists)}"
     expected_counts = [43, 48, 44, 45, 40]
@@ -283,12 +346,26 @@ def validate_words_data() -> set[str]:
     assert actual_counts == expected_counts, f"Count mismatch: {actual_counts} != {expected_counts}"
     seen_ids: set[str] = set()
     list_ids: set[str] = set()
+    tier_checks: dict[str, int] = {}
     for lst in lists:
         list_ids.add(lst["id"])
+        art_path = ROOT / "assets" / "artworks" / f"{lst['id']}.jpg"
+        assert art_path.is_file(), f"Missing artwork JPEG: {art_path}"
+        art_bytes = art_path.read_bytes()
+        assert len(art_bytes) > 5000 and art_bytes[:3] == b"\xff\xd8\xff", f"Invalid JPEG artwork: {art_path}"
+        assert isinstance(lst.get("code"), str) and lst["code"].strip(), f"Missing code on list {lst['id']}"
+        assert isinstance(lst.get("lessonId"), str) and lst["lessonId"].strip(), f"Missing lessonId on list {lst['id']}"
+        assert isinstance(lst.get("continent"), str) and lst["continent"].strip(), f"Missing continent on list {lst['id']}"
+        mc = lst.get("mapCoord")
+        assert isinstance(mc, dict) and isinstance(mc.get("x"), (int, float)) and isinstance(mc.get("y"), (int, float)), (
+            f"Missing/invalid mapCoord on list {lst['id']}"
+        )
         for w in lst["words"]:
             wid = w["id"]
             assert wid not in seen_ids, f"Duplicate word id: {wid}"
             seen_ids.add(wid)
+            if wid in {"l4-legendaire", "l5-symboliser"}:
+                tier_checks[wid] = w["tier"]
             word = w["word"]
             assert w["cat"] in {"nom", "verbe", "adjectif", "invariable"}
             assert w["tier"] in {1, 2, 3}
@@ -301,13 +378,73 @@ def validate_words_data() -> set[str]:
             assert len(w["distractors"]) == 3 and len(set(w["distractors"])) == 3 and word not in w["distractors"]
             assert not check_word_leak(w["clue"], word), f"Clue leaks '{word}' on {wid}"
             assert not check_word_leak(w["sentence"], word), f"Sentence leaks '{word}' on {wid}"
-    print("[PASS] data/words.json (5 lists, 220 words)")
+    assert tier_checks.get("l4-legendaire") == 1, f"Expected l4-legendaire tier=1, got {tier_checks.get('l4-legendaire')}"
+    assert tier_checks.get("l5-symboliser") == 2, f"Expected l5-symboliser tier=2, got {tier_checks.get('l5-symboliser')}"
+    print("[PASS] data/words.json (5 lists, 220 words, 5 artwork JPEGs + Atlas geo/lesson metadata)")
     return list_ids
+
+
+def validate_lessons_data(word_list_ids: set[str]) -> None:
+    lessons_path = ROOT / "data" / "lessons.json"
+    assert lessons_path.is_file(), "Missing data/lessons.json"
+    data = json.loads(lessons_path.read_text(encoding="utf-8"))
+    lessons = data.get("lessons", [])
+    assert len(lessons) == 24, f"Expected 24 lessons in data/lessons.json, found {len(lessons)}"
+
+    expected_ids = [f"G{i}" for i in range(1, 8)] + [f"O.{i}" for i in range(1, 18)]
+    actual_ids = [les.get("id") for les in lessons]
+    assert len(set(actual_ids)) == 24 and set(actual_ids) == set(expected_ids), (
+        f"Lesson IDs mismatch: got {actual_ids}"
+    )
+
+    total_quiz = 0
+    for les in lessons:
+        lid = les["id"]
+        assert isinstance(les.get("code"), str) and les["code"].strip(), f"Missing code on lesson {lid}"
+        expected_domain = "grammaire" if lid.startswith("G") else "orthographe"
+        assert les.get("domain") == expected_domain, f"Invalid domain on {lid}: {les.get('domain')}"
+        assert isinstance(les.get("title"), str) and les["title"].strip(), f"Missing title on {lid}"
+        assert isinstance(les.get("summary"), str) and les["summary"].strip(), f"Missing summary on {lid}"
+        points = les.get("points", [])
+        assert isinstance(points, list) and len(points) >= 2 and all(isinstance(p, str) and p.strip() for p in points), (
+            f"Invalid points on {lid}"
+        )
+        examples = les.get("examples", [])
+        assert isinstance(examples, list) and len(examples) >= 2 and all(isinstance(ex, str) and ex.strip() for ex in examples), (
+            f"Invalid examples on {lid}"
+        )
+        assert isinstance(les.get("tip"), str) and les["tip"].strip(), f"Missing tip on {lid}"
+        assert les.get("linkedDisc") in {"grammaire", "conjugaison", "homophones", None}, (
+            f"Invalid linkedDisc on {lid}: {les.get('linkedDisc')}"
+        )
+        linked_list_id = les.get("linkedListId")
+        assert linked_list_id is None or linked_list_id in word_list_ids, (
+            f"Invalid linkedListId on {lid}: {linked_list_id}"
+        )
+        quiz = les.get("quiz", [])
+        assert isinstance(quiz, list) and len(quiz) == 3, f"Expected 3 quiz questions on {lid}, got {len(quiz)}"
+        for qidx, q in enumerate(quiz):
+            assert isinstance(q.get("q"), str) and q["q"].strip(), f"Empty quiz question {qidx} on {lid}"
+            opts = q.get("options", [])
+            assert isinstance(opts, list) and 3 <= len(opts) <= 4 and len(set(opts)) == len(opts), (
+                f"Invalid quiz options on {lid} #{qidx}"
+            )
+            assert q.get("answer") in opts, f"Quiz answer missing from options on {lid} #{qidx}"
+            assert isinstance(q.get("explain"), str) and q["explain"].strip(), f"Missing quiz explain on {lid} #{qidx}"
+            total_quiz += 1
+
+    assert total_quiz == 72, f"Expected 72 total lesson quiz questions, got {total_quiz}"
+
+    words_data = json.loads((ROOT / "data" / "words.json").read_text(encoding="utf-8"))
+    lesson_id_set = set(actual_ids)
+    for lst in words_data["lists"]:
+        assert lst["lessonId"] in lesson_id_set, f"words.json list {lst['id']} lessonId '{lst['lessonId']}' not in lessons.json"
+
+    print(f"[PASS] data/lessons.json verified (24 lessons: G1..G7 + O.1..O.17, {total_quiz} mini-quiz questions)")
 
 
 def validate_belts_data() -> set[tuple[str, str]]:
     belt_pairs: set[tuple[str, str]] = set()
-    origin_counts: dict[str, dict[str, int]] = {}
 
     # 1. Homophones
     homo = json.loads((ROOT / "data" / "belts_homophones.json").read_text(encoding="utf-8"))
@@ -327,7 +464,6 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 h_char += 1
             else:
                 h_gen += 1
-    origin_counts["homophones"] = {"charivari": h_char, "generated": h_gen}
 
     # 2. Conjugaison
     conj = json.loads((ROOT / "data" / "belts_conjugaison.json").read_text(encoding="utf-8"))
@@ -348,7 +484,6 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 c_char += 1
             else:
                 c_gen += 1
-    origin_counts["conjugaison"] = {"charivari": c_char, "generated": c_gen}
 
     # 3. Grammaire
     gram = json.loads((ROOT / "data" / "belts_grammaire.json").read_text(encoding="utf-8"))
@@ -378,7 +513,6 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 g_char += 1
             else:
                 g_gen += 1
-    origin_counts["grammaire"] = {"charivari": g_char, "generated": g_gen}
 
     total_ex = h_char + h_gen + c_char + c_gen + g_char + g_gen
     assert total_ex == 506, f"Expected 506 total belt exercises, found {total_ex}"
@@ -410,9 +544,9 @@ def validate_belts_data() -> set[tuple[str, str]]:
 def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]]) -> None:
     house = json.loads((ROOT / "data" / "house_items.json").read_text(encoding="utf-8"))
 
-    # Pet colors (must include sky blue #38BDF8 starter)
+    # Pet colors (12 colors including sky blue #38BDF8 starter)
     pet_colors = house.get("petColors", [])
-    assert len(pet_colors) >= 10, f"Expected >= 10 petColors, got {len(pet_colors)}"
+    assert len(pet_colors) == 12, f"Expected 12 petColors, got {len(pet_colors)}"
     seen_style_ids: set[str] = set()
     sky_blue = next((c for c in pet_colors if c["id"] == "pcol-bleu-ciel"), None)
     assert sky_blue is not None, "Missing starter sky-blue color pcol-bleu-ciel in house_items.json"
@@ -423,12 +557,12 @@ def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]
         seen_style_ids.add(c["id"])
         assert re.match(r"^#[0-9A-Fa-f]{6}$", c.get("color", "")), f"Invalid hex color on {c['id']}"
         assert c.get("coins", 0) >= 0 and c.get("gems", 0) >= 0
-    assert any(c.get("starter") for c in pet_colors), "Missing starter petColor"
 
     # Pet patterns & accessories
     pet_patterns = house.get("petPatterns", [])
     pet_accessories = house.get("petAccessories", [])
-    assert len(pet_patterns) >= 4 and len(pet_accessories) >= 6
+    assert len(pet_patterns) == 6, f"Expected 6 petPatterns, got {len(pet_patterns)}"
+    assert len(pet_accessories) == 9, f"Expected 9 petAccessories, got {len(pet_accessories)}"
     for st in pet_patterns + pet_accessories:
         assert st["id"] not in seen_style_ids, f"Duplicate pet style id: {st['id']}"
         seen_style_ids.add(st["id"])
@@ -437,38 +571,46 @@ def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]
     assert any(p.get("starter") and p["id"] == "pat-ventre" for p in pet_patterns), "Missing starter pat-ventre"
     assert any(a.get("starter") and a["id"] == "pacc-none" for a in pet_accessories), "Missing starter pacc-none"
 
-    # House categories & items
+    # House categories & 41 items across 4 rooms and 12 slots
     expected_house_cats = {"shell", "furniture", "pet_spot", "decor", "trophies"}
     assert {c["id"] for c in house.get("categories", [])} == expected_house_cats, "Unexpected house categories"
 
+    valid_rooms = {"salon", "chambre", "trophies", "jardin"}
     required_slots = {
         "wall", "floor", "window",
-        "wall_left", "wall_right", "floor_left", "floor_center", "floor_right", "pet_spot", "decor_front",
+        "wall_left", "wall_right", "floor_left", "floor_center", "floor_right",
+        "pet_spot", "decor_front", "room_bed", "room_desk",
     }
     seen_house: set[str] = set()
     slots_seen: set[str] = set()
+    rooms_seen: set[str] = set()
     starters_found: set[str] = set()
-    for it in house.get("items", []):
+    items = house.get("items", [])
+    assert len(items) == 41, f"Expected 41 house items, got {len(items)}"
+    for it in items:
         assert it["id"] not in seen_house, f"Duplicate house item: {it['id']}"
         seen_house.add(it["id"])
         assert it["cat"] in {"shell", "furniture", "pet_spot", "decor"}, f"Invalid house item cat on {it['id']}"
         assert it["slot"] in required_slots, f"Invalid slot '{it['slot']}' on {it['id']}"
+        assert it.get("room") in valid_rooms, f"Invalid/missing room '{it.get('room')}' on {it['id']}"
         slots_seen.add(it["slot"])
+        rooms_seen.add(it["room"])
         assert it.get("name", "").strip() and it.get("story", "").strip(), f"Missing name/story on {it['id']}"
         assert it.get("coins", 0) >= 0 and it.get("gems", 0) >= 0
         if it.get("starter"):
             assert it.get("coins", 0) == 0 and it.get("gems", 0) == 0, f"Starter {it['id']} must cost 0"
             starters_found.add(it["id"])
     assert slots_seen == required_slots, f"Missing house slots: {sorted(required_slots - slots_seen)}"
+    assert rooms_seen == valid_rooms, f"Missing house rooms: {sorted(valid_rooms - rooms_seen)}"
     expected_starters = {
         "wall-ciel-doux", "floor-parquet-miel", "win-jardin",
         "furn-coussin-lecture", "furn-tapis-nuage", "furn-panier-douillet",
     }
     assert expected_starters.issubset(starters_found), f"Missing house starters: {sorted(expected_starters - starters_found)}"
 
-    # Trophies
+    # Trophies (23 exclusive trophies)
     trophies = house.get("trophies", [])
-    assert len(trophies) >= 20, f"Expected >= 20 trophies, got {len(trophies)}"
+    assert len(trophies) == 23, f"Expected 23 trophies, got {len(trophies)}"
     seen_trophies: set[str] = set()
     for tr in trophies:
         assert tr["id"] not in seen_trophies, f"Duplicate trophy id: {tr['id']}"
@@ -483,24 +625,66 @@ def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]
 
     # Verify defaultState().petCustoms in app.js only uses valid petColors & starter patterns/accessories
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
+    house_js_src = (ROOT / "src" / "house.js").read_text(encoding="utf-8")
     valid_color_hexes = {c["color"].lower() for c in pet_colors}
     starter_patterns = {p["id"] for p in pet_patterns if p.get("starter")}
     starter_accessories = {a["id"] for a in pet_accessories if a.get("starter")}
     m_pc = re.search(r"petCustoms:\s*\{(.*?)\n\s*\},", app_src, flags=re.DOTALL)
     assert m_pc, "Could not locate petCustoms in defaultState() of src/app.js"
-    for sp, fur, pat, acc in re.findall(
+    for _sp, fur, pat, acc in re.findall(
         r'"(pet-[^"]+)":\s*\{[^}]*furColor:\s*"([^"]+)"[^}]*pattern:\s*"([^"]+)"[^}]*accessory:\s*"([^"]+)"',
         m_pc.group(1),
     ):
-        assert fur.lower() in valid_color_hexes, f"app.js petCustoms[{sp}].furColor '{fur}' not in house_items.json petColors"
-        assert pat in starter_patterns, f"app.js petCustoms[{sp}].pattern '{pat}' is not a starter pattern"
-        assert acc in starter_accessories, f"app.js petCustoms[{sp}].accessory '{acc}' is not a starter accessory"
+        assert fur.lower() in valid_color_hexes, f"app.js petCustoms furColor '{fur}' not in house_items.json petColors"
+        assert pat in starter_patterns, f"app.js petCustoms pattern '{pat}' is not a starter pattern"
+        assert acc in starter_accessories, f"app.js petCustoms accessory '{acc}' is not a starter accessory"
+
+    # Verify per-room independent slot support and that all 28 furniture/pet_spot/decor items render in src/house.js
+    assert "roomSlots" in app_src and "roomSlots" in house_js_src, "Per-room roomSlots must be supported in app.js and house.js"
+    furn_items = [it for it in items if it["slot"] not in {"wall", "floor", "window"}]
+    assert len(furn_items) == 28, f"Expected 28 non-shell house items, got {len(furn_items)}"
+    missing_render = [it["id"] for it in furn_items if it["id"] not in house_js_src]
+    assert not missing_render, f"House item(s) missing renderer branch in src/house.js: {missing_render}"
 
     print(
-        f"[PASS] data/house_items.json verified ({len(seen_house)} house items across all 10 slots, "
+        f"[PASS] data/house_items.json verified ({len(seen_house)} items across 4 rooms & 12 slots, "
         f"{len(seen_trophies)} trophies, {len(pet_colors)} colors incl. #38BDF8 starter, "
-        f"{len(pet_patterns)} patterns, {len(pet_accessories)} accessories)"
+        f"{len(pet_patterns)} patterns, {len(pet_accessories)} accessories, all 28 furniture renderers mapped)"
     )
+
+
+def validate_audio() -> None:
+    manifest_path = ROOT / "data" / "audio_manifest.json"
+    assert manifest_path.is_file(), "Missing data/audio_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert isinstance(manifest, dict), "audio_manifest.json must be a JSON object"
+    assert manifest.get("voice", "").strip(), "audio_manifest.json missing 'voice'"
+
+    mp3_checked = 0
+    for cat in ("words", "tips", "rules", "fx"):
+        assert cat in manifest and isinstance(manifest[cat], dict), f"audio_manifest.json missing '{cat}' object"
+        for key, rel in manifest[cat].items():
+            if isinstance(rel, str) and rel.lower().endswith(".mp3"):
+                mp3_path = ROOT / rel
+                assert mp3_path.is_file(), f"Missing MP3 file for audio_manifest[{cat}][{key}]: {rel}"
+                size = mp3_path.stat().st_size
+                assert size > 512, f"MP3 file too small ({size} bytes): {rel}"
+                mp3_checked += 1
+
+    audio_src = ROOT / "audio"
+    src_mp3 = list(audio_src.rglob("*.mp3")) if audio_src.is_dir() else []
+    if src_mp3:
+        cap_audio = ROOT / "android-app" / "www" / "audio"
+        assert cap_audio.is_dir(), "Missing android-app/www/audio/ while audio/ contains MP3 files"
+        dst_mp3 = list(cap_audio.rglob("*.mp3"))
+        assert len(dst_mp3) == len(src_mp3), (
+            f"android-app/www/audio MP3 count mismatch: {len(dst_mp3)} != {len(src_mp3)}"
+        )
+
+    assert not (ROOT / "vendor").exists(), "Obsolete vendor/ directory must be removed"
+    assert not (ROOT / "android-app" / "www" / "vendor").exists(), "Obsolete android-app/www/vendor/ directory must be removed"
+
+    print(f"[PASS] data/audio_manifest.json ({mp3_checked} MP3 clips verified, Three.js vendor cleanly removed)")
 
 
 def validate_dom_cross_check() -> None:
@@ -510,16 +694,25 @@ def validate_dom_cross_check() -> None:
     assert set(screens_in_tpl) == set(REQUIRED_SCREENS), f"Screen mismatch: {screens_in_tpl}"
 
     static_ids = set(re.findall(r'id="([^"]+)"', tpl))
-    dynamic_ids = {"bp-blank-slot", "bp-conj-input", "dc-retype-input", "dc-skip-retype"}
+    missing_key_ids = REQUIRED_KEY_DOM_IDS - static_ids
+    assert not missing_key_ids, f"Missing required key DOM IDs in template.html: {sorted(missing_key_ids)}"
+    missing_lesson_ids = REQUIRED_LESSON_IDS - static_ids
+    assert not missing_lesson_ids, f"Missing required lesson DOM IDs in template.html: {sorted(missing_lesson_ids)}"
+
+    dynamic_ids = {
+        "bp-blank-slot", "bp-conj-input", "dc-retype-input", "dc-skip-retype",
+        "house-hearts-layer", "house-hero-sprite", "house-pet-sprite", "house-svg-el",
+        "w25-door-bubble", "w25-float-fx", "w25-geo-toast", "w25-hero-group", "w25-pet-group", "w25-svg", "w25-target-ring",
+    }
 
     referenced_ids: set[str] = set()
     for js_file in JS_MODULES:
         src = (ROOT / "src" / js_file).read_text(encoding="utf-8")
-        referenced_ids.update(re.findall(r'document\.getElementById\("([^"]+)"\)', src))
+        referenced_ids.update(re.findall(r'document\.getElementById\(\s*["\']([^"\']+)["\']\s*\)', src))
 
     missing = referenced_ids - static_ids - dynamic_ids
     assert not missing, f"DOM IDs referenced in JS but missing from template.html: {sorted(missing)}"
-    print(f"[PASS] DOM ID cross-check passed across all 5 JS modules ({len(referenced_ids)} getElementById calls, {len(screens_in_tpl)} screens)")
+    print(f"[PASS] DOM ID cross-check passed across all {len(JS_MODULES)} JS modules ({len(referenced_ids)} getElementById calls, {len(screens_in_tpl)} screens)")
 
 
 def validate_js_and_css_modules() -> None:
@@ -528,6 +721,8 @@ def validate_js_and_css_modules() -> None:
     css = (ROOT / "src" / "styles.css").read_text(encoding="utf-8")
     assert css.count("{") == css.count("}"), f"Unbalanced CSS braces in src/styles.css: {css.count('{')} vs {css.count('}')}"
     assert not placeholder_re.search(css), "Residual placeholder found in src/styles.css"
+    assert ".screen:not(#" not in css, "CSS regression: .screen:not(#...) overrides .overlay-screen.active"
+    assert ".overlay-screen {" in css and ".overlay-screen.active {" in css, "Missing .overlay-screen or .overlay-screen.active in src/styles.css"
 
     stripped_by_file: dict[str, str] = {}
     decls_owner: dict[str, str] = {}
@@ -536,6 +731,8 @@ def validate_js_and_css_modules() -> None:
     for js_file in JS_MODULES:
         raw = (ROOT / "src" / js_file).read_text(encoding="utf-8")
         assert not placeholder_re.search(raw), f"Residual placeholder found in src/{js_file}"
+        for tok in FORBIDDEN_LEGACY_TOKENS:
+            assert tok not in raw, f"Legacy 3D token '{tok}' found in src/{js_file}"
         check_js_balanced(raw)
         stripped = strip_js_literals(raw)
         stripped_by_file[js_file] = stripped
@@ -545,18 +742,19 @@ def validate_js_and_css_modules() -> None:
             decls_owner[sym] = js_file
             total_decls += 1
 
-    # Check bare function calls across all 5 JS files
+    # Check bare function calls across all 6 JS files
     js_keywords_and_globals = {
         "if", "else", "for", "while", "do", "switch", "case", "catch", "try", "finally",
         "function", "async", "return", "typeof", "instanceof", "new", "delete", "void",
         "throw", "await", "of", "in",
         "Array", "Object", "String", "Number", "Boolean", "Set", "Map", "WeakMap", "WeakSet",
         "RegExp", "Date", "Math", "JSON", "Promise", "Blob", "FileReader", "SpeechSynthesisUtterance",
+        "Audio", "Image", "Event", "CustomEvent", "HTMLCanvasElement", "HTMLElement",
         "Error", "TypeError", "SyntaxError", "URL", "Intl",
         "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame",
         "cancelAnimationFrame", "confirm", "alert", "prompt", "parseInt", "parseFloat",
-        "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "eval",
-        "window", "document", "console", "navigator", "localStorage",
+        "isNaN", "isFinite", "encodeURIComponent", "decodeURIComponent", "eval", "getComputedStyle",
+        "window", "document", "console", "navigator", "localStorage", "performance",
     }
     known_global = set(decls_owner.keys()) | set(DATASET_VARS) | {"INITIAL_DATA"} | js_keywords_and_globals
 
@@ -583,13 +781,27 @@ def validate_js_and_css_modules() -> None:
                 unknown_calls.add(name)
         assert not unknown_calls, f"Potentially undefined bare call(s) in src/{js_file}: {sorted(unknown_calls)}"
 
-    print(f"[PASS] Modular JS & CSS verified (5 JS files, {total_decls} unique top-level declarations, 0 duplicates, 0 undefined bare calls)")
+    tpl_src = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
+    for tok in FORBIDDEN_LEGACY_TOKENS:
+        assert tok not in tpl_src, f"Legacy 3D token '{tok}' found in src/template.html"
+
+    world_src = (ROOT / "src" / "world25d.js").read_text(encoding="utf-8")
+    assert "door_dojo" not in world_src, "Duplicate dojo node 'door_dojo' must be removed from src/world25d.js"
+    assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
+    app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
+    assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
+
+    print(
+        f"[PASS] Modular JS & CSS verified ({len(JS_MODULES)} JS files, {total_decls} unique top-level declarations, "
+        f"0 duplicates, 0 undefined bare calls, 0 legacy 3D tokens)"
+    )
 
 
-def validate_html_outputs() -> None:
+def validate_html_outputs(word_list_ids: set[str]) -> None:
     placeholder_re = re.compile(r"/\*__[A-Z0-9_]+__\*/|<!--__[A-Z0-9_]+__-->")
 
     for rel, expect_sw in [
+        ("Azuria.html", False),
         ("OrthoMonde.html", False),
         ("index.html", True),
         ("android-app/www/index.html", False),
@@ -597,7 +809,13 @@ def validate_html_outputs() -> None:
         p = ROOT / rel
         assert p.is_file(), f"Missing output {rel}"
         html = p.read_text(encoding="utf-8")
-        assert html.count("<script>") == 1 and html.count("</script>") == 1, f"Unbalanced <script> in {rel}"
+        assert "<title>Azuria – L'Atlas du Français</title>" in html, f"Expected Azuria <title> in {rel}"
+        assert "data:image/png;base64," in html, f"Missing base64 PNG favicon in {rel}"
+        assert html.count("<script>") == 1 and html.count("</script>") == 1, (
+            f"Expected 1 inline <script> tag in {rel}, got {html.count('<script>')}/{html.count('</script>')}"
+        )
+        assert "three.min.js" not in html, f"{rel} should not reference three.min.js"
+
         assert html.count("<style>") == 1 and html.count("</style>") == 1, f"Unbalanced <style> in {rel}"
         leftover = placeholder_re.findall(html)
         assert not leftover, f"Unreplaced placeholder(s) in {rel}: {sorted(set(leftover))}"
@@ -605,47 +823,105 @@ def validate_html_outputs() -> None:
 
         for sid in REQUIRED_SCREENS:
             assert f'id="{sid}"' in html, f"Missing screen id '{sid}' in {rel}"
-        assert 'id="dc-input-main"' in html
+        for kid in REQUIRED_KEY_DOM_IDS | {"dc-input-main"}:
+            assert f'id="{kid}"' in html, f"Missing key id '{kid}' in {rel}"
         assert 'autocomplete="off"' in html and 'spellcheck="false"' in html
 
         for var_name in DATASET_VARS:
             m = re.search(rf"const {var_name} = (\{{.*?\}});\r?\n", html, flags=re.DOTALL)
             assert m, f"Missing {var_name} in {rel}"
-            json.loads(m.group(1).replace("<\\/", "</"))
+            parsed_ds = json.loads(m.group(1).replace("<\\/", "</"))
+            if var_name == "ARTWORKS_DATA":
+                assert word_list_ids.issubset(set(parsed_ds.keys())), (
+                    f"ARTWORKS_DATA missing list artwork(s) in {rel}: {sorted(word_list_ids - set(parsed_ds.keys()))}"
+                )
 
         if expect_sw:
             assert 'rel="manifest"' in html and "navigator.serviceWorker.register" in html
         else:
             assert "navigator.serviceWorker.register" not in html
 
-        script_start = html.index("<script>") + len("<script>")
-        script_end = html.index("</script>")
+        script_start = html.rindex("<script>") + len("<script>")
+        script_end = html.rindex("</script>")
         check_js_balanced(html[script_start:script_end])
-        print(f"[PASS] {rel} verified ({len(REQUIRED_SCREENS)} screens, {len(DATASET_VARS)} JSON datasets, 0 placeholders, JS balanced)")
+        print(
+            f"[PASS] {rel} verified ({len(REQUIRED_SCREENS)} screens, {len(DATASET_VARS)} JSON datasets, "
+            f"{len(html) // 1024} KB, 0 placeholders, JS balanced)"
+        )
+
+
+def validate_workflows() -> None:
+    apk_wf = ROOT / ".github" / "workflows" / "build-apk.yml"
+    pages_wf = ROOT / ".github" / "workflows" / "deploy-pages.yml"
+    for wf in (apk_wf, pages_wf):
+        assert wf.is_file(), f"Missing workflow {wf}"
+        txt = wf.read_text(encoding="utf-8")
+        assert "\t" not in txt, f"YAML workflow must not contain tab characters: {wf}"
+        assert "name:" in txt and "\non:" in txt and "\njobs:" in txt, f"Invalid workflow top-level keys in {wf}"
+        assert "vendor" not in txt, f"Workflow {wf} should not reference obsolete vendor/ directory"
+
+    apk_txt = apk_wf.read_text(encoding="utf-8")
+    for token in ("Azuria.apk", "assets/**", "edge-tts", "generate_audio.py", "build_app.py", "sensorLandscape", "AndroidManifest.xml", "xml.etree.ElementTree"):
+        assert token in apk_txt, f"build-apk.yml missing required token '{token}'"
+
+    # Compile inline python heredocs in build-apk.yml to verify syntax
+    heredocs = re.findall(r"python - << 'PYEOF'\n(.*?)\n\s*PYEOF", apk_txt, flags=re.DOTALL)
+    assert len(heredocs) >= 3, f"Expected >= 3 Python heredocs in build-apk.yml, found {len(heredocs)}"
+    for idx, block in enumerate(heredocs):
+        compile(textwrap.dedent(block), f"build-apk.yml#py{idx}", "exec")
+
+    pages_txt = pages_wf.read_text(encoding="utf-8")
+    for token in ("assets/**", "edge-tts", "generate_audio.py", "build_app.py", "audio"):
+        assert token in pages_txt, f"deploy-pages.yml missing required token '{token}'"
 
 
 def validate_configs_and_icons() -> None:
-    for rel in ["manifest.webmanifest", "android-app/package.json", "android-app/capacitor.config.json"]:
+    manifest_obj = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert manifest_obj.get("orientation") == "landscape", (
+        f"manifest.webmanifest orientation must be 'landscape', got {manifest_obj.get('orientation')!r}"
+    )
+    assert str(manifest_obj.get("short_name", "")).startswith("Azuria"), "manifest.webmanifest must be rebranded to Azuria"
+    assert manifest_obj.get("theme_color") == "#1B7A8C", "manifest.webmanifest theme_color must be #1B7A8C"
+
+    for rel in ["android-app/package.json", "android-app/capacitor.config.json"]:
         p = ROOT / rel
         assert p.is_file(), f"Missing config {rel}"
-        json.loads(p.read_text(encoding="utf-8"))
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+        if rel.endswith("capacitor.config.json"):
+            assert cfg.get("appId") == "fr.orthomonde.app", "capacitor.config.json must preserve appId 'fr.orthomonde.app'"
+            assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "orthomonde-v3" in sw_txt and "orthomonde-v2" not in sw_txt, "sw.js cache version must be bumped to orthomonde-v3"
+    assert "azuria-v7" in sw_txt, "sw.js cache version must be bumped to azuria-v7"
+    for stale in ("orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+        assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
+    assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
+    validate_workflows()
+
+    assert read_png_size(ROOT / "icons" / "favicon-64.png") == (64, 64)
     assert read_png_size(ROOT / "icons" / "icon-192.png") == (192, 192)
     assert read_png_size(ROOT / "icons" / "icon-512.png") == (512, 512)
-    for wf in [".github/workflows/build-apk.yml", ".github/workflows/deploy-pages.yml", "lancer-serveur-local.py", "lancer-serveur-local.bat", "sw.js", "LISEZ-MOI.md"]:
+    for wf in [
+        "lancer-serveur-local.py",
+        "lancer-serveur-local.bat",
+        "generer-voix-neurale.bat",
+        "scripts/generate_audio.py",
+        "sw.js",
+        "LISEZ-MOI.md",
+    ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest, sw.js (orthomonde-v3), Capacitor config, GitHub workflows, and PNG icons verified")
+    print("[PASS] PWA manifest (Azuria landscape), sw.js (azuria-v7 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 if __name__ == "__main__":
     w_list_ids = validate_words_data()
+    validate_lessons_data(w_list_ids)
     b_pairs = validate_belts_data()
     validate_house_data(w_list_ids, b_pairs)
+    validate_audio()
     validate_dom_cross_check()
     validate_js_and_css_modules()
-    validate_html_outputs()
+    validate_html_outputs(w_list_ids)
     validate_configs_and_icons()
     print("[ALL TESTS PASSED]")

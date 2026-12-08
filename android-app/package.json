@@ -1,8 +1,8 @@
 {
-  "name": "orthomonde-android",
+  "name": "azuria-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Wrapper Capacitor Android pour OrthoMonde (compilé automatiquement via GitHub Actions)",
+  "description": "Wrapper Capacitor Android pour Azuria – L'Atlas du Français (compilé automatiquement via GitHub Actions)",
   "scripts": {
     "cap:add:android": "cap add android",
     "cap:sync": "cap sync android",

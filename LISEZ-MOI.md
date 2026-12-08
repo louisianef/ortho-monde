@@ -1,46 +1,79 @@
-# OrthoMonde – L'aventure du français (Carte du Monde, Ma Maison, Familiers & Ceintures Charivari)
+# Azuria – L'Atlas du Français (Planisphère 2,5D, Charte Atlas Zelda, Grimoire des 24 Leçons & Ceintures Charivari)
 
-Application ludique **100 % hors-ligne** inspirée des jeux d'aventure éducatifs pour progresser en français sur PC, tablette et mobile :
-
----
-
-## Carte du Monde interactive & Progression RPG
-
-- **🗺️ Carte du Monde interactive (SVG)** : navigue visuellement entre les 4 Royaumes et **🏠 Ma Maison** au centre avec ton héroïne, ton familier et les conseils personnalisés du Coach.
-- **⭐ Niveau, XP & Régularité** : gagne de l'XP à chaque bonne réponse, entretiens ta **flamme quotidienne 🔥**, relève la **Quête du jour** et le **Défi de la semaine** (5 sessions), et épingle n'importe quel objet ou accessoire en **Objectif ⭐** pour suivre ta progression.
-
-## Les 4 Royaumes d'Apprentissage
-
-1. **📖 Île des Dictées (5 listes • 220 mots)** :
-   - Découverte des pièges surlignés, astuces mnémotechniques, synthèse vocale française améliorée (lecture automatique des astuces après le mot en mode Découverte + **bouton muet 🔊/🔇** dans la barre du haut et sur la carte), jeu *« Photo mentale »*, Quiz des pièges, Lettres en vrac et Dictée intégrale avec comparaison lettre par lettre.
-   - Bouton **`➕ Ajouter une liste`** intégré (badge transparent *📋 Fiche école* vs *✨ Liste perso*).
-2. **🎯 Dojo des Homophones (11 ceintures — Blanche → Noire)** :
-   - `et/est`, `son/sont`, `a/à`, `on/on n'/ont`, `mes/mais/met • ou/où`, `ces/ses • ce/se • c'est/s'est`, `-é/-er/-ait`, `la/là/l'a • dont/donc/d'on`, `si/s'y • sans/s'en`, `peu/peux/peut • quel/qu'elle`, `leur/leurs • tout/tous`.
-3. **⚡ Montagne de la Conjugaison (11 ceintures — Blanche → Noire)** :
-   - Présent, Imparfait, Futur, Objectif CM1, Passé composé & Impératif, Verbes pièges (`-ger/-cer/-ier`), Passé simple, Verbes irréguliers (Objectif CM2), Conditionnel, Futur antérieur & Plus-que-parfait, Temps composés être/avoir.
-   - Alterne QCM et écriture du verbe conjugué seul (style fiches Dys Charivari) avec barre d'accents.
-4. **🔍 Citadelle de la Grammaire (11 ceintures — Blanche → Noire)** :
-   - Verbes conjugués, Pronoms personnels & Sujet, Noms & Déterminants, Adjectifs, Compléments circonstanciels (`CCL/CCT/CCC`), `COD/COI`, Complément du Nom (`CdN`), Attribut du Sujet (`AdS`), Adverbes, COD/COI pronominalisés, Prépositions & Conjonctions.
-   - Exercices interactifs où l'on clique directement sur les mots/groupes de la phrase + questions Natures & Fonctions.
-
-### Verrou d'entraînement, Provenance & Explications d'erreurs
-
-- **🔒 Entraînement avant examen** : pour décrocher une vraie ceinture, il faut d'abord réussir la **Quête d'Entraînement (6 / 8 minimum)** avant de débloquer le **Passage de Ceinture (Défi du Maître)**.
-- **📘 Support Charivari vs ✨ Exercice créé** : chaque question affiche clairement sa provenance (*Support Charivari* issu des packs Charivari ou *Exercice créé* en complément).
-- **👩‍🏫 Explications bienveillantes & Écoute vocale** : en cas d'erreur (Dictées, Homophones, Conjugaison, Grammaire), OrthoMonde explique *pourquoi* la réponse ne convient pas et propose un bouton **🔊 Écouter l'explication / l'astuce** (avec sélecteur de voix française dans *💾 Sauvegarde / Import*).
+Application ludique **100 % hors-ligne** en **2,5D vectorielle parfaitement lisse** à la charte **Atlas Zelda / Botanique Sérénité** (tons parchemin doux, émeraude, bleu Azur `#1B7A8C` et laiton antique, typographie soignée), optimisée pour PC, tablette et smartphone Android en **format paysage** afin d'aider à progresser en orthographe, grammaire, conjugaison et homophones (CM1/CM2).
 
 ---
 
-## Ma Maison, Studio Familiers, Avatar & Dojo
+## Planisphère 2,5D Illustré & Plein Écran Paysage
 
-- **🏠 Ma Maison interactive & contemplative** : décore ta pièce (murs, sols, fenêtres panoramiques, lits, bibliothèque, bureau, aquarium, **Arbre à chat bleu 💙**…), expose tes **33 ceintures** et tes **23 trophées exclusifs** (gagnés uniquement via les dictées et paliers de ceintures !), clique sur chaque meuble ou sur ton familier pour lire son histoire, et active le **🌸 Mode Contemplation** pour admirer ta maison au calme.
-- **🐾 Studio Familiers & Avatar** : personnalise ton héroïne (61 objets dans la boutique) et adopte ton compagnon vectoriel (**Chat bleu « Azuro »**, Chouette, Renard, Panda, Licorne, Dragon) avec choix du prénom, **12 couleurs de pelage** (dont **Bleu ciel `#38BDF8`**), **6 motifs** et **9 accessoires**.
-- **🥋 Dojo des 33 Ceintures & Trophées** : râtelier interactif des 33 ceintures + 16 badges + export/import JSON des progrès.
+Explore le **Planisphère d'Azuria** d'un seul coup d'œil :
+
+- **7 Continents & 5 Océans interactifs** :
+  - **7 continents** illustrés (Amérique du Nord, Amérique du Sud, Europe, Afrique, Asie, Océanie, Antarctique) et **5 océans nommés** (Arctique, Atlantique, Pacifique, Indien, Austral). Cliquer sur un continent ou un océan révèle une courte curiosité géographique.
+  - **5 étoiles dorées quotidiennes (`+3 🪙`)** : cachées dans les **5 océans** pour récompenser l'exploration.
+  - **7 sanctuaires** reliés par des routes d'aventure dorées (Maison, Grimoire des Leçons, Port des Dictées, Tour Conjugaison, Échoppe Avatar & Familiers, Dojo Homophones, Château Grammaire — l'ancien Grand Dojo étant désormais fusionné dans **`🎯 Parcours`** et **`🏠 Ma Maison`**) + **`🧭 Lieux`** (Boussole de voyage rapide).
+- **5 Dictées du Monde géolocalisées & illustrées sur le Planisphère** :
+  - Chaque dictée possède un médaillon directement placé sur son pays/continent ainsi qu'une **illustration d'œuvre dédiée** embarquée hors-ligne : **O6 Dubaï** (Burj Khalifa, Asie), **O7 Mali** (Masque Dogon, Afrique), **O8 Fès** (Palais de Fès, Afrique), **O9 Sénégal** (Conte et griots, Afrique) et **O10 Égypte** (Sphinx de Gizeh, Afrique).
+  - Un clic envoie ton héroïne jusqu'au médaillon et ouvre aussitôt la dictée correspondante !
+- **Contrôles, Barre supérieure épurée & Plein écran paysage** :
+  - **Souris & Tactile** : 1 clic sur un lieu/médaillon ou au sol déplace automatiquement ton héroïne et son compagnon ; bouton **`⚙️ Réglages`** dans la barre supérieure pour régler la voix, les effets sonores, la vitesse de lecture, le **mode plein écran paysage** et la sauvegarde/import JSON (avec écran d'accueil invitant à tourner l'appareil si on ouvre en portrait).
+  - **Clavier (PC)** & **Joystick tactile (tablette/mobile)** : **`Z Q S D`** / **`W A S D`** / **Flèches** + touche **`E`** / **`Entrée`** sur un paillasson.
 
 ---
 
-## Lancer l'application
+## Grimoire des 24 Leçons (G1–G7 & O.1–O.17)
 
-- **Sur PC (immédiat, sans Internet)** : double-clique sur **`OrthoMonde.html`**.
-- **Sur tablette / mobile (sans Internet)** : copie **`OrthoMonde.html`** sur l'appareil et ouvre-le avec Chrome, ou lance **`lancer-serveur-local.bat`** sur le PC pour y accéder en Wi-Fi (`http://192.168.x.x:8080`).
-- **APK Android & GitHub Pages** : tout est prêt dans `android-app/` et `.github/workflows/` (`build-apk.yml` et `deploy-pages.yml`).
+Accessible depuis son sanctuaire sur le Planisphère, depuis la Boussole (`🧭 Lieux`) ou directement depuis le bouton **`📜 Leçon O.x`** dans chaque dictée :
+
+- **24 fiches structurées** : **7 leçons de Grammaire (`G1–G7`)** et **17 leçons d'Orthographe (`O.1–O.17`)** avec filtre par domaine (`Toutes`, `Grammaire G1–G7`, `Orthographe O.1–O.17`).
+- **Lecture vocale & liens directs** : chaque fiche propose les points clés, des exemples, l'astuce à retenir, l'écoute vocale (**🔊 Écouter la leçon**) et un bouton direct vers la dictée ou le parcours de ceintures associé.
+- **Mini-quiz interactif (3 questions par leçon, 72 au total)** : réussir au moins `2 / 3` valide la leçon et rapporte **`+10 🪙` et `+15 XP`** la première fois.
+
+---
+
+## Ma Maison 2,5D à 4 pièces, Trophées & Chat bleu « Azuro »
+
+- **🏠 Ma Maison (4 pièces interconnectées par leurs portes)** :
+  1. **🛋️ Salon** (ouvert dès le départ) : murs, sols, fenêtre panoramique animée, coussin de lecture, tapis, Arbre à chat bleu 💙, piano enchanté, aquarium…
+  2. **🛏️ Chambre** (débloquée dès la **1re carte d'entraînement** réussie ou **`15 XP`**) : lits, bureaux d'écrivaine, bibliothèque, globe…
+  3. **🏆 Salle des Trophées** (débloquée dès la **1re ceinture** ou **1re dictée maîtrisée**) : expose sur le **Grand Râtelier** les **33 ceintures** et en vitrine les **23 trophées exclusifs**.
+  4. **🌿 Jardin des Familiers** (débloqué dès le **1er familier adopté** ou au **niveau 2**) : hamac, tipi, lanternes et tous tes familiers adoptés.
+- **Emplacements indépendants par pièce & 3 modes** : **👀 Visiter**, **🛠️ Décorer** (**41 objets** + **🔄 Retourner**) et **🌸 Contempler**.
+- **🦸‍♀️ Échoppe Avatar (61 objets) & 🐾 Studio Familiers** : Chaton bleu **« Azuro » (`#38BDF8`)**, Chouette, Renard, Panda, Licorne, Dragon, avec prénom personnalisable, **12 couleurs**, **6 motifs** et **9 accessoires**.
+
+---
+
+## Les Royaumes, Mon Parcours & Ceintures Charivari
+
+1. **🎯 Mon Parcours (`🎯 Parcours`)** : regroupe les quêtes du jour et de la semaine, les étapes en cours ou à commencer, les **33 ceintures** et les **badges & trophées** (en complément de la Salle des Trophées dans *Ma Maison*).
+2. **📖 Port des Dictées (5 listes illustrées • 220 mots)** :
+   - Découverte avec pièges surlignés, astuces mnémotechniques lues automatiquement après le mot, *Photo mentale*, Quiz des pièges, Lettres en vrac, Dictée intégrale lettre par lettre et lien vers la leçon correspondante (`O.6` à `O.10`).
+   - Bouton **`➕ Ajouter une liste`** (*📋 Fiche école* vs *✨ Liste perso*).
+3. **🎯 Dojo Homophones**, **⚡ Tour Conjugaison**, **🔍 Château Grammaire** (**33 ceintures Blanche → Noire • 506 exercices**) :
+   - Provenance transparente (**📘 Support Charivari** ou **✨ Exercice créé**) et bouton **🔊 Écouter la règle**.
+   - **Parcours progressif en 3 paliers** : **3 Cartes d'Entraînement à `5 / 5`** -> **Défi Pratique (`>= 80 %`)** -> **Passage de la Ceinture (Coffre du Maître `+2 💎` + trophée)**.
+
+---
+
+## Voix neurale française (481 MP3), Icône Azuria & Repli automatique
+
+Azuria utilise en priorité la voix neurale chaleureuse **`fr-FR-DeniseNeural`** (pré-générée en **481 clips MP3** : `220` mots, `220` astuces, `33` règles de ceintures et `8` messages d'encouragement) avec repli automatique sur la synthèse vocale française du navigateur (et sélecteur manuel dans **`⚙️ Réglages`** + bouton **`🔊/🔇`**).
+
+Les **5 illustrations d'œuvres** (`assets/artworks/*.jpg`) et l'**icône Azuria** (`icons/favicon-64.png`, `icon-192.png`, `icon-512.png`) sont directement embarquées hors-ligne lors du build.
+
+- **Générer les 481 MP3 localement (PC Windows)** : double-clique sur **`generer-voix-neurale.bat`** (nécessite Python + `edge-tts`).
+- **Automatique dans le cloud (GitHub Actions)** :
+  - **APK Android (`.github/workflows/build-apk.yml`)** : génère les **481 MP3**, génère `Azuria.apk`, embarque les illustrations et `audio/` dans l'APK et verrouille l'application en **mode paysage (`sensorLandscape`)**.
+  - **PWA GitHub Pages (`.github/workflows/deploy-pages.yml`)** : génère les **481 MP3** et déploie le site PWA hors-ligne (`sw.js`, `azuria-v7`).
+
+---
+
+## Lancer & Valider l'application
+
+- **Sur PC (immédiat, sans Internet, `file://`)** : double-clique sur **`Azuria.html`** (fichier principal tout-en-un ; **`OrthoMonde.html`** reste généré en parallèle comme alias rétro-compatible, et les sauvegardes existantes sont automatiquement conservées).
+- **Sur tablette / mobile en Wi-Fi local** : lance **`lancer-serveur-local.bat`** sur le PC puis ouvre l'adresse affichée dans Chrome/Safari.
+- **Reconstruire & tester** :
+  ```bash
+  python scripts/build_app.py
+  python tests/validate_app.py
+  ```
