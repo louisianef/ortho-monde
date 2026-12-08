@@ -1,0 +1,119 @@
+{
+  "petColors": [
+    { "id": "pcol-bleu-ciel", "name": "Bleu ciel 💙", "color": "#38BDF8", "belly": "#E0F2FE", "shade": "#0284C7", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pcol-creme", "name": "Crème douce", "color": "#FDE68A", "belly": "#FEFCE8", "shade": "#D97706", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pcol-roux", "name": "Roux doré", "color": "#FB923C", "belly": "#FFEDD5", "shade": "#C2410C", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pcol-bleu-glacier", "name": "Bleu glacier", "color": "#7DD3FC", "belly": "#F0F9FF", "shade": "#0369A1", "coins": 35, "gems": 0 },
+    { "id": "pcol-rose-bonbon", "name": "Rose bonbon", "color": "#F9A8D4", "belly": "#FDF2F8", "shade": "#DB2777", "coins": 50, "gems": 0 },
+    { "id": "pcol-lavande", "name": "Lavande", "color": "#C4B5FD", "belly": "#F5F3FF", "shade": "#7C3AED", "coins": 60, "gems": 0 },
+    { "id": "pcol-menthe", "name": "Menthe", "color": "#6EE7B7", "belly": "#ECFDF5", "shade": "#059669", "coins": 65, "gems": 0 },
+    { "id": "pcol-bleu-saphir", "name": "Bleu saphir", "color": "#2563EB", "belly": "#DBEAFE", "shade": "#1E3A8A", "coins": 75, "gems": 0 },
+    { "id": "pcol-corail", "name": "Corail", "color": "#FB7185", "belly": "#FFF1F2", "shade": "#BE123C", "coins": 85, "gems": 0 },
+    { "id": "pcol-noir-etoile", "name": "Noir étoilé", "color": "#334155", "belly": "#CBD5E1", "shade": "#0F172A", "coins": 90, "gems": 0 },
+    { "id": "pcol-or-solaire", "name": "Or solaire", "color": "#FACC15", "belly": "#FEF9C3", "shade": "#B45309", "coins": 180, "gems": 1 },
+    { "id": "pcol-galaxie", "name": "Galaxie", "color": "#6366F1", "belly": "#E0E7FF", "shade": "#312E81", "coins": 260, "gems": 2 }
+  ],
+  "petPatterns": [
+    { "id": "pat-uni", "name": "Uni", "emoji": "🎨", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pat-ventre", "name": "Ventre blanc", "emoji": "🤍", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pat-rayures", "name": "Rayures de tigre", "emoji": "🐯", "coins": 45, "gems": 0 },
+    { "id": "pat-taches", "name": "Taches douces", "emoji": "🐾", "coins": 55, "gems": 0 },
+    { "id": "pat-coeurs", "name": "Petits cœurs", "emoji": "💖", "coins": 95, "gems": 0 },
+    { "id": "pat-etoiles", "name": "Étoiles magiques", "emoji": "✨", "coins": 110, "gems": 1 }
+  ],
+  "petAccessories": [
+    { "id": "pacc-none", "name": "Naturel", "emoji": "✨", "coins": 0, "gems": 0, "starter": true },
+    { "id": "pacc-clochette", "name": "Collier clochette", "emoji": "🔔", "coins": 40, "gems": 0 },
+    { "id": "pacc-noeud", "name": "Nœud papillon", "emoji": "🎀", "coins": 55, "gems": 0 },
+    { "id": "pacc-echarpe", "name": "Écharpe douillette", "emoji": "🧣", "coins": 70, "gems": 0 },
+    { "id": "pacc-lunettes", "name": "Lunettes savantes", "emoji": "👓", "coins": 85, "gems": 0 },
+    { "id": "pacc-bandeau", "name": "Bandeau du Dojo", "emoji": "🥋", "coins": 100, "gems": 0 },
+    { "id": "pacc-chapeau", "name": "Chapeau de magicien", "emoji": "🎩", "coins": 150, "gems": 1 },
+    { "id": "pacc-couronne", "name": "Mini-couronne", "emoji": "👑", "coins": 220, "gems": 2 },
+    { "id": "pacc-ailes", "name": "Ailes de fée", "emoji": "🧚", "coins": 280, "gems": 2 }
+  ],
+  "categories": [
+    { "id": "shell", "label": "Murs & Fenêtres", "emoji": "🧱" },
+    { "id": "furniture", "label": "Meubles", "emoji": "🛋️" },
+    { "id": "pet_spot", "label": "Coin Familier", "emoji": "🐾" },
+    { "id": "decor", "label": "Déco & Lumières", "emoji": "✨" },
+    { "id": "trophies", "label": "Trophées gagnés", "emoji": "🏆" }
+  ],
+  "items": [
+    { "id": "wall-ciel-doux", "cat": "shell", "slot": "wall", "name": "Mur Bleu ciel", "emoji": "🩵", "color": "#E0F2FE", "trim": "#BAE6FD", "coins": 0, "gems": 0, "starter": true, "story": "Un mur lumineux couleur ciel d'été." },
+    { "id": "wall-creme", "cat": "shell", "slot": "wall", "name": "Mur Crème vanille", "emoji": "🍦", "color": "#FEF3C7", "trim": "#FDE68A", "coins": 55, "gems": 0, "story": "Un mur doux et chaleureux comme un rayon de soleil." },
+    { "id": "wall-lavande", "cat": "shell", "slot": "wall", "name": "Mur Lavande", "emoji": "💜", "color": "#F3E8FF", "trim": "#DDD6FE", "coins": 85, "gems": 0, "story": "Une peinture féerique inspirée des jardins de Provence." },
+    { "id": "wall-menthe", "cat": "shell", "slot": "wall", "name": "Mur Menthe pastel", "emoji": "🌿", "color": "#DCFCE7", "trim": "#A7F3D0", "coins": 95, "gems": 0, "story": "Une couleur apaisante pour réviser en douceur." },
+    { "id": "wall-etoile", "cat": "shell", "slot": "wall", "name": "Mur Nuit étoilée", "emoji": "🌌", "color": "#1E1B4B", "trim": "#4338CA", "coins": 210, "gems": 1, "story": "Des petites étoiles brillent doucement sur ton mur." },
+
+    { "id": "floor-parquet-miel", "cat": "shell", "slot": "floor", "name": "Parquet miel", "emoji": "🪵", "color": "#E6B88A", "trim": "#C68B59", "coins": 0, "gems": 0, "starter": true, "story": "Un plancher en bois doré qui sent bon l'aventure." },
+    { "id": "floor-chene-clair", "cat": "shell", "slot": "floor", "name": "Parquet scandinave", "emoji": "🏡", "color": "#F3E5D0", "trim": "#D6BFA0", "coins": 65, "gems": 0, "story": "Des lattes claires très lumineuses." },
+    { "id": "floor-carrelage-azur", "cat": "shell", "slot": "floor", "name": "Mosaïque azur", "emoji": "🔷", "color": "#DBEAFE", "trim": "#93C5FD", "coins": 120, "gems": 0, "story": "Des carreaux inspirés des palais du monde." },
+    { "id": "floor-nuage-rose", "cat": "shell", "slot": "floor", "name": "Sol doux lilas", "emoji": "🌸", "color": "#FCE7F3", "trim": "#F9A8D4", "coins": 150, "gems": 0, "story": "Un sol tout en douceur rose et lilas." },
+
+    { "id": "win-jardin", "cat": "shell", "slot": "window", "name": "Fenêtre sur le jardin", "emoji": "🌳", "color": "#BAE6FD", "trim": "#86EFAC", "coins": 0, "gems": 0, "starter": true, "story": "On aperçoit les arbres fleuris et un grand soleil !" },
+    { "id": "win-mer", "cat": "shell", "slot": "window", "name": "Fenêtre vue sur la mer", "emoji": "⛵", "color": "#7DD3FC", "trim": "#0284C7", "coins": 110, "gems": 0, "story": "Un petit voilier traverse les vagues d'OrthoMonde." },
+    { "id": "win-montagne", "cat": "shell", "slot": "window", "name": "Baie des sommets", "emoji": "🏔️", "color": "#E0F2FE", "trim": "#64748B", "coins": 165, "gems": 1, "story": "Une vue imprenable sur la Montagne de la Conjugaison !" },
+    { "id": "win-galaxie", "cat": "shell", "slot": "window", "name": "Verrière des étoiles", "emoji": "🌠", "color": "#0F172A", "trim": "#818CF8", "coins": 260, "gems": 2, "story": "Observe la lune et les étoiles filantes par ta fenêtre." },
+
+    { "id": "furn-coussin-lecture", "cat": "furniture", "slot": "floor_left", "name": "Coussin de lecture", "emoji": "🛋️", "color": "#F472B6", "trim": "#FBCFE8", "coins": 0, "gems": 0, "starter": true, "story": "Un gros coussin moelleux pour lire tes histoires." },
+    { "id": "furn-lit-cabane", "cat": "furniture", "slot": "floor_left", "name": "Lit cabane en bois", "emoji": "⛺", "color": "#F59E0B", "trim": "#FEF3C7", "coins": 145, "gems": 0, "story": "Une cabane secrète décorée de fanions colorés." },
+    { "id": "furn-hamac-etoile", "cat": "furniture", "slot": "floor_left", "name": "Hamac étoilé", "emoji": "🌙", "color": "#38BDF8", "trim": "#E0F2FE", "coins": 220, "gems": 1, "story": "On s'y balance doucement en révisant ses verbes." },
+    { "id": "furn-lit-chateau", "cat": "furniture", "slot": "floor_left", "name": "Lit château féerique", "emoji": "🏰", "color": "#A855F7", "trim": "#FDE047", "coins": 310, "gems": 2, "story": "Un véritable lit de princesse d'OrthoMonde !" },
+
+    { "id": "furn-tapis-nuage", "cat": "furniture", "slot": "floor_center", "name": "Tapis nuage", "emoji": "☁️", "color": "#FFFFFF", "trim": "#BAE6FD", "coins": 0, "gems": 0, "starter": true, "story": "Doux comme un petit nuage du matin." },
+    { "id": "furn-tapis-arc", "cat": "furniture", "slot": "floor_center", "name": "Tapis arc-en-ciel", "emoji": "🌈", "color": "#F472B6", "trim": "#38BDF8", "coins": 95, "gems": 0, "story": "Sept couleurs joyeuses au milieu de ta pièce !" },
+    { "id": "furn-tapis-galaxie", "cat": "furniture", "slot": "floor_center", "name": "Tapis galaxie", "emoji": "🪐", "color": "#312E81", "trim": "#FDE047", "coins": 210, "gems": 1, "story": "Une carte cosmique tissée de fils d'or." },
+
+    { "id": "furn-bureau-ecrivaine", "cat": "furniture", "slot": "floor_right", "name": "Bureau d'écrivaine", "emoji": "✍️", "color": "#B45309", "trim": "#FEF3C7", "coins": 115, "gems": 0, "story": "Avec une belle plume pour écrire sans faute !" },
+    { "id": "furn-chevalet-artiste", "cat": "furniture", "slot": "floor_right", "name": "Chevalet d'artiste", "emoji": "🎨", "color": "#D97706", "trim": "#EC4899", "coins": 140, "gems": 0, "story": "Pour peindre les paysages de tes voyages." },
+    { "id": "furn-piano-enchante", "cat": "furniture", "slot": "floor_right", "name": "Piano enchanté", "emoji": "🎹", "color": "#1E293B", "trim": "#F8FAFC", "coins": 290, "gems": 2, "story": "Chaque touche joue une mélodie cristalline." },
+
+    { "id": "furn-carte-etoiles", "cat": "furniture", "slot": "wall_left", "name": "Tableau constellation", "emoji": "🗺️", "color": "#1E1B4B", "trim": "#FACC15", "coins": 105, "gems": 0, "story": "Une carte dorée des étoiles d'OrthoMonde." },
+    { "id": "furn-bibliotheque", "cat": "furniture", "slot": "wall_left", "name": "Bibliothèque magique", "emoji": "📚", "color": "#78350F", "trim": "#4F46E5", "coins": 160, "gems": 0, "story": "Remplie de contes, dictionnaires et grimoires !" },
+
+    { "id": "furn-horloge-hibou", "cat": "furniture", "slot": "wall_right", "name": "Horloge hibou", "emoji": "🦉", "color": "#92400E", "trim": "#FDE68A", "coins": 85, "gems": 0, "story": "Tic-tac ! Elle indique toujours l'heure de lire." },
+    { "id": "furn-etagere-fleurs", "cat": "furniture", "slot": "wall_right", "name": "Étagère fleurie", "emoji": "🌷", "color": "#D97706", "trim": "#F472B6", "coins": 95, "gems": 0, "story": "De jolies fleurs roses posées sur du bois doré." },
+
+    { "id": "furn-panier-douillet", "cat": "pet_spot", "slot": "pet_spot", "name": "Panier douillet", "emoji": "🧺", "color": "#FBBF24", "trim": "#FEF3C7", "coins": 0, "gems": 0, "starter": true, "story": "Un petit nid chaud où ton familier adore dormir." },
+    { "id": "furn-arbre-chat-bleu", "cat": "pet_spot", "slot": "pet_spot", "name": "Arbre à chat bleu 💙", "emoji": "🩵", "color": "#38BDF8", "trim": "#BAE6FD", "coins": 75, "gems": 0, "story": "Un superbe arbre à chat bleu ciel avec pompon et perchoir !" },
+    { "id": "furn-tente-tipi", "cat": "pet_spot", "slot": "pet_spot", "name": "Tipi du compagnon", "emoji": "⛺", "color": "#F43F5E", "trim": "#FDE68A", "coins": 140, "gems": 0, "story": "Une petite tente douillette pour les siestes d'aventure." },
+    { "id": "furn-trone-coussin", "cat": "pet_spot", "slot": "pet_spot", "name": "Coussin royal", "emoji": "👑", "color": "#7C3AED", "trim": "#FACC15", "coins": 240, "gems": 1, "story": "Un trône de velours digne du familier le plus gâté !" },
+
+    { "id": "furn-plante-monstera", "cat": "decor", "slot": "decor_front", "name": "Plante tropicale", "emoji": "🪴", "color": "#22C55E", "trim": "#D97706", "coins": 60, "gems": 0, "story": "Une belle plante verte qui rend la maison vivante." },
+    { "id": "furn-guirlande-etoiles", "cat": "decor", "slot": "wall_left", "name": "Guirlande d'étoiles", "emoji": "🌟", "color": "#FDE047", "trim": "#F59E0B", "coins": 80, "gems": 0, "story": "Une guirlande lumineuse accrochée au mur gauche." },
+    { "id": "furn-lampe-lune", "cat": "decor", "slot": "decor_front", "name": "Lampe lune", "emoji": "🌕", "color": "#FEF9C3", "trim": "#F59E0B", "coins": 90, "gems": 0, "story": "Une lune miniature qui éclaire la pièce d'une lueur douce." },
+    { "id": "furn-guirlande-lanternes", "cat": "decor", "slot": "wall_right", "name": "Lanternes féeriques", "emoji": "🏮", "color": "#FB7185", "trim": "#FACC15", "coins": 115, "gems": 0, "story": "Des lanternes colorées qui dansent sur le mur droit." },
+    { "id": "furn-boule-neige", "cat": "decor", "slot": "decor_front", "name": "Boule à neige magique", "emoji": "🔮", "color": "#38BDF8", "trim": "#78350F", "coins": 130, "gems": 0, "story": "Secoue-la : une pluie d'étoiles tombe sur un château !" },
+    { "id": "furn-aquarium", "cat": "decor", "slot": "decor_front", "name": "Aquarium lumineux", "emoji": "🐠", "color": "#38BDF8", "trim": "#0284C7", "coins": 195, "gems": 1, "story": "Deux petits poissons nagent joyeusement au milieu des bulles." },
+    { "id": "furn-coffre-tresor", "cat": "decor", "slot": "decor_front", "name": "Coffre au trésor", "emoji": "💎", "color": "#B45309", "trim": "#FACC15", "coins": 380, "gems": 2, "story": "Un coffre légendaire débordant de gemmes scintillantes !" }
+  ],
+  "trophies": [
+    { "id": "trophy-dictee-burj-khalifa", "title": "Maquette du Burj Khalifa", "emoji": "🏙️", "originLabel": "Maîtriser la dictée « Burj Khalifa »", "listId": "burj-khalifa" },
+    { "id": "trophy-dictee-masque-dogon", "title": "Masque sacré Dogon", "emoji": "🎭", "originLabel": "Maîtriser la dictée « Le masque Dogon »", "listId": "masque-dogon" },
+    { "id": "trophy-dictee-palais-fes", "title": "Porte dorée de Fès", "emoji": "🕌", "originLabel": "Maîtriser la dictée « Le palais royal de Fès »", "listId": "palais-fes" },
+    { "id": "trophy-dictee-conte-griots", "title": "Djembé des Griots", "emoji": "🥁", "originLabel": "Maîtriser la dictée « Le conte et les griots »", "listId": "conte-griots" },
+    { "id": "trophy-dictee-sphinx-gizeh", "title": "Sphinx d'or de Gizeh", "emoji": "🦁", "originLabel": "Maîtriser la dictée « Le Sphinx de Gizeh »", "listId": "sphinx-gizeh" },
+
+    { "id": "trophy-homo-blanche", "title": "Boussole des Homophones", "emoji": "🧭", "originLabel": "Ceinture Blanche — Homophones", "disc": "homophones", "belt": "blanche" },
+    { "id": "trophy-homo-orange", "title": "Loupe du Détective", "emoji": "🔎", "originLabel": "Ceinture Orange — Homophones", "disc": "homophones", "belt": "orange" },
+    { "id": "trophy-homo-vert-clair", "title": "Plume d'Émeraude", "emoji": "🪶", "originLabel": "Ceinture Vert clair — Homophones", "disc": "homophones", "belt": "vert-clair" },
+    { "id": "trophy-homo-bleu-clair", "title": "Cristal des Sons", "emoji": "💠", "originLabel": "Ceinture Bleu clair — Homophones", "disc": "homophones", "belt": "bleu-clair" },
+    { "id": "trophy-homo-violette", "title": "Grimoire d'Améthyste", "emoji": "🔮", "originLabel": "Ceinture Violette — Homophones", "disc": "homophones", "belt": "violette" },
+    { "id": "trophy-homo-noire", "title": "Trophée d'Or des Homophones", "emoji": "🏆", "originLabel": "Ceinture Noire — Homophones", "disc": "homophones", "belt": "noire" },
+
+    { "id": "trophy-conj-blanche", "title": "Sablier du Présent", "emoji": "⏳", "originLabel": "Ceinture Blanche — Conjugaison", "disc": "conjugaison", "belt": "blanche" },
+    { "id": "trophy-conj-orange", "title": "Flamme de l'Imparfait", "emoji": "🔥", "originLabel": "Ceinture Orange — Conjugaison", "disc": "conjugaison", "belt": "orange" },
+    { "id": "trophy-conj-vert-clair", "title": "Éclair du Futur", "emoji": "⚡", "originLabel": "Ceinture Vert clair — Conjugaison", "disc": "conjugaison", "belt": "vert-clair" },
+    { "id": "trophy-conj-bleu-clair", "title": "Boussole du Temps", "emoji": "🕰️", "originLabel": "Ceinture Bleu clair — Conjugaison", "disc": "conjugaison", "belt": "bleu-clair" },
+    { "id": "trophy-conj-violette", "title": "Étoile des Temps Composés", "emoji": "🌟", "originLabel": "Ceinture Violette — Conjugaison", "disc": "conjugaison", "belt": "violette" },
+    { "id": "trophy-conj-noire", "title": "Sceptre des Verbes", "emoji": "👑", "originLabel": "Ceinture Noire — Conjugaison", "disc": "conjugaison", "belt": "noire" },
+
+    { "id": "trophy-gram-blanche", "title": "Clé de la Phrase", "emoji": "🗝️", "originLabel": "Ceinture Blanche — Grammaire", "disc": "grammaire", "belt": "blanche" },
+    { "id": "trophy-gram-orange", "title": "Bouclier du Sujet", "emoji": "🛡️", "originLabel": "Ceinture Orange — Grammaire", "disc": "grammaire", "belt": "orange" },
+    { "id": "trophy-gram-vert-clair", "title": "Prisme des Natures", "emoji": "🌿", "originLabel": "Ceinture Vert clair — Grammaire", "disc": "grammaire", "belt": "vert-clair" },
+    { "id": "trophy-gram-bleu-clair", "title": "Longue-Vue de l'Analyse", "emoji": "🔭", "originLabel": "Ceinture Bleu clair — Grammaire", "disc": "grammaire", "belt": "bleu-clair" },
+    { "id": "trophy-gram-violette", "title": "Médaillon de la Citadelle", "emoji": "🟣", "originLabel": "Ceinture Violette — Grammaire", "disc": "grammaire", "belt": "violette" },
+    { "id": "trophy-gram-noire", "title": "Couronne de la Grammaire", "emoji": "👑", "originLabel": "Ceinture Noire — Grammaire", "disc": "grammaire", "belt": "noire" }
+  ]
+}

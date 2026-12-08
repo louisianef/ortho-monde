@@ -1,0 +1,198 @@
+name: Build OrthoMonde Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "data/**"
+      - "src/**"
+      - "icons/**"
+      - "scripts/build_app.py"
+      - "android-app/**"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build OrthoMonde.apk (Capacitor + Gradle)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build offline web & Capacitor bundle
+        run: |
+          python scripts/build_app.py
+          test -f android-app/www/index.html
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Capacitor & generate Android project
+        working-directory: android-app
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Bump Android versionCode & versionName
+        run: |
+          python -c '
+          import pathlib, re
+          p = pathlib.Path("android-app/android/app/build.gradle")
+          txt = p.read_text(encoding="utf-8")
+          run_num = "${{ github.run_number }}"
+          txt = re.sub(r"versionCode\s+\d+", f"versionCode {run_num}", txt, count=1)
+          txt = re.sub(r"versionName\s+\"[^\"]+\"", f"versionName \"1.0.{run_num}\"", txt, count=1)
+          p.write_text(txt, encoding="utf-8")
+          print(f"[OK] Android version set to 1.0.{run_num} (versionCode={run_num})")
+          '
+
+      - name: Harmonize Android navigation bar & light theme styles
+        run: |
+          python - << 'PYEOF'
+          import pathlib, re
+          import xml.etree.ElementTree as ET
+          styles = pathlib.Path("android-app/android/app/src/main/res/values/styles.xml")
+          if not styles.is_file():
+              raise SystemExit(0)
+          xml = styles.read_text(encoding="utf-8")
+          if "android:navigationBarColor" not in xml and "AppTheme.NoActionBar" in xml:
+              insert = (
+                  '\n        <item name="android:navigationBarColor">#ffffff</item>'
+                  '\n        <item name="android:windowLightNavigationBar">true</item>'
+              )
+              xml = re.sub(
+                  r'(<style\s+name="AppTheme\.NoActionBar"[^>]*>)',
+                  lambda m: m.group(1) + insert,
+                  xml,
+                  count=1,
+              )
+              ET.fromstring(xml)
+              styles.write_text(xml, encoding="utf-8")
+          PYEOF
+
+      - name: Generate OrthoMonde Android app icons
+        run: |
+          pip install --no-cache-dir pillow
+          python - << 'PYEOF'
+          import pathlib
+          from PIL import Image
+
+          src = pathlib.Path("icons/icon-512.png")
+          res_dir = pathlib.Path("android-app/android/app/src/main/res")
+          if not src.is_file() or not res_dir.is_dir():
+              raise SystemExit(0)
+
+          img = Image.open(src).convert("RGBA")
+          launcher_sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          foreground_sizes = {
+              "mipmap-mdpi": 108,
+              "mipmap-hdpi": 162,
+              "mipmap-xhdpi": 216,
+              "mipmap-xxhdpi": 324,
+              "mipmap-xxxhdpi": 432,
+          }
+          for folder, px in launcher_sizes.items():
+              d = res_dir / folder
+              d.mkdir(parents=True, exist_ok=True)
+              resized = img.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(d / "ic_launcher.png", "PNG")
+              resized.save(d / "ic_launcher_round.png", "PNG")
+          for folder, px in foreground_sizes.items():
+              d = res_dir / folder
+              d.mkdir(parents=True, exist_ok=True)
+              resized = img.resize((px, px), Image.Resampling.LANCZOS)
+              resized.save(d / "ic_launcher_foreground.png", "PNG")
+
+          bg_xml = res_dir / "values" / "ic_launcher_background.xml"
+          bg_xml.parent.mkdir(parents=True, exist_ok=True)
+          bg_xml.write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '    <color name="ic_launcher_background">#4F46E5</color>\n'
+              '</resources>\n',
+              encoding="utf-8",
+          )
+          PYEOF
+
+      - name: Build APK (Signed Release if keystore secrets set, else Shareable Debug)
+        working-directory: android-app/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          mkdir -p ../../dist
+          VERSIONED_APK="OrthoMonde-v1.0.${{ github.run_number }}.apk"
+          echo "VERSIONED_APK=${VERSIONED_APK}" >> "$GITHUB_ENV"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$PWD/app/release-keystore.jks" \
+              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
+            cp app/build/outputs/apk/release/app-release.apk "../../dist/${VERSIONED_APK}"
+            echo "APK_SIGNED=release" >> "$GITHUB_ENV"
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "../../dist/${VERSIONED_APK}"
+            echo "APK_SIGNED=debug" >> "$GITHUB_ENV"
+          fi
+          cp "../../dist/${VERSIONED_APK}" ../../dist/OrthoMonde.apk
+          ls -lh "../../dist/${VERSIONED_APK}" ../../dist/OrthoMonde.apk
+
+      - name: Publish GitHub Release (latest) with direct APK download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          NOTES="Build automatique OrthoMonde ${TAG} (${APK_SIGNED}) depuis \`${GITHUB_SHA::7}\`. Téléchargez **${VERSIONED_APK}** ou **OrthoMonde.apk** pour installer l'application sur Android."
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/${VERSIONED_APK}" dist/OrthoMonde.apk --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" "dist/${VERSIONED_APK}" dist/OrthoMonde.apk \
+              --repo "${{ github.repository }}" \
+              --latest \
+              --title "OrthoMonde ${TAG}" \
+              --notes "$NOTES"
+          fi
+
+      - name: Upload OrthoMonde APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrthoMonde-APK
+          path: dist/OrthoMonde-v1.0.${{ github.run_number }}.apk
+          retention-days: 30

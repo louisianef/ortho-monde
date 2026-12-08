@@ -1,0 +1,2170 @@
+{
+  "discipline": "homophones",
+  "title": "Dojo des Homophones",
+  "subtitle": "Les 11 ceintures d'orthographe grammaticale",
+  "belts": [
+    {
+      "id": "homo-blanche",
+      "belt": "blanche",
+      "label": "Ceinture blanche",
+      "shortTitle": "et / est",
+      "rule": "« est » est le verbe être (on peut dire « était »). « et » sert à relier deux mots ou deux idées (on peut dire « et puis »).",
+      "examples": [
+        "Léa et Enzo partent au Canada. (et puis)",
+        "Cette route est dangereuse. (était dangereuse)"
+      ],
+      "exercises": [
+        {
+          "before": "Le lion ",
+          "after": " un animal carnivore.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : Le lion était un animal carnivore. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'aime bien cette émission. ",
+          "after": " toi ?",
+          "options": [
+            "Et",
+            "Est"
+          ],
+          "answer": "Et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « Et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il faut que j'achète du pain ",
+          "after": " du lait.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La route ",
+          "after": " longue et sinueuse.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : La route était longue et sinueuse. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le pinson se tait ",
+          "after": " s'enfuit.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La nature s'éveille ",
+          "after": " les oisillons chantent.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La rue ",
+          "after": " tortueuse et étroite.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : La rue était tortueuse et étroite. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le fleuve ",
+          "after": " en crue.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : Le fleuve était en crue. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ses eaux sont rapides ",
+          "after": " boueuses.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "L'ouvrier pioche ",
+          "after": " rejette la terre sur le bord.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La montagne ",
+          "after": " couverte de sapins.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : La montagne était couverte de sapins. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "L'enfant ",
+          "after": " attentif et appliqué.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : L'enfant était attentif et appliqué. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le verre tombe ",
+          "after": " se casse.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut remplacer par « et puis » pour relier deux mots ou actions (ce n'est pas le verbe être) : donc « et ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La plume ",
+          "after": " blanche et fine.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : La plume était blanche et fine. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ce bruit ",
+          "after": " pénible.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : Ce bruit était pénible. → donc « est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Albane ",
+          "after": " à l'école.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : Albane était à l'école. → donc « est ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-jaune",
+      "belt": "jaune",
+      "label": "Ceinture jaune",
+      "shortTitle": "son / sont",
+      "rule": "« sont » est le verbe être au pluriel (on peut dire « étaient »). « son » est un déterminant (on peut dire « mon » ou « ton »).",
+      "examples": [
+        "Hugo range son classeur. (mon classeur)",
+        "Antonin et Léo sont amis. (étaient amis)"
+      ],
+      "exercises": [
+        {
+          "before": "",
+          "after": " frère et sa sœur sont très gentils.",
+          "options": [
+            "Son",
+            "Sont"
+          ],
+          "answer": "Son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « Son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": "-ils prêts pour partir ?",
+          "options": [
+            "Son",
+            "Sont"
+          ],
+          "answer": "Sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « Sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elles nous attendent, elles ",
+          "after": " dans la voiture.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ces tableaux ",
+          "after": " vraiment très beaux.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " pull et son pantalon sont déchirés.",
+          "options": [
+            "Son",
+            "Sont"
+          ],
+          "answer": "Son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « Son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Qu'il est beau, ",
+          "after": " nouveau manteau !",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ils ",
+          "after": " très bien ces livres !",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Aujourd'hui c'est ",
+          "after": " anniversaire.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ils ",
+          "after": " fatigués à cause du voyage.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle a couru si vite qu'elle a battu ",
+          "after": " record.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les montagnes ",
+          "after": " couvertes de neige en hiver.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les enfants ",
+          "after": " très sages aujourd'hui.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Son frère et ",
+          "after": " ami sont très farceurs.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les bougies de ",
+          "after": " gâteau sont allumées.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les biscuits de son papa ",
+          "after": " délicieux.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "C'est le verbe être au pluriel : on peut remplacer par « étaient » → « sont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le capitaine est fier de ",
+          "after": " bateau.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-orange",
+      "belt": "orange",
+      "label": "Ceinture orange",
+      "shortTitle": "a / à",
+      "rule": "« a » est le verbe avoir (on peut dire « avait »). « à » (avec accent) est une préposition invariable (on ne peut pas dire « avait »).",
+      "examples": [
+        "Flavie a une jolie robe. (avait une jolie robe)",
+        "La voiture tourne à droite. (on ne dit pas « tourne avait droite »)"
+      ],
+      "exercises": [
+        {
+          "before": "Mon chat ",
+          "after": " peur de la sonnette.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle est partie ",
+          "after": " Paris.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " la plage, il y a beaucoup de touristes.",
+          "options": [
+            "A",
+            "À"
+          ],
+          "answer": "À",
+          "tip": "« À » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'ai vu ce reportage ",
+          "after": " la télévision.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mon frère ",
+          "after": " attrapé la varicelle !",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Une fleur a poussé ",
+          "after": " côté du puits.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Maman ",
+          "after": " encore beaucoup de travail.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Son bébé commence ",
+          "after": " parler.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La voiture a tourné ",
+          "after": " gauche.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle a mis sa robe ",
+          "after": " rayures.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il y ",
+          "after": " des pucerons sur les rosiers.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "À la montagne, la neige ",
+          "after": " tout recouvert.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": "-t-il appris à plonger ?",
+          "options": [
+            "A",
+            "À"
+          ],
+          "answer": "A",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « A ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je préfère la glace ",
+          "after": " la vanille.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le facteur ",
+          "after": " frappé à notre porte.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "C'est le verbe avoir : on peut le remplacer par « avait » → « a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "C'est à toi de faire attention ",
+          "after": " tes affaires !",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-rose",
+      "belt": "rose",
+      "label": "Ceinture rose",
+      "shortTitle": "on / on n' / ont",
+      "rule": "« ont » = verbe avoir (on peut dire « avaient »). « on » = pronom sujet (= « il »). Si la phrase est négative (pas, jamais, rien, plus), on entend la liaison du « n' » : « on n' » !",
+      "examples": [
+        "En été, on profite du soleil. (il profite)",
+        "En été, on n'a pas besoin d'écharpe. (négation : pas)",
+        "Marine et Liséa ont réussi leur test. (avaient réussi)"
+      ],
+      "exercises": [
+        {
+          "before": "",
+          "after": " a pas le même exercice.",
+          "options": [
+            "On",
+            "On n'",
+            "Ont"
+          ],
+          "answer": "On n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « On n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Avec l'école, ",
+          "after": " va visiter les remparts.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative : c'est le pronom sujet (= « il ») sans négation → « on ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les gens ",
+          "after": " apprécié le spectacle.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Lundi, ",
+          "after": " a gagné au basket !",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative : c'est le pronom sujet (= « il ») sans négation → « on ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les enfants n'",
+          "after": " rien vu.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Cette fois, ",
+          "after": " a pas eu de chance.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « on n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mercredi prochain, ",
+          "after": " aura pas le temps d'aller à la piscine.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « on n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mes chiens ",
+          "after": " chacun un panier.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ils ",
+          "after": " terminé leur travail.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ce soir, ",
+          "after": " regarde la télévision en famille.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative : c'est le pronom sujet (= « il ») sans négation → « on ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Dans la cour, en hiver, ",
+          "after": " a pas chaud !",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « on n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Quand ",
+          "after": " a rien à faire, mon frère raconte une histoire.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « on n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mes cousins ",
+          "after": " une grande maison.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Quand ",
+          "after": " a fini, on fait ce qu'on veut.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative : c'est le pronom sujet (= « il ») sans négation → « on ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "À l'école, ",
+          "after": " a jamais envie d'être puni.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Phrase négative (présence de « pas », « rien » ou « jamais ») : on entend la liaison du « n' » → « on n' ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Les maitres nous ",
+          "after": " dit de nous mettre en rang.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-vert-clair",
+      "belt": "vert-clair",
+      "label": "Ceinture vert clair",
+      "shortTitle": "mes / mais / met • ou / où",
+      "rule": "« mes » = les miens (pluriel). « mais » = opposition (« pourtant »). « met » = verbe mettre (« mettait »). « ou » = choix (« ou bien »). « où » = lieu ou moment.",
+      "examples": [
+        "Ce sont mes lunettes. / Je voulais sortir mais il pleut. / Il met son manteau.",
+        "Tu préfères fraise ou vanille ? / Où est passé Fripouille ?"
+      ],
+      "exercises": [
+        {
+          "before": "Je ne sais pas ",
+          "after": " tu veux aller.",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "où",
+          "tip": "Indique un lieu ou un endroit (on ne peut pas dire « ou bien ») → « où ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Faut-il tourner à droite ",
+          "after": " à gauche ?",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "ou",
+          "tip": "Indique un choix : on peut remplacer par « ou bien » → « ou ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " as-tu posé ton stylo ?",
+          "options": [
+            "Ou",
+            "Où"
+          ],
+          "answer": "Où",
+          "tip": "Indique un lieu (on ne dit pas « Ou bien as-tu posé ») : « Où ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ma voiture n'est pas blanche ",
+          "after": " grise.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mais",
+          "tip": "Mot invariable qui marque une opposition (on peut dire « pourtant ») → « mais ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Rémi m'a ramené ",
+          "after": " baskets.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mes",
+          "tip": "Déterminant possessif pluriel (= « les miens ») devant un nom au pluriel → « mes ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Lola ",
+          "after": " ses lunettes de soleil.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "met",
+          "tip": "C'est le verbe mettre conjugué au présent (on peut dire « mettait ») → « met ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Tu préfères prendre une douche ",
+          "after": " un bain ?",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "ou",
+          "tip": "Indique un choix : on peut remplacer par « ou bien » → « ou ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La maison ",
+          "after": " tu vas habiter est à la campagne.",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "où",
+          "tip": "Indique un lieu ou un endroit (on ne peut pas dire « ou bien ») → « où ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'aime quand Cléa ",
+          "after": " son chapeau de paille.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "met",
+          "tip": "C'est le verbe mettre conjugué au présent (on peut dire « mettait ») → « met ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " parents m'ont laissé seul mais je n'ai pas peur.",
+          "options": [
+            "Mes",
+            "Mais",
+            "Met"
+          ],
+          "answer": "Mes",
+          "tip": "Déterminant possessif pluriel (= « les miens ») devant un nom au pluriel → « Mes ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ce soir je n'irai pas au stade ",
+          "after": " je jouerai dans le jardin.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mais",
+          "tip": "Mot invariable qui marque une opposition (on peut dire « pourtant ») → « mais ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Nous partirons à la montagne en janvier ",
+          "after": " en février.",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "ou",
+          "tip": "Indique un choix : on peut remplacer par « ou bien » → « ou ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mes parents ne savent pas encore ",
+          "after": " nous irons.",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "où",
+          "tip": "Indique un lieu ou un endroit (on ne peut pas dire « ou bien ») → « où ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'avais laissé ",
+          "after": " bonbons sur le buffet.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mes",
+          "tip": "Déterminant possessif pluriel (= « les miens ») devant un nom au pluriel → « mes ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " où donc as-tu mis mes lunettes ?",
+          "options": [
+            "Mes",
+            "Mais",
+            "Met"
+          ],
+          "answer": "Mais",
+          "tip": "Mot invariable qui marque une opposition (on peut dire « pourtant ») → « Mais ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Pour le match, Tom ",
+          "after": " un maillot rouge.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "met",
+          "tip": "C'est le verbe mettre conjugué au présent (on peut dire « mettait ») → « met ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-vert-fonce",
+      "belt": "vert-fonce",
+      "label": "Ceinture vert foncé",
+      "shortTitle": "ces/ses • ce/se • c'est/s'est",
+      "rule": "« ses » = les siens (à lui). « ces » = ceux-là (on montre). « ce » + nom (ce gâteau) ou « C'est/C'était » (= cela est). « se » / « s'est / s'était » + verbe pronominal (il se lave, il s'est lavé).",
+      "examples": [
+        "Marie a pris ses cahiers. / Ces gâteaux sont bons.",
+        "Ce gâteau est bon. / Il faut se laver les mains.",
+        "C'est très bien. / Nathan s'est blessé."
+      ],
+      "exercises": [
+        {
+          "before": "Il a oublié ",
+          "after": " devoirs à la maison.",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ses",
+          "tip": "Déterminant possessif pluriel (= « les siens », appartenance) → « ses ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " nuages gris annoncent un orage.",
+          "options": [
+            "Ses",
+            "Ces"
+          ],
+          "answer": "Ces",
+          "tip": "Déterminant démonstratif pluriel : il sert à montrer (= « ceux-là ») → « Ces ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Tu as fini, ",
+          "after": " bien !",
+          "options": [
+            "c'est",
+            "s'est"
+          ],
+          "answer": "c'est",
+          "tip": "On peut remplacer par « cela est » (démonstratif + verbe être) → « c'est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le lapin ",
+          "after": " enfui de sa cage.",
+          "options": [
+            "c'est",
+            "s'est"
+          ],
+          "answer": "s'est",
+          "tip": "Verbe s'enfuir (on ne peut pas dire « cela est enfui ») : « s'est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " très bien !",
+          "options": [
+            "C'était",
+            "S'était"
+          ],
+          "answer": "C'était",
+          "tip": "On peut remplacer par « cela était » (démonstratif + verbe être) → « C'était ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le repas était fini, il ",
+          "after": " régalé !",
+          "options": [
+            "c'était",
+            "s'était"
+          ],
+          "answer": "s'était",
+          "tip": "Fait partie d'un verbe pronominal (ex. il s'est / s'était + participe passé) → « s'était ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " fleuve est en crue.",
+          "options": [
+            "Ce",
+            "Se"
+          ],
+          "answer": "Ce",
+          "tip": "Déterminant démonstratif placé devant un nom pour le montrer → « Ce ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La montagne ",
+          "after": " couvre d'une belle neige blanche.",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "se",
+          "tip": "Pronom personnel placé devant un verbe pronominal → « se ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mets ",
+          "after": " livre dans la bibliothèque.",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "ce",
+          "tip": "Déterminant démonstratif placé devant un nom pour le montrer → « ce ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " feutres-là sont à Marc.",
+          "options": [
+            "Ses",
+            "Ces"
+          ],
+          "answer": "Ces",
+          "tip": "Déterminant démonstratif pluriel : il sert à montrer (= « ceux-là ») → « Ces ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Marc prend ",
+          "after": " feutres : sa maman vient de les lui acheter.",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ses",
+          "tip": "Déterminant possessif pluriel (= « les siens », appartenance) → « ses ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "À qui est ",
+          "after": " crayon ?",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "ce",
+          "tip": "Déterminant démonstratif placé devant un nom pour le montrer → « ce ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle va ",
+          "after": " laver les mains avec du savon.",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "se",
+          "tip": "Pronom personnel placé devant un verbe pronominal → « se ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Une fois arrivé, le coureur ",
+          "after": " laissé aller.",
+          "options": [
+            "c'est",
+            "s'est"
+          ],
+          "answer": "s'est",
+          "tip": "Fait partie d'un verbe pronominal (ex. il s'est / s'était + participe passé) → « s'est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " curieux comme cette évaluation semble facile.",
+          "options": [
+            "C'est",
+            "S'est"
+          ],
+          "answer": "C'est",
+          "tip": "On peut remplacer par « cela est » (démonstratif + verbe être) → « C'est ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ils ",
+          "after": " réjouissent de cette victoire.",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "se",
+          "tip": "Pronom personnel placé devant un verbe pronominal → « se ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-bleu-clair",
+      "belt": "bleu-clair",
+      "label": "Ceinture bleu clair",
+      "shortTitle": "-é / -er / -ait",
+      "rule": "Remplace par un verbe du 3e groupe comme « vendre / vendu / vendait » ou « prendre / pris / prenait » : si tu dis « vendu », écris -é ; si tu dis « vendre », écris -er ; si tu dis « vendait », écris -ait !",
+      "examples": [
+        "Arthur a bien préparé son cartable. (a vendu → -é)",
+        "Il faut manger cinq fruits par jour. (il faut vendre → -er)",
+        "Quand il était petit, il mangeait des endives. (vendait → -ait)"
+      ],
+      "exercises": [
+        {
+          "before": "Le chat a mang",
+          "after": " la souris.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par le participe passé « vendu » : c'est donc la terminaison « -é ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Avant, il ven",
+          "after": " me voir plus souvent.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par l'imparfait « vendait » (sujet il/elle/on) : terminaison « -ait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Nous allons rang",
+          "after": " notre casier.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle ne m'écout",
+          "after": " jamais !",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par l'imparfait « vendait » (sujet il/elle/on) : terminaison « -ait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il ne faut pas dérang",
+          "after": " les chatons.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ma sœur a renvers",
+          "after": " son verre.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par le participe passé « vendu » : c'est donc la terminaison « -é ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Bravo, ton travail est bien présent",
+          "after": ".",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par le participe passé « vendu » : c'est donc la terminaison « -é ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le soleil brill",
+          "after": " haut dans le ciel.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par l'imparfait « vendait » (sujet il/elle/on) : terminaison « -ait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mang",
+          "after": " équilibré, c'est important !",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "L'exercice était compliqu",
+          "after": ".",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par le participe passé « vendu » : c'est donc la terminaison « -é ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mon chien aime rong",
+          "after": " tout ce qui traîne.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La neige tomb",
+          "after": " depuis deux heures.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par l'imparfait « vendait » (sujet il/elle/on) : terminaison « -ait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La maitresse a félicit",
+          "after": " toute la classe.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par le participe passé « vendu » : c'est donc la terminaison « -é ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Un orage grond",
+          "after": " au loin.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par l'imparfait « vendait » (sujet il/elle/on) : terminaison « -ait ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mes voisins font livr",
+          "after": " du bois.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Arrêtez de vous disput",
+          "after": " !",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-bleu-fonce",
+      "belt": "bleu-fonce",
+      "label": "Ceinture bleu foncé",
+      "shortTitle": "la/là/l'a • dont/donc/d'on",
+      "rule": "« la » = article (la maitresse) ou pronom (je la vois). « là » = lieu (= ici). « l'a / l'as » = l'avait / l'avais. « donc » = par conséquent. « d'on » = de + on (« d'on ne sait où »). « dont » = pronom relatif (« dont je te parle »).",
+      "examples": [
+        "J'ai vu la maitresse. / Il est là. / On l'a retrouvé.",
+        "L'amie dont je t'ai parlé. / D'on ne sait où. / Où vas-tu donc ?"
+      ],
+      "exercises": [
+        {
+          "before": "Le cahier que tu cherches est ",
+          "after": ".",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "là",
+          "tip": "Indique un lieu (on peut dire « ici ») : il faut l'accent grave → « là ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ne ",
+          "after": " retardez pas, s'il vous plait !",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "la",
+          "tip": "Pronom personnel complément placé devant le verbe (on peut dire « le ») : « la ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il ",
+          "after": " perdu pendant sa promenade.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "l'a",
+          "tip": "Signifie « l'avait » (pronom l' + verbe avoir avec il/elle/on) → « l'a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il est arrivé ",
+          "after": " ne sait où.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "d'on",
+          "tip": "Expression figée « d'on ne sait où » (= de quelqu'un) : « d'on ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le garçon ",
+          "after": " Sophie est amoureuse habite ici.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "dont",
+          "tip": "Pronom relatif qui signifie « de qui » ou « de quoi » (ex. parlé de lui/de ce film) : « dont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La météo annonce de la pluie : pense ",
+          "after": " à bien t'habiller !",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "donc",
+          "tip": "Conjonction qui signifie « par conséquent » ou sert à insister (« Dis donc ») → « donc ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "C'est un plat difficile, mais tu ",
+          "after": " très bien cuisiné.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "l'as",
+          "tip": "Signifie « l'avais » avec le pronom sujet « tu » (donc avec un -s) → « l'as ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ils sont montés ",
+          "after": "-haut.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "là",
+          "tip": "Indique un lieu (on peut dire « ici ») : il faut l'accent grave → « là ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Il ne ",
+          "after": " pas encore lu.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "l'a",
+          "tip": "Signifie « l'avait » (pronom l' + verbe avoir avec il/elle/on) → « l'a ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Viens ",
+          "after": " avec nous, si tu veux.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "donc",
+          "tip": "Conjonction qui signifie « par conséquent » ou sert à insister (« Dis donc ») → « donc ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ce film ",
+          "after": " tu as parlé est déjà passé à la télé.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "dont",
+          "tip": "Pronom relatif qui signifie « de qui » ou « de quoi » (ex. parlé de lui/de ce film) : « dont ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Dis ",
+          "after": ", tu ne m'avais jamais dit ça !",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "donc",
+          "tip": "Conjonction qui signifie « par conséquent » ou sert à insister (« Dis donc ») → « donc ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'ai porté ",
+          "after": " bicyclette chez le mécanicien.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "la",
+          "tip": "Article défini féminin devant le nom « bicyclette » (on peut dire « une ») : « la ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Maëva est née ",
+          "after": "-bas.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "là",
+          "tip": "Indique un lieu (on peut dire « ici ») : il faut l'accent grave → « là ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": ", si j'ai bien compris, il ne faut pas t'attendre.",
+          "options": [
+            "Dont",
+            "Donc",
+            "D'on"
+          ],
+          "answer": "Donc",
+          "tip": "Conjonction qui signifie « par conséquent » ou sert à insister (« Dis donc ») → « Donc ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "C'est bien celui ",
+          "after": " je te parle.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "dont",
+          "tip": "Pronom relatif qui signifie « de qui » ou « de quoi » (ex. parlé de lui/de ce film) : « dont ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-violette",
+      "belt": "violette",
+      "label": "Ceinture violette",
+      "shortTitle": "si / s'y • sans / s'en",
+      "rule": "« si » exprime une condition ou « tellement ». « s'y » = se + y (il s'y rend = il se rend là-bas). « sans » = absence (contraire de avec). « s'en » = pronom devant un verbe (il s'en va).",
+      "examples": [
+        "Je ne sais pas si je peux venir. / Marc aime Paris, il s'y rend.",
+        "Emma préfère le café sans sucre. / Léo s'en va ce soir."
+      ],
+      "exercises": [
+        {
+          "before": "Marie ",
+          "after": " va sans rien dire.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Pronom réfléchi + « en » devant un verbe (ex. je m'en vais, elle s'en occupe) → « s'en ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je suis perdu ",
+          "after": " toi.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Préposition invariable indiquant l'absence (contraire de « avec ») → « sans ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Trois petits tours et puis ",
+          "after": " vont.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Pronom réfléchi + « en » devant un verbe (ex. je m'en vais, elle s'en occupe) → « s'en ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je ne sais pas ",
+          "after": " j'irai au marché demain.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "si",
+          "tip": "Conjonction qui exprime une condition ou une interrogation → « si ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " tu viens à Noël, prends tes skis.",
+          "options": [
+            "Si",
+            "S'y"
+          ],
+          "answer": "Si",
+          "tip": "Conjonction qui exprime une condition ou une interrogation → « Si ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Lucie adore la mer : elle ",
+          "after": " voit déjà.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Signifie « se + là-bas / à cela » devant un verbe (je m'y vois, je m'y fie) → « s'y ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je préfère le café ",
+          "after": " lait.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Préposition invariable indiquant l'absence (contraire de « avec ») → « sans ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " bruit, Laura s'en est allée.",
+          "options": [
+            "Sans",
+            "S'en"
+          ],
+          "answer": "Sans",
+          "tip": "Préposition invariable indiquant l'absence (contraire de « avec ») → « Sans ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ma chienne a sept petits, elle ",
+          "after": " occupe bien.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Pronom réfléchi + « en » devant un verbe (ex. je m'en vais, elle s'en occupe) → « s'en ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Cette maison est ",
+          "after": " grande que Manon s'y perd.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "si",
+          "tip": "Adverbe d'intensité qui signifie « tellement » → « si ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ses yeux sont ",
+          "after": " bleus qu'on dirait le ciel.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "si",
+          "tip": "Adverbe d'intensité qui signifie « tellement » → « si ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Le gymnase est à côté, Mona ",
+          "after": " entraine le soir.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Signifie « se + là-bas / à cela » devant un verbe (je m'y vois, je m'y fie) → « s'y ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elsa est restée ",
+          "after": " voix devant le gâteau.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Préposition invariable indiquant l'absence (contraire de « avec ») → « sans ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Un poussin est sorti du nid, la poule ne ",
+          "after": " rend pas compte.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Pronom réfléchi + « en » devant un verbe (ex. je m'en vais, elle s'en occupe) → « s'en ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "La pendule est en retard, il ne faut pas ",
+          "after": " fier.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Signifie « se + là-bas / à cela » devant un verbe (je m'y vois, je m'y fie) → « s'y ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Son bureau est mal rangé mais mon frère ",
+          "after": " retrouve quand même.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Signifie « se + là-bas / à cela » devant un verbe (je m'y vois, je m'y fie) → « s'y ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-marron",
+      "belt": "marron",
+      "label": "Ceinture marron",
+      "shortTitle": "peu/peut/peux • quel/qu'elle",
+      "rule": "« peu » = pas beaucoup. « peux / peut » = verbe pouvoir (« pouvait/pouvais »). « quel/quelle/quels/quelles » s'accordent avec le nom. « qu'elle / qu'elles » = que + elle(s) (on peut dire « qu'il(s) »).",
+      "examples": [
+        "Veux-tu un peu plus de tarte ? / Il peut sortir.",
+        "Quelle robe préfères-tu ? / Il faut qu'elle apprenne."
+      ],
+      "exercises": [
+        {
+          "before": "Je ",
+          "after": " rester au lit ce matin.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peux",
+          "tip": "Verbe pouvoir au présent (« pouvais ») avec « je » ou « tu » → terminaison en -x : « peux ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Comment ",
+          "after": "-tu faire ça ?",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peux",
+          "tip": "Verbe pouvoir au présent (« pouvais ») avec « je » ou « tu » → terminaison en -x : « peux ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "On ",
+          "after": " encore s'amuser un peu.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peut",
+          "tip": "Verbe pouvoir au présent (« pouvait ») avec « il / elle / on » → terminaison en -t : « peut ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " drôle d'histoire !",
+          "options": [
+            "Quel",
+            "Quelle",
+            "Qu'elle"
+          ],
+          "answer": "Quelle",
+          "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « Quelle ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je trouve ",
+          "after": " est très originale.",
+          "options": [
+            "quel",
+            "quelle",
+            "qu'elle"
+          ],
+          "answer": "qu'elle",
+          "tip": "Signifie « que + elle » : on peut remplacer par « qu'il » → « qu'elle ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je ne sais pas ",
+          "after": " cadeau lui offrir.",
+          "options": [
+            "quel",
+            "quelle",
+            "qu'elle"
+          ],
+          "answer": "quel",
+          "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « quel ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Mon petit frère mange ",
+          "after": ".",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peu",
+          "tip": "Mot invariable qui signifie « pas beaucoup » (on ne peut pas dire « pouvait ») → « peu ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": "-tu me donner un peu d'eau ?",
+          "options": [
+            "Peu",
+            "Peut",
+            "Peux"
+          ],
+          "answer": "Peux",
+          "tip": "Verbe pouvoir au présent (« pouvais ») avec « je » ou « tu » → terminaison en -x : « Peux ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Josette ne ",
+          "after": " pas être à l'heure.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peut",
+          "tip": "Verbe pouvoir au présent (« pouvait ») avec « il / elle / on » → terminaison en -t : « peut ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " sont gentilles !",
+          "options": [
+            "Quels",
+            "Quelles",
+            "Qu'elles"
+          ],
+          "answer": "Qu'elles",
+          "tip": "Signifie « que + elles » : on peut remplacer par « qu'ils » → « Qu'elles ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je ne sais pas ",
+          "after": " habits choisir.",
+          "options": [
+            "quels",
+            "quelles",
+            "qu'elles"
+          ],
+          "answer": "quels",
+          "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « quels ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "J'aimerais bien ",
+          "after": " ne soient pas en retard.",
+          "options": [
+            "quels",
+            "quelles",
+            "qu'elles"
+          ],
+          "answer": "qu'elles",
+          "tip": "Signifie « que + elles » : on peut remplacer par « qu'ils » → « qu'elles ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ses amis arrivèrent ",
+          "after": " de temps après.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peu",
+          "tip": "Mot invariable qui signifie « pas beaucoup » (on ne peut pas dire « pouvait ») → « peu ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Penses-tu ",
+          "after": " sont prêtes ?",
+          "options": [
+            "quels",
+            "quelles",
+            "qu'elles"
+          ],
+          "answer": "qu'elles",
+          "tip": "Signifie « que + elles » : on peut remplacer par « qu'ils » → « qu'elles ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " chaussons as-tu pris ?",
+          "options": [
+            "Quels",
+            "Quelles",
+            "Qu'elles"
+          ],
+          "answer": "Quels",
+          "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « Quels ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je ne sais pas ",
+          "after": " valises prendre.",
+          "options": [
+            "quels",
+            "quelles",
+            "qu'elles"
+          ],
+          "answer": "quelles",
+          "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « quelles ».",
+          "origin": "charivari"
+        }
+      ]
+    },
+    {
+      "id": "homo-noire",
+      "belt": "noire",
+      "label": "Ceinture noire",
+      "shortTitle": "leur / leurs • tout / tous",
+      "rule": "« leurs » prend un -s SEULEMENT devant un nom au pluriel (leurs cahiers). Devant un verbe (= à eux) ou un nom singulier, on écrit « leur ». « tout » est invariable devant un verbe/adjectif ou singulier ; « tous » s'accorde au masculin pluriel.",
+      "examples": [
+        "Il faut leur dire de revenir. / Ils ont pris leur voiture. / Leurs feutres.",
+        "J'ai tout compris ! / Je vais tous les midis chez ma grand-mère."
+      ],
+      "exercises": [
+        {
+          "before": "Elle ",
+          "after": " a dit d'apporter leurs cahiers.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Placé devant un verbe (= « à eux / à elles »), « leur » est un pronom invariable qui ne prend JAMAIS de « s » !",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle leur a dit d'apporter ",
+          "after": " cahiers.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Placé devant un nom au pluriel (appartenance à plusieurs personnes), on met un « s » → « leurs ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " as-tu dit de venir demain ?",
+          "options": [
+            "Leur",
+            "Leurs"
+          ],
+          "answer": "Leur",
+          "tip": "Placé devant un verbe (= « à eux / à elles »), « Leur » est un pronom invariable qui ne prend JAMAIS de « s » !",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je dois leur rendre ",
+          "after": " livres bientôt.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Placé devant un nom au pluriel (appartenance à plusieurs personnes), on met un « s » → « leurs ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Samy nous a ",
+          "after": " dit.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tout",
+          "tip": "Désigne l'ensemble de façon singulière/neutre (sans nom masculin pluriel derrière) → « tout ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Lina les a ",
+          "after": " félicités pour leurs résultats.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tous",
+          "tip": "Désigne plusieurs éléments ou personnes au masculin pluriel → « tous ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Anissa, tu as ",
+          "after": " pour réussir !",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tout",
+          "tip": "Désigne l'ensemble de façon singulière/neutre (sans nom masculin pluriel derrière) → « tout ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Maman ",
+          "after": " avait bien dit de rapporter leurs affaires.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Placé devant un verbe (= « à eux / à elles »), « leur » est un pronom invariable qui ne prend JAMAIS de « s » !",
+          "origin": "charivari"
+        },
+        {
+          "before": "La maîtresse ",
+          "after": " a donné des bons points.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Placé devant un verbe (= « à eux / à elles »), « leur » est un pronom invariable qui ne prend JAMAIS de « s » !",
+          "origin": "charivari"
+        },
+        {
+          "before": "On leur a demandé de ranger ",
+          "after": " chambre.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Devant un nom au singulier (une seule chambre / un seul sourire), pas de « s » → « leur ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Elle leur a dit à ",
+          "after": " de tout emporter.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tous",
+          "tip": "Désigne plusieurs éléments ou personnes au masculin pluriel → « tous ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Je manque à ",
+          "after": " mes devoirs !",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tous",
+          "tip": "Désigne plusieurs éléments ou personnes au masculin pluriel → « tous ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " a été dit, ils en sont tous convaincus.",
+          "options": [
+            "Tout",
+            "Tous"
+          ],
+          "answer": "Tout",
+          "tip": "Désigne l'ensemble de façon singulière/neutre (sans nom masculin pluriel derrière) → « Tout ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "",
+          "after": " sourire me remplit de joie.",
+          "options": [
+            "Leur",
+            "Leurs"
+          ],
+          "answer": "Leur",
+          "tip": "Devant un nom au singulier (une seule chambre / un seul sourire), pas de « s » → « Leur ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Ont-ils fait ",
+          "after": " devoirs ?",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Placé devant un nom au pluriel (appartenance à plusieurs personnes), on met un « s » → « leurs ».",
+          "origin": "charivari"
+        },
+        {
+          "before": "Lina a ",
+          "after": " compris !",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tout",
+          "tip": "Désigne l'ensemble de façon singulière/neutre (sans nom masculin pluriel derrière) → « tout ».",
+          "origin": "charivari"
+        }
+      ]
+    }
+  ]
+}
