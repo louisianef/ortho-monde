@@ -91,13 +91,30 @@ jobs:
                   'android:screenOrientation="fullSensor"',
                   xml_txt,
               )
+          camera_tags = []
+          if "android.permission.CAMERA" not in xml_txt:
+              camera_tags.append('    <uses-permission android:name="android.permission.CAMERA"/>')
+          if "android.hardware.camera" not in xml_txt:
+              camera_tags.append('    <uses-feature android:name="android.hardware.camera" android:required="false"/>')
+          if camera_tags:
+              inject_block = "\n".join(camera_tags) + "\n"
+              xml_txt, app_cnt = re.subn(
+                  r"(?=<application(?:\s|>))",
+                  inject_block,
+                  xml_txt,
+                  count=1,
+              )
+              assert app_cnt == 1, "Could not locate <application> in AndroidManifest.xml"
           root = ET.fromstring(xml_txt)
           ns_attr = "{http://schemas.android.com/apk/res/android}screenOrientation"
+          ns_name = "{http://schemas.android.com/apk/res/android}name"
           activities = root.findall(".//activity")
           assert activities, "No <activity> found in AndroidManifest.xml"
           assert activities[0].attrib.get(ns_attr) == "fullSensor", "screenOrientation attribute missing after parse"
+          assert any(el.attrib.get(ns_name) == "android.permission.CAMERA" for el in root.findall("./uses-permission")), "CAMERA permission missing"
+          assert any(el.attrib.get(ns_name) == "android.hardware.camera" for el in root.findall("./uses-feature")), "camera feature missing"
           manifest.write_text(xml_txt, encoding="utf-8")
-          print("[OK] Configured AndroidManifest.xml <activity> to fullSensor")
+          print("[OK] Configured AndroidManifest.xml <activity> to fullSensor + CAMERA permission/feature")
           PYEOF
 
       - name: Sync Capacitor Android assets

@@ -300,6 +300,10 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
     merged.heroName = nName || oName || "Exploratrice";
   }
 
+  const nGeminiKey = typeof newer.geminiApiKey === "string" ? newer.geminiApiKey.trim() : "";
+  const oGeminiKey = typeof older.geminiApiKey === "string" ? older.geminiApiKey.trim() : "";
+  merged.geminiApiKey = nGeminiKey || oGeminiKey || "";
+
   const pickPref = (key, fallbackVal) => (
     newer[key] !== undefined ? newer[key] : (older[key] !== undefined ? older[key] : fallbackVal)
   );
@@ -455,13 +459,14 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
   Array.from(new Set(Object.keys(lGds).concat(Object.keys(rGds)))).forEach((tKey) => {
     const ls = lGds[tKey];
     const rs = rGds[tKey];
+    let chosenSave = null;
     if (ls && rs) {
       const lu = Number(ls.updatedAt || 0) || 0;
       const ru = Number(rs.updatedAt || 0) || 0;
       if (ru > lu || (ru === lu && (rs.index || 0) > (ls.index || 0))) {
-        mergedSaves[tKey] = _csCloneSafe(rs);
+        chosenSave = _csCloneSafe(rs);
       } else {
-        mergedSaves[tKey] = _csCloneSafe(ls);
+        chosenSave = _csCloneSafe(ls);
       }
     } else {
       const only = ls || rs;
@@ -469,8 +474,12 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
       const otherTs = otherIsRemote ? rTs : lTs;
       const otherFinaleDone = Boolean((otherIsRemote ? rDpp[tKey] : lDpp[tKey])?.finaleDone);
       if (only && !(otherFinaleDone && otherTs > (Number(only.updatedAt || 0) || 0))) {
-        mergedSaves[tKey] = _csCloneSafe(only);
+        chosenSave = _csCloneSafe(only);
       }
+    }
+    if (chosenSave && typeof chosenSave === "object") {
+      chosenSave.paperMode = Boolean(chosenSave.paperMode);
+      mergedSaves[tKey] = chosenSave;
     }
   });
   merged.grandDicteeSave = mergedSaves;
@@ -681,7 +690,7 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
 const CloudSync = (() => {
   let _callbacks = {
     getState: null,
-    getVersion: () => "1.0.10",
+    getVersion: () => "1.0.15",
     onMergedState: null,
     onStatusChange: null
   };
@@ -872,7 +881,7 @@ const CloudSync = (() => {
     const token = await _ensureFreshToken(false);
     if (!token || !cfg || !_session) return false;
     const url = _getFirestoreDocUrl(cfg, _session.uid);
-    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.14") : "1.0.14").slice(0, 24);
+    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.15") : "1.0.15").slice(0, 24);
     const ts = Math.max(1, Math.floor(Number(stateObj.updatedAt || Date.now()) || Date.now()));
     const heroName = String(stateObj.heroName || "").slice(0, 60);
     const xpVal = Math.max(0, Math.min(10000000, Math.floor(Number(stateObj.xp || 0) || 0)));

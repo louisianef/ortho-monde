@@ -555,6 +555,9 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   const tierWords = filteredTierWords.length ? filteredTierWords : words;
   const n = tierWords.length;
 
+  const listMistakeCount = words.filter((w) => Boolean(w && st.reviewQueue?.[w.id])).length;
+  const tierMistakeCount = tierWords.filter((w) => Boolean(w && st.reviewQueue?.[w.id])).length;
+
   const packs = [];
   if (n > 0) {
     if (n <= 8) {
@@ -667,7 +670,11 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   }
 
   const finaleDone = Boolean(tp?.finaleDone) || (!hasAnyRecordedListPack && !hasRealTierPackProgress && Boolean(legacySteps.dictation));
-  const hasSavedFinale = Boolean(sv && Array.isArray(sv.wordIds) && sv.wordIds.length > 0 && Number(sv.index || 0) < sv.wordIds.length);
+  const hasSavedCatchUp = Boolean(sv && Array.isArray(sv.catchUp?.queueIds) && sv.catchUp.queueIds.length > 0);
+  const hasSavedFinale = Boolean(
+    sv && Array.isArray(sv.wordIds) && sv.wordIds.length > 0
+    && (Number(sv.index || 0) < sv.wordIds.length || hasSavedCatchUp)
+  );
   const finaleUnit = finaleDone
     ? 2
     : (hasSavedFinale && n > 0
@@ -677,13 +684,16 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   const earnedUnits = packEarnedUnits + (n > 0 ? finaleUnit : 0);
   const totalUnits = packCount * 3 + (n > 0 ? 2 : 0);
 
-  const listComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && finaleDone);
+  const rawComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && Boolean(finaleDone));
+  const listComplete = rawComplete && listMistakeCount === 0;
+  const needsMistakeReview = !listComplete && ((listMistakeCount > 0 && rawComplete) || (Boolean(finaleDone) && tierMistakeCount > 0));
   const writtenCount = Math.max(writtenWordIds.size, masteredCount);
 
   const hasAnySignal = Boolean(
     writtenCount > 0
     || seenCount > 0
     || masteredCount > 0
+    || listMistakeCount > 0
     || hasSavedFinale
     || hasRealTierPackProgress
     || Boolean(tp?.finaleDone)
@@ -697,16 +707,23 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
     realPct = 100;
   } else {
     const rawPct = totalUnits > 0 ? Math.round((earnedUnits / totalUnits) * 100) : 0;
-    realPct = hasAnySignal ? Math.max(1, Math.min(99, rawPct)) : 0;
+    realPct = (hasAnySignal || needsMistakeReview) ? Math.max(1, Math.min(99, rawPct)) : 0;
   }
 
-  const isStarted = !listComplete && realPct > 0;
+  const isStarted = !listComplete && (realPct > 0 || needsMistakeReview);
 
   let nextStep;
   if (listComplete) {
     activePackIndex = -1;
     activeStep = "done";
     nextStep = { mode: null, label: "Terminée 🎉", messageSuffix: "est 100 % maîtrisée !" };
+  } else if (needsMistakeReview) {
+    activeStep = "review";
+    nextStep = {
+      mode: "review",
+      label: `🩹 ${listMistakeCount} erreur${listMistakeCount > 1 ? "s" : ""} à refaire`,
+      messageSuffix: `refais ${listMistakeCount} erreur${listMistakeCount > 1 ? "s" : ""} pour terminer à 100 % !`
+    };
   } else if (activePackIndex >= 0) {
     const pNum = activePackIndex + 1;
     const pTotal = packCount;
@@ -737,12 +754,21 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   } else if (!finaleDone) {
     activeStep = "finale";
     if (hasSavedFinale) {
-      const doneF = Math.max(0, Number(sv.index || 0));
-      nextStep = {
-        mode: "dictation",
-        label: `Grande Dictée (${doneF}/${sv.wordIds.length})`,
-        messageSuffix: "reprends ta Grande Dictée finale !"
-      };
+      if (hasSavedCatchUp) {
+        const remCatch = sv.catchUp.queueIds.length;
+        nextStep = {
+          mode: "dictation",
+          label: `Rattrapage dictée (${remCatch} mot${remCatch > 1 ? "s" : ""})`,
+          messageSuffix: `termine le rattrapage de ${remCatch} mot${remCatch > 1 ? "s" : ""} !`
+        };
+      } else {
+        const doneF = Math.max(0, Number(sv.index || 0));
+        nextStep = {
+          mode: "dictation",
+          label: `Grande Dictée (${doneF}/${sv.wordIds.length})`,
+          messageSuffix: "reprends ta Grande Dictée finale !"
+        };
+      }
     } else {
       nextStep = {
         mode: "dictation",
@@ -765,12 +791,15 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
     masteredCount,
     writtenCount,
     seenCount,
+    listMistakeCount,
+    tierMistakeCount,
     realPct,
     packCount,
     activePackIndex,
     activeStep,
     allTierLearnDone,
     steps: legacySteps,
+    finaleDone,
     listComplete,
     isStarted,
     nextStep
@@ -802,6 +831,8 @@ function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
     masteredCount: prog.masteredCount,
     writtenCount: prog.writtenCount,
     seenCount: prog.seenCount,
+    listMistakeCount: prog.listMistakeCount,
+    tierMistakeCount: prog.tierMistakeCount,
     realPct: prog.realPct,
     packCount: prog.packCount,
     activePackIndex: prog.activePackIndex,
@@ -810,6 +841,7 @@ function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
     selSeen,
     learnDone,
     steps: prog.steps,
+    finaleDone: prog.finaleDone,
     listComplete: prog.listComplete,
     isStarted: prog.isStarted,
     nextStep: prog.nextStep

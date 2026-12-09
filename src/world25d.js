@@ -360,31 +360,45 @@ const World25D = (() => {
     return rawLists.filter((l) => l && l.id).map((l, idx) => {
       const words = Array.isArray(l.words) ? l.words : [];
       const total = words.length;
+      const reviewMap = st.reviewQueue || {};
       let mastered = 0;
       let seenCount = 0;
+      let fallbackMistakeCount = 0;
       for (let w = 0; w < total; w++) {
         const wid = words[w].id;
         if (masteredMap[wid]) mastered++;
         if (seenMap[wid]) seenCount++;
+        if (reviewMap[wid]) fallbackMistakeCount++;
       }
       const steps = listStepsMap[l.id] || {};
       const stepMeta = typeof getListNextStepMeta === "function"
         ? getListNextStepMeta(l, st)
         : (typeof computeListRealProgress === "function" ? computeListRealProgress(l, st) : null);
-      const isComplete = stepMeta ? Boolean(stepMeta.listComplete) : (total > 0 && mastered >= total);
-      const isStarted = stepMeta
-        ? Boolean(stepMeta.isStarted)
-        : (!isComplete && (mastered > 0 || seenCount > 0 || Boolean(steps.learn || steps.quiz || steps.scramble || steps.dictation)));
+      const listMistakeCount = (stepMeta && typeof stepMeta.listMistakeCount === "number")
+        ? stepMeta.listMistakeCount
+        : fallbackMistakeCount;
+      const tierMistakeCount = (stepMeta && typeof stepMeta.tierMistakeCount === "number")
+        ? stepMeta.tierMistakeCount
+        : listMistakeCount;
+      const isComplete = listMistakeCount === 0 && (stepMeta ? Boolean(stepMeta.listComplete) : (total > 0 && mastered >= total));
+      const isStarted = !isComplete && (
+        (stepMeta
+          ? Boolean(stepMeta.isStarted)
+          : (mastered > 0 || seenCount > 0 || Boolean(steps.learn || steps.quiz || steps.scramble || steps.dictation)))
+        || listMistakeCount > 0
+      );
       const writtenCount = stepMeta && typeof stepMeta.writtenCount === "number"
         ? stepMeta.writtenCount
         : mastered;
-      const pct = stepMeta && typeof stepMeta.realPct === "number"
+      let pct = stepMeta && typeof stepMeta.realPct === "number"
         ? stepMeta.realPct
         : (isComplete
           ? 100
           : (total > 0
             ? (isStarted ? Math.max(1, Math.min(99, Math.round((mastered / total) * 100))) : 0)
             : 0));
+      if (!isComplete && pct >= 100) pct = 99;
+      if (!isComplete && listMistakeCount > 0 && pct <= 0) pct = 1;
 
       const coordMeta = DICTEE_COORDS[l.id] || null;
       const region = coordMeta
@@ -422,6 +436,8 @@ const World25D = (() => {
         seenCount,
         steps,
         stepMeta,
+        listMistakeCount,
+        tierMistakeCount,
         pct,
         isComplete,
         isStarted
@@ -1176,6 +1192,21 @@ const World25D = (() => {
     `;
   }
 
+  function _normalizeDicteeCardState(d) {
+    const mistakeCount = (d.stepMeta && typeof d.stepMeta.listMistakeCount === "number")
+      ? d.stepMeta.listMistakeCount
+      : (typeof d.listMistakeCount === "number" ? d.listMistakeCount : 0);
+    const isComplete = Boolean(d.isComplete) && mistakeCount === 0;
+    const isStarted = !isComplete && (Boolean(d.isStarted) || mistakeCount > 0);
+    const pct = isComplete
+      ? 100
+      : (mistakeCount > 0 ? Math.max(1, Math.min(99, Number(d.pct || 0))) : Number(d.pct || 0));
+    const errLabel = mistakeCount > 0
+      ? `🩹 ${mistakeCount} erreur${mistakeCount > 1 ? "s" : ""} à refaire`
+      : "";
+    return { mistakeCount, isComplete, isStarted, pct, errLabel };
+  }
+
   function _renderDicteeListCardHtml(d) {
     const thumbHtml = d.artSrc
       ? `<img src="${d.artSrc}" alt="${_esc(d.title)}" loading="lazy">`
@@ -1187,26 +1218,29 @@ const World25D = (() => {
 
     const countryLabel = d.country || "Ma liste";
     const progWords = d.writtenCount || d.mastered || 0;
+    const norm = _normalizeDicteeCardState(d);
 
     let badgeHtml = '<span class="atlas-badge-new">🆕</span>';
     let subText = `${countryLabel} · ${d.total} mots`;
     let ctaLabel = "Commencer";
     let playStyle = "background:#58CC02; border-color:#46A302; border-bottom:3px solid #398702; color:#FFFFFF;";
 
-    if (d.isComplete) {
+    if (norm.isComplete) {
       badgeHtml = '<span class="atlas-badge-done">✅</span>';
       subText = `${countryLabel} · 100% (${d.total}/${d.total} mots)`;
       ctaLabel = "Revoir";
       playStyle = "background:#1CB0F6; border-color:#0E85C4; border-bottom:3px solid #0B6DA1; color:#FFFFFF;";
-    } else if (d.isStarted) {
-      badgeHtml = '<span class="atlas-badge-progress">🔥 En cours</span>';
-      subText = `${countryLabel} · ${d.pct}% (${progWords}/${d.total} mots)`;
+    } else if (norm.isStarted) {
+      badgeHtml = norm.mistakeCount > 0
+        ? `<span class="atlas-badge-progress">${_esc(norm.errLabel)}</span>`
+        : '<span class="atlas-badge-progress">🔥 En cours</span>';
+      subText = `${countryLabel} · ${norm.pct}% (${progWords}/${d.total} mots)`;
       ctaLabel = "▶ Continuer";
       playStyle = "background:linear-gradient(180deg, #FFB020, #FF9600); border-color:#CC7700; border-bottom:3px solid #A65E00; color:#FFFFFF;";
     }
 
     return `
-      <div class="atlas-card family-dictees ${d.isComplete ? "is-done" : d.isStarted ? "is-started" : ""}" role="button" tabindex="0" data-select-dictee="${_esc(d.id)}">
+      <div class="atlas-card family-dictees ${norm.isComplete ? "is-done" : norm.isStarted ? "is-started" : ""}" role="button" tabindex="0" data-select-dictee="${_esc(d.id)}">
         <span class="atlas-card-thumb is-art">${thumbHtml}</span>
         <span class="atlas-card-body">
           <span class="atlas-card-head">
@@ -1214,7 +1248,7 @@ const World25D = (() => {
             ${badgeHtml}
           </span>
           <span class="atlas-card-sub">${_esc(subText)}</span>
-          <span class="atlas-card-prog"><span class="atlas-card-prog-fill" style="width:${d.pct}%"></span></span>
+          <span class="atlas-card-prog"><span class="atlas-card-prog-fill" style="width:${norm.pct}%"></span></span>
         </span>
         <button type="button" class="atlas-card-cta" data-open-dictee="${_esc(d.id)}" style="${playStyle}">${_esc(ctaLabel)}</button>
       </div>
@@ -1230,42 +1264,64 @@ const World25D = (() => {
       ? `${_esc(d.code)} — ${_esc(d.title)}`
       : `${_esc(d.icon)} ${_esc(d.code)} — ${_esc(d.title)}`;
 
+    const norm = _normalizeDicteeCardState(d);
     const steps = d.steps || {};
     const allPacksDone = Boolean(d.stepMeta && d.stepMeta.packCount > 0 && d.stepMeta.activePackIndex === -1);
+    const rawNextStep = d.stepMeta && d.stepMeta.nextStep ? d.stepMeta.nextStep : null;
+    const finaleReached = Boolean(
+      steps.dictation
+      || (d.stepMeta && d.stepMeta.finaleDone)
+      || d.isComplete
+      || (rawNextStep && rawNextStep.mode === "review")
+    );
+    const dictationWarn = norm.mistakeCount > 0 && finaleReached;
     const stepItems = [
       { key: "learn", label: "📖 Découvrir", done: Boolean(steps.learn || (d.stepMeta && d.stepMeta.learnDone)) },
       { key: "quiz", label: "❓ Quiz", done: Boolean(steps.quiz || allPacksDone) },
       { key: "scramble", label: "🔤 Lettres", done: Boolean(steps.scramble || allPacksDone) },
-      { key: "dictation", label: "✍️ Dictée", done: Boolean(steps.dictation || d.isComplete) }
+      {
+        key: "dictation",
+        label: dictationWarn ? norm.errLabel : "✍️ Dictée",
+        done: norm.isComplete || (Boolean(steps.dictation) && norm.mistakeCount === 0),
+        warn: dictationWarn
+      }
     ];
 
     const badgesHtml = stepItems.map((st) => {
-      const bg = st.done ? "#DCFCE7" : "#F1F5F9";
-      const brd = st.done ? "#86EFAC" : "#CBD5E1";
-      const col = st.done ? "#166534" : "#475569";
+      const bg = st.done ? "#DCFCE7" : (st.warn ? "#FFF7ED" : "#F1F5F9");
+      const brd = st.done ? "#86EFAC" : (st.warn ? "#FB923C" : "#CBD5E1");
+      const col = st.done ? "#166534" : (st.warn ? "#B45309" : "#475569");
       const mark = st.done ? " ✓" : "";
-      return `<span style="display:inline-flex; align-items:center; justify-content:center; padding:6px 8px; border-radius:10px; border:1.5px solid ${brd}; background:${bg}; color:${col}; font-size:0.78rem; font-weight:850; white-space:nowrap;">${_esc(st.label + mark)}</span>`;
+      const wrapStyle = st.warn ? "white-space:normal; text-align:center; line-height:1.2;" : "white-space:nowrap;";
+      return `<span style="display:inline-flex; align-items:center; justify-content:center; padding:6px 8px; border-radius:10px; border:1.5px solid ${brd}; background:${bg}; color:${col}; font-size:0.78rem; font-weight:850; ${wrapStyle}">${_esc(st.label + mark)}</span>`;
     }).join("");
 
-    const nextHint = d.stepMeta && d.stepMeta.nextStep ? d.stepMeta.nextStep.label : "Découvrir les mots";
+    const nextHint = (norm.mistakeCount > 0 && (!rawNextStep || !rawNextStep.mode || rawNextStep.mode === "review" || finaleReached))
+      ? norm.errLabel
+      : (rawNextStep && rawNextStep.label ? rawNextStep.label : "Découvrir les mots");
     const progWords = d.writtenCount || d.mastered || 0;
-    const coverStatsPill = d.isComplete
+    const coverStatsPill = norm.isComplete
       ? `100% · ${d.total}/${d.total} mots`
-      : (d.isStarted ? `${d.pct}% · ${progWords}/${d.total} mots` : `${d.total} mots`);
-    const statusText = d.isComplete
+      : (norm.isStarted ? `${norm.pct}% · ${progWords}/${d.total} mots` : `${d.total} mots`);
+    const statusText = norm.isComplete
       ? "✅ Terminée · 100%"
-      : (d.isStarted ? `🔥 En cours · ${d.pct}%` : "🆕 Pas commencée · 0%");
-    const ctaText = d.isComplete
+      : (norm.mistakeCount > 0
+        ? norm.errLabel
+        : (norm.isStarted ? `🔥 En cours · ${norm.pct}%` : "🆕 Pas commencée · 0%"));
+    const statusHtml = (!norm.isComplete && norm.mistakeCount > 0)
+      ? `<span class="atlas-badge-progress">${_esc(statusText)}</span>`
+      : `<span>${_esc(statusText)}</span>`;
+    const ctaText = norm.isComplete
       ? "🔁 REVOIR"
-      : (d.isStarted ? `▶ CONTINUER : ${nextHint}` : "▶ COMMENCER");
-    const ctaBg = d.isComplete
+      : (norm.isStarted ? `▶ CONTINUER : ${nextHint}` : "▶ COMMENCER");
+    const ctaBg = norm.isComplete
       ? "border-bottom:4px solid #0B6DA1; background:#1CB0F6; box-shadow:0 4px 12px rgba(28,176,246,0.28);"
-      : (d.isStarted
+      : (norm.isStarted
         ? "border-bottom:4px solid #A65E00; background:linear-gradient(180deg, #FFB020, #FF9600); box-shadow:0 4px 12px rgba(255,150,0,0.28);"
         : "border-bottom:4px solid #398702; background:#58CC02; box-shadow:0 4px 12px rgba(88,204,2,0.28);");
 
     return `
-      <div class="atlas-card family-dictees is-detail ${d.isComplete ? "is-done" : d.isStarted ? "is-started" : ""}" style="display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:12px; cursor:default; border-left:1.5px solid #CBD5E1; border-bottom:4px solid #CBD5E1;">
+      <div class="atlas-card family-dictees is-detail ${norm.isComplete ? "is-done" : norm.isStarted ? "is-started" : ""}" style="display:flex; flex-direction:column; align-items:stretch; gap:10px; padding:12px; cursor:default; border-left:1.5px solid #CBD5E1; border-bottom:4px solid #CBD5E1;">
         <div style="position:relative;">
           ${coverHtml}
           <span style="position:absolute; left:10px; bottom:10px; padding:4px 10px; border-radius:999px; background:rgba(15,23,42,0.78); color:#FFFFFF; font-size:0.78rem; font-weight:850; backdrop-filter:blur(4px);">📍 ${_esc(d.country || "Voyage")}</span>
@@ -1274,11 +1330,11 @@ const World25D = (() => {
         <div style="display:flex; flex-direction:column; gap:4px;">
           <div style="font-size:1.08rem; font-weight:900; color:#0F172A; line-height:1.2;">${cleanTitle}</div>
           ${d.description ? `<div style="font-size:0.82rem; font-weight:650; color:#475569; line-height:1.35;">${_esc(d.description)}</div>` : ""}
-          <div style="display:flex; align-items:center; justify-content:space-between; font-size:0.76rem; font-weight:850; color:#334155; margin-top:2px;">
-            <span>${_esc(statusText)}</span>
-            <span>${d.pct}%</span>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:0.76rem; font-weight:850; color:#334155; margin-top:2px;">
+            ${statusHtml}
+            <span>${norm.pct}%</span>
           </div>
-          <div class="atlas-card-prog" style="margin-top:2px;"><span class="atlas-card-prog-fill" style="width:${d.pct}%"></span></div>
+          <div class="atlas-card-prog" style="margin-top:2px;"><span class="atlas-card-prog-fill" style="width:${norm.pct}%"></span></div>
         </div>
         <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px;">
           ${badgesHtml}

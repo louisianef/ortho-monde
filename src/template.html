@@ -627,6 +627,7 @@
             </div>
           </div>
           <div id="dc-tts-note" class="subtle-note hidden"></div>
+          <div id="dc-catchup-banner" class="catchup-banner hidden"></div>
           <div id="dc-clue" class="clue-box"></div>
           <div id="dc-sentence" class="sentence-box"></div>
           <form id="dc-form" class="dictation-form" autocomplete="off">
@@ -655,6 +656,59 @@
               <button id="dc-submit-btn" type="submit" class="btn btn-primary">✅ Vérifier</button>
             </div>
           </form>
+          <div id="dc-paper-pane" class="paper-dictee-pane hidden">
+            <div class="paper-bonus-banner">
+              <span>📓 Mode Cahier réel</span>
+              <span class="paper-bonus-pill">🎁 BONUS Pièces ×2 + 💎</span>
+            </div>
+
+            <div id="dc-paper-dictate">
+              <div id="dc-paper-step-label" class="paper-word-num">Mot N°1 / 1</div>
+              <div id="dc-paper-context" class="paper-context"></div>
+              <div class="paper-oral-controls">
+                <button id="dc-paper-listen" type="button" class="btn btn-primary">🔊 Réécouter</button>
+                <button id="dc-paper-hint-btn" type="button" class="btn btn-warn">💡 Astuce</button>
+              </div>
+              <div id="dc-paper-hint-tip" class="tip-box hint-tip hidden"></div>
+              <div class="paper-nav-row">
+                <button id="dc-paper-prev" type="button" class="btn btn-soft">← Précédent</button>
+                <button id="dc-paper-next" type="button" class="btn btn-primary">Mot suivant →</button>
+                <button id="dc-paper-finish-dictate" type="button" class="btn btn-good">✅ J'ai fini, corriger mon cahier →</button>
+              </div>
+            </div>
+
+            <div id="dc-paper-grade" class="hidden">
+              <div class="paper-grade-choices">
+                <div class="paper-ai-card">
+                  <div id="dc-paper-ai-status" class="subtle-note"></div>
+                  <input type="file" id="dc-paper-camera" accept="image/*" capture="environment" class="sr-only-input" />
+                  <input type="file" id="dc-paper-gallery" accept="image/*" class="sr-only-input" />
+                  <div class="chips-row">
+                    <button type="button" id="dc-paper-photo-btn" class="btn btn-primary">📸 Prendre une photo</button>
+                    <button type="button" id="dc-paper-gallery-btn" class="btn btn-soft">🖼️ Galerie</button>
+                  </div>
+                  <div id="dc-paper-no-key-box" class="paper-no-key-box hidden">
+                    <span class="subtle-note">🔑 Ajoute une clé Google AI Studio (gratuite) dans les Réglages pour lire la photo automatiquement, ou corrige hors-ligne ci-dessous.</span>
+                    <button type="button" id="dc-paper-open-settings-btn" class="btn btn-soft btn-sm">⚙️ Configurer la clé Gemini</button>
+                  </div>
+                  <div id="dc-paper-photo-loading" class="paper-photo-loading hidden">🔍 Lecture du cahier en cours...</div>
+                  <img id="dc-paper-photo-preview" class="paper-photo-preview hidden" alt="Aperçu de la dictée sur cahier" />
+                  <div id="dc-paper-photo-error" class="paper-photo-error hidden"></div>
+                </div>
+                <button type="button" id="dc-paper-selfcheck-btn" class="btn btn-soft btn-block">👀 Corriger moi-même (hors-ligne)</button>
+              </div>
+
+              <div id="dc-paper-checklist" class="paper-checklist hidden">
+                <div id="dc-paper-check-actions" class="paper-check-actions">
+                  <button type="button" id="dc-paper-mark-all-ok" class="btn btn-good btn-sm">✅ Tout cocher réussi</button>
+                  <span id="dc-paper-score-live" class="q-counter">0 / 0</span>
+                </div>
+                <div id="dc-paper-check-rows" class="paper-check-rows"></div>
+                <button type="button" id="dc-paper-validate-btn" class="btn btn-primary btn-block">🏆 Valider la correction &amp; Recevoir mon bonus !</button>
+                <button type="button" id="dc-paper-back-dictate" class="btn btn-soft btn-block">← Réécouter les mots</button>
+              </div>
+            </div>
+          </div>
           <div id="dc-feedback" class="hidden"></div>
           <div id="dc-sticky-footer" class="exercise-sticky-footer hidden">
             <button id="dc-next" type="button" class="btn btn-primary hidden">Continuer →</button>
@@ -670,6 +724,8 @@
           <div id="res-stars" class="stars-big">⭐⭐⭐</div>
           <h2 id="res-title" style="margin:0; font-size:1.45rem; font-weight:900;">Bravo !</h2>
           <p id="res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
+          <div id="res-paper-bonus" class="res-paper-bonus hidden"></div>
+          <div id="res-catchup-badge" class="res-catchup-badge hidden"></div>
           <div class="chips-row" style="justify-content:center;">
             <span id="res-xp" class="stat-pill coins">+0 🪙</span>
             <span id="res-combo" class="stat-pill streak">🔥 Série max : 0</span>
@@ -679,6 +735,7 @@
           <div id="res-wishlist" style="width:100%;"></div>
           <div class="chips-row" style="justify-content:center; margin-top:6px;">
             <button id="res-retry-errors" type="button" class="btn btn-warn hidden">🔁 Retravailler mes erreurs</button>
+            <button id="res-retry-errors-paper" type="button" class="btn btn-paper-mode hidden">📓 Refaire sur cahier · ×2</button>
             <button id="res-next-step" type="button" class="btn btn-primary hidden">➡️ Étape suivante</button>
             <button id="res-back-list" type="button" class="btn btn-soft">Voir le plan de la liste</button>
           </div>
@@ -1160,6 +1217,20 @@
         <div id="cloud-msg" class="subtle-note hidden"></div>
       </div>
 
+      <div id="gemini-key-box" class="cloud-account-box">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:0.95rem; color:var(--primary-dark);">📸 Correction photo IA (Gemini)</strong>
+        </div>
+        <div class="subtle-note">
+          Optionnel (parent) : colle une clé API Google AI Studio pour analyser la photo du cahier. La correction guidée hors-ligne marche toujours sans clé !
+        </div>
+        <div class="cloud-form-row">
+          <input type="password" id="settings-gemini-key" autocomplete="off" spellcheck="false" placeholder="AIza..." />
+          <button type="button" id="btn-save-gemini-key" class="btn btn-primary">Enregistrer</button>
+        </div>
+        <div id="settings-gemini-status" class="cloud-status-msg"></div>
+      </div>
+
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <p class="subtle-note" style="margin:0;">
         Exporte les progrès, ceintures, maison, avatar et listes personnalisées en fichier JSON (utile pour passer du PC à la tablette), ou importe une sauvegarde.
@@ -1175,7 +1246,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.14</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.15</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>

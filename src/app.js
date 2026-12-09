@@ -135,6 +135,7 @@ function defaultState() {
     autoReadTip: true,
     speechSlow: false,
     preferredVoiceName: "",
+    geminiApiKey: "",
     tierFilter: 3,
     tierDefaultMigratedV110: true,
     updatedAt: 0,
@@ -436,6 +437,7 @@ function normalizeLoadedState(parsed) {
   if (merged.voiceEnabled === undefined) merged.voiceEnabled = true;
   if (merged.autoReadTip === undefined) merged.autoReadTip = true;
   if (merged.preferredVoiceName === undefined) merged.preferredVoiceName = "";
+  merged.geminiApiKey = typeof src.geminiApiKey === "string" ? src.geminiApiKey.trim() : "";
   if (merged.wishlistItemId === undefined) merged.wishlistItemId = null;
   merged.mastered = Object.assign({}, src.mastered || {});
   merged.seen = Object.assign({}, src.seen || {});
@@ -483,11 +485,22 @@ function normalizeLoadedState(parsed) {
     Object.keys(src.grandDicteeSave).forEach((k) => {
       const sv = src.grandDicteeSave[k];
       if (!sv || typeof sv !== "object" || !Array.isArray(sv.wordIds) || !sv.wordIds.length) return;
+      let normCatchUp = null;
+      if (sv.catchUp && typeof sv.catchUp === "object" && Array.isArray(sv.catchUp.queueIds) && sv.catchUp.queueIds.length) {
+        normCatchUp = {
+          queueIds: sv.catchUp.queueIds.map(String),
+          totalInitial: Math.max(sv.catchUp.queueIds.length, Math.floor(Number(sv.catchUp.totalInitial || 0)) || 0),
+          completedCount: Math.max(0, Math.floor(Number(sv.catchUp.completedCount || 0)) || 0)
+        };
+      }
       merged.grandDicteeSave[String(k)] = {
         wordIds: sv.wordIds.map(String),
         index: Math.max(0, Math.floor(Number(sv.index || 0)) || 0),
         results: Array.isArray(sv.results) ? sv.results.slice() : [],
         score: Math.max(0, Math.floor(Number(sv.score || 0)) || 0),
+        maxCombo: Math.max(0, Math.floor(Number(sv.maxCombo || 0)) || 0),
+        paperMode: Boolean(sv.paperMode),
+        ...(normCatchUp ? { catchUp: normCatchUp } : {}),
         updatedAt: Number(sv.updatedAt || Date.now()) || Date.now()
       };
     });
@@ -2576,14 +2589,30 @@ function getListArtworkHtml(l, showBadge = true) {
 }
 
 function getListProgressMetaSafe(l, tierOverride = null) {
-  if (typeof computeListRealProgress === "function") {
-    return computeListRealProgress(l, state, tierOverride);
-  }
+  const words = Array.isArray(l?.words) ? l.words : [];
   const activeTier = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 3));
   const tierMax = [1, 2, 3].includes(activeTier) ? activeTier : 3;
-  const words = Array.isArray(l?.words) ? l.words : [];
   const tierWords = words.filter((w) => (w.tier || 1) <= tierMax);
   const effectiveWords = tierWords.length ? tierWords : words;
+  const listMistakeCount = words.filter((w) => Boolean(state.reviewQueue?.[w.id])).length;
+  const tierMistakeCount = effectiveWords.filter((w) => Boolean(state.reviewQueue?.[w.id])).length;
+
+  if (typeof computeListRealProgress === "function") {
+    const res = Object.assign({}, computeListRealProgress(l, state, tierOverride) || {});
+    if (res.listMistakeCount === undefined) res.listMistakeCount = listMistakeCount;
+    if (res.tierMistakeCount === undefined) res.tierMistakeCount = tierMistakeCount;
+    if (res.listMistakeCount > 0) {
+      res.listComplete = false;
+      res.realPct = Math.min(99, Math.max(1, Number(res.realPct || 0) || 1));
+      res.isStarted = true;
+      res.nextStep = {
+        mode: "review",
+        label: `🩹 ${res.listMistakeCount} erreur${res.listMistakeCount > 1 ? "s" : ""} à refaire`
+      };
+    }
+    return res;
+  }
+
   const tp = ensureDicteeTierProgress(l.id, tierMax, false);
   const writtenSet = new Set();
   Object.values(tp.packs || {}).forEach((pk) => {
@@ -2595,26 +2624,32 @@ function getListProgressMetaSafe(l, tierOverride = null) {
   const total = words.length;
   const tierTotal = effectiveWords.length || total;
   const steps = state.listSteps?.[l.id] || {};
-  const listComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && Boolean(tp.finaleDone));
+  const rawComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && Boolean(tp.finaleDone));
+  const listComplete = rawComplete && listMistakeCount === 0;
   const rawPct = tierTotal > 0 ? Math.round((writtenCount / tierTotal) * 100) : 0;
   const hasRealPack = Object.values(tp.packs || {}).some((pk) => (
     pk && (pk.learnDone || pk.quizDone || pk.scrambleDone || (Array.isArray(pk.learnedWordIds) && pk.learnedWordIds.length > 0))
   ));
-  const hasAny = writtenCount > 0 || masteredCount > 0 || Boolean(tp.finaleDone) || hasRealPack;
+  const hasAny = writtenCount > 0 || masteredCount > 0 || Boolean(tp.finaleDone) || hasRealPack || listMistakeCount > 0;
   const realPct = listComplete ? 100 : hasAny ? Math.max(1, Math.min(99, rawPct)) : 0;
   const isStarted = !listComplete && realPct > 0;
   const fbMeta = typeof getListNextStepMeta === "function" ? getListNextStepMeta(l, state, tierMax) : null;
+  const nextStep = listMistakeCount > 0
+    ? { mode: "review", label: `🩹 ${listMistakeCount} erreur${listMistakeCount > 1 ? "s" : ""} à refaire` }
+    : (fbMeta?.nextStep || { label: listComplete ? "Terminée 🎉" : "Découvrir les mots" });
   return {
     total,
     tierTotal,
     masteredCount,
     writtenCount,
     seenCount: words.filter((w) => state.seen?.[w.id]).length,
+    listMistakeCount,
+    tierMistakeCount,
     realPct,
     steps,
     listComplete,
     isStarted,
-    nextStep: fbMeta?.nextStep || { label: listComplete ? "Terminée 🎉" : "Découvrir les mots" }
+    nextStep
   };
 }
 
@@ -2658,25 +2693,32 @@ function renderDicteesHome() {
   });
 
   cardsData.forEach(({ l, meta, realPct }) => {
+    const errCount = Number(meta.listMistakeCount || 0) || 0;
+    const effectiveDone = Boolean(meta.listComplete) && errCount === 0;
+    const displayPct = errCount > 0 ? Math.min(99, realPct) : realPct;
     const progCount = meta.writtenCount !== undefined
       ? Math.min(meta.tierTotal || meta.total, meta.writtenCount)
       : meta.masteredCount;
     const progTotal = meta.tierTotal || meta.total;
-    const statusPill = meta.listComplete
-      ? `<span class="state-pill is-done">✅ Terminée</span>`
-      : meta.isStarted
-        ? `<span class="state-pill is-progress">🔥 En cours</span>`
-        : `<span class="state-pill is-new">🆕 Pas commencée</span>`;
-    const nextLine = meta.listComplete
-      ? `🎉 Liste maîtrisée à 100 % !`
-      : `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep?.label || "Découvrir les mots")}`;
-    const ctaLabel = meta.listComplete ? "Revoir" : meta.isStarted ? "▶ Continuer" : "Commencer";
-    const ctaCls = meta.isStarted && !meta.listComplete ? "btn-primary" : "btn-soft";
+    const statusPill = errCount > 0
+      ? `<span class="state-pill is-progress">🩹 ${errCount} erreur${errCount > 1 ? "s" : ""} à refaire</span>`
+      : effectiveDone
+        ? `<span class="state-pill is-done">✅ Terminée</span>`
+        : meta.isStarted
+          ? `<span class="state-pill is-progress">🔥 En cours</span>`
+          : `<span class="state-pill is-new">🆕 Pas commencée</span>`;
+    const nextLine = errCount > 0
+      ? `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep?.label || `🩹 ${errCount} erreur${errCount > 1 ? "s" : ""} à refaire`)}`
+      : effectiveDone
+        ? `🎉 Liste maîtrisée à 100 % !`
+        : `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep?.label || "Découvrir les mots")}`;
+    const ctaLabel = effectiveDone ? "Revoir" : (meta.isStarted || errCount > 0) ? "▶ Continuer" : "Commencer";
+    const ctaCls = (meta.isStarted || errCount > 0) && !effectiveDone ? "btn-primary" : "btn-soft";
 
     const hasArt = Boolean(typeof ARTWORKS_DATA !== "undefined" && ARTWORKS_DATA && ARTWORKS_DATA[l.id]);
     const countryPrefix = hasArt ? "" : `${escHtml(l.emoji || "🌍")} `;
     const card = document.createElement("div");
-    card.className = `list-card theme-${l.theme || "custom"} ${meta.listComplete ? "is-done" : meta.isStarted ? "is-in-progress" : ""}`.trim();
+    card.className = `list-card theme-${l.theme || "custom"} ${effectiveDone ? "is-done" : (meta.isStarted || errCount > 0) ? "is-in-progress" : ""}`.trim();
     card.innerHTML = `
       ${getListArtworkHtml(l, true)}
       <div class="list-card-head" style="justify-content:space-between; align-items:flex-start;">
@@ -2687,8 +2729,8 @@ function renderDicteesHome() {
         ${statusPill}
       </div>
       <div class="progress-wrap">
-        <div class="progress-meta"><span>Progression</span><span>${progCount} / ${progTotal} mots (${realPct}%)</span></div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${realPct}%"></div></div>
+        <div class="progress-meta"><span>Progression</span><span>${progCount} / ${progTotal} mots (${displayPct}%)</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${displayPct}%"></div></div>
       </div>
       <div class="list-card-foot" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto;">
         <div class="subtle-note" style="color:var(--ink); flex:1; min-width:0;">${nextLine}</div>
@@ -2962,8 +3004,13 @@ function getValidGrandDicteeSave(listId, tierOverride = null) {
   const restoredWords = sv.wordIds.map((wid) => byId.get(wid) || findWordById(wid)).filter(Boolean);
   if (!restoredWords.length) return null;
   const idx = Math.max(0, Math.floor(Number(sv.index || 0)) || 0);
+  const rawQueueIds = Array.isArray(sv.catchUp?.queueIds) ? sv.catchUp.queueIds : [];
+  const catchUpWords = rawQueueIds.map((wid) => byId.get(wid) || findWordById(wid)).filter(Boolean);
+  if (catchUpWords.length > 0) {
+    return { save: sv, words: restoredWords, index: idx, tierKey, catchUpWords };
+  }
   if (idx >= restoredWords.length) return null;
-  return { save: sv, words: restoredWords, index: idx, tierKey };
+  return { save: sv, words: restoredWords, index: idx, tierKey, catchUpWords: null };
 }
 
 function renderListHub(listId) {
@@ -3001,10 +3048,13 @@ function renderListHub(listId) {
 
   const activeTier = Number(state.tierFilter || 3);
   const realProg = getListProgressMetaSafe(l, activeTier);
+  const listErrCount = Number(realProg.listMistakeCount || 0) || 0;
   const progCount = Math.min(realProg.tierTotal || realProg.total, realProg.writtenCount !== undefined ? realProg.writtenCount : realProg.masteredCount);
   const progTotal = realProg.tierTotal || realProg.total || l.words.length;
-  const progPct = typeof realProg.realPct === "number" ? realProg.realPct : (progTotal ? Math.round((progCount / progTotal) * 100) : 0);
-  document.getElementById("hub-mastery-text").textContent = `${progPct}% · ${progCount}/${progTotal} mots`;
+  let progPct = typeof realProg.realPct === "number" ? realProg.realPct : (progTotal ? Math.round((progCount / progTotal) * 100) : 0);
+  if (listErrCount > 0) progPct = Math.min(99, Math.max(1, progPct));
+  const errSuffix = listErrCount > 0 ? ` · 🩹 ${listErrCount} erreur${listErrCount > 1 ? "s" : ""} à refaire` : "";
+  document.getElementById("hub-mastery-text").textContent = `${progPct}% · ${progCount}/${progTotal} mots${errSuffix}`;
   document.getElementById("hub-mastery-fill").style.width = `${progPct}%`;
 
   const tierWords1 = l.words.filter((w) => (w.tier || 1) <= 1);
@@ -3074,13 +3124,23 @@ function renderListHub(listId) {
             <div class="subtle-note">Réussis-les sans indice pour les valider définitivement !</div>
           </div>
         </div>
-        <button type="button" class="js-hub-review-cta">🩹 Retravailler</button>
+        <div class="paper-mode-actions hub-review-actions">
+          <button type="button" class="js-hub-review-cta js-hub-review-start">🩹 Retravailler (clavier)</button>
+          <button type="button" class="btn btn-paper-mode js-hub-review-paper">📓 Sur cahier · ×2</button>
+        </div>
       `;
-      const revBtn = reviewBanner.querySelector(".js-hub-review-cta");
+      const revBtn = reviewBanner.querySelector(".js-hub-review-start");
       if (revBtn) {
         revBtn.addEventListener("click", () => {
           sfx.tap();
           startReviewMistakesMode(listId);
+        });
+      }
+      const revPaperBtn = reviewBanner.querySelector(".js-hub-review-paper");
+      if (revPaperBtn) {
+        revPaperBtn.addEventListener("click", () => {
+          sfx.tap();
+          startPaperDictation(listId, listMistakes, { isMistakeReview: true });
         });
       }
     } else {
@@ -3357,7 +3417,8 @@ function renderListHub(listId) {
   // 5) Finale Card: Grande Dictée du voyage
   if (isFullTierTrack && tierWords.length > 0) {
     const tierMistakeCount = tierWords.filter((w) => isWordPrioritized(w)).length;
-    const finaleCls = finaleDone ? "is-done" : finaleUnlocked ? "is-ready" : "is-locked";
+    const finaleCleanDone = Boolean(finaleDone && tierMistakeCount === 0);
+    const finaleCls = finaleCleanDone ? "is-done" : finaleUnlocked ? "is-ready" : "is-locked";
     const finaleCard = document.createElement("div");
     finaleCard.className = `dt-finale-card ${finaleCls}`;
 
@@ -3365,11 +3426,13 @@ function renderListHub(listId) {
     const prioPillHtml = tierMistakeCount > 0
       ? `<span class="priority-review-pill">🔁 À consolider (${tierMistakeCount})</span>`
       : "";
-    const statusBadge = finaleDone
-      ? `<span class="state-pill is-done">✅ Validée${bestTxt}</span>`
-      : finaleUnlocked
-        ? `<span class="state-pill is-ready">🔓 Prête${bestTxt}</span>`
-        : `<span class="state-pill is-new">🔒 Verrouillée</span>`;
+    const statusBadge = finaleDone && tierMistakeCount > 0
+      ? `<span class="state-pill is-progress">🩹 ${tierMistakeCount} erreur${tierMistakeCount > 1 ? "s" : ""} à refaire${bestTxt}</span>`
+      : finaleDone
+        ? `<span class="state-pill is-done">✅ Validée${bestTxt}</span>`
+        : finaleUnlocked
+          ? `<span class="state-pill is-ready">🔓 Prête${bestTxt}</span>`
+          : `<span class="state-pill is-new">🔒 Verrouillée</span>`;
 
     let actionHtml = "";
     if (!finaleUnlocked) {
@@ -3379,18 +3442,47 @@ function renderListHub(listId) {
           <button type="button" class="btn btn-primary btn-sm js-dt-finale-unlock">🔓 Débloquer la Grande Dictée</button>
         </div>
       `;
-    } else if (savedFinale) {
-      actionHtml = `
-        <div class="dt-resume-row">
-          <button type="button" class="btn btn-primary btn-sm js-dt-finale-resume">▶️ Reprendre (${savedFinale.index}/${savedFinale.words.length})</button>
-          <button type="button" class="btn btn-soft btn-sm js-dt-finale-restart">Recommencer</button>
-        </div>
-      `;
     } else {
-      const btnLabel = finaleDone ? "🔁 Rejouer la Grande Dictée" : "🏆 Lancer la Grande Dictée";
+      const hasPaperSave = Boolean(savedFinale && savedFinale.save && savedFinale.save.paperMode);
+      const hasKeyboardSave = Boolean(savedFinale && !hasPaperSave);
+      const kbBtnLabel = finaleDone ? "🔁 Rejouer (⌨️ Clavier)" : "⌨️ Clavier";
+      const kbResumeText = hasKeyboardSave && savedFinale.catchUpWords
+        ? `🩹 Reprendre rattrapage (${savedFinale.catchUpWords.length} err.)`
+        : hasKeyboardSave
+          ? `⌨️ Clavier · Reprendre (${savedFinale.index}/${savedFinale.words.length})`
+          : "";
+      const keyboardColHtml = hasKeyboardSave
+        ? `
+          <div class="dt-resume-row">
+            <button type="button" class="btn btn-primary btn-sm js-dt-finale-resume">${kbResumeText}</button>
+            <button type="button" class="btn btn-soft btn-sm js-dt-finale-restart">Recommencer</button>
+          </div>
+        `
+        : `<button type="button" class="btn btn-primary btn-sm js-dt-finale-start">${kbBtnLabel}</button>`;
+      const paperColHtml = hasPaperSave
+        ? `
+          <div class="dt-resume-row">
+            <button type="button" class="btn btn-paper-mode js-dt-finale-paper-resume">
+              <span>📓 Sur mon cahier · Reprendre (${savedFinale.index}/${savedFinale.words.length})</span>
+              <span class="paper-bonus-pill">🎁 BONUS ×2 + 💎</span>
+            </button>
+            <button type="button" class="btn btn-soft btn-sm js-dt-finale-paper-restart">Recommencer</button>
+          </div>
+        `
+        : `
+          <button type="button" class="btn btn-paper-mode js-dt-finale-paper">
+            <span>📓 Sur mon cahier</span>
+            <span class="paper-bonus-pill">🎁 BONUS ×2 + 💎</span>
+          </button>
+        `;
+      const fixMistakesHtml = (finaleDone && tierMistakeCount > 0)
+        ? `<div class="dt-resume-row"><button type="button" class="btn btn-warn btn-sm js-dt-finale-fix-mistakes">🩹 Refaire mes ${tierMistakeCount} erreur${tierMistakeCount > 1 ? "s" : ""}</button></div>`
+        : "";
       actionHtml = `
-        <div class="dt-resume-row">
-          <button type="button" class="btn btn-primary btn-sm js-dt-finale-start">${btnLabel}</button>
+        ${fixMistakesHtml}
+        <div class="paper-mode-actions dt-finale-mode-actions">
+          ${keyboardColHtml}
+          ${paperColHtml}
         </div>
       `;
     }
@@ -3439,6 +3531,51 @@ function renderListHub(listId) {
       startBtn.addEventListener("click", () => {
         sfx.tap();
         startDictation({ isFinale: true, resume: false });
+      });
+    }
+    const paperBtn = finaleCard.querySelector(".js-dt-finale-paper");
+    if (paperBtn) {
+      paperBtn.addEventListener("click", () => {
+        sfx.tap();
+        if (state.grandDicteeSave) delete state.grandDicteeSave[tierKey];
+        saveState();
+        startPaperDictation(listId, sortWordsWithMistakePriority(tierWords), {
+          isFinale: true,
+          resume: false,
+          tier: activeTier
+        });
+      });
+    }
+    const paperResumeBtn = finaleCard.querySelector(".js-dt-finale-paper-resume");
+    if (paperResumeBtn) {
+      paperResumeBtn.addEventListener("click", () => {
+        sfx.tap();
+        startPaperDictation(listId, savedFinale ? savedFinale.words : sortWordsWithMistakePriority(tierWords), {
+          isFinale: true,
+          resume: true,
+          saveData: savedFinale,
+          tier: activeTier
+        });
+      });
+    }
+    const fixMistakesBtn = finaleCard.querySelector(".js-dt-finale-fix-mistakes");
+    if (fixMistakesBtn) {
+      fixMistakesBtn.addEventListener("click", () => {
+        sfx.tap();
+        startReviewMistakesMode(listId);
+      });
+    }
+    const paperRestartBtn = finaleCard.querySelector(".js-dt-finale-paper-restart");
+    if (paperRestartBtn) {
+      paperRestartBtn.addEventListener("click", () => {
+        sfx.tap();
+        if (state.grandDicteeSave) delete state.grandDicteeSave[tierKey];
+        saveState();
+        startPaperDictation(listId, sortWordsWithMistakePriority(tierWords), {
+          isFinale: true,
+          resume: false,
+          tier: activeTier
+        });
       });
     }
 
@@ -4470,12 +4607,632 @@ function validateScramble() {
   }
 }
 
-/* STEP 4: DICTATION */
+/* STEP 4: DICTATION (KEYBOARD + PAPER MODE) */
 let dcItems = [], dcIdx = 0, dcScore = 0, dcCombo = 0, dcMaxCombo = 0, dcRecap = [], dcHintLevel = 0, dcResolved = false, dcFirstTry = true, activeInputEl = null;
-let dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry: false, preservedNext: null, listId: null, tier: 3, tierKey: null };
+let dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry: false, isPaperMode: false, preservedNext: null, listId: null, tier: 3, tierKey: null };
+let dcCatchUp = {
+  active: false,
+  queue: [],
+  totalInitial: 0,
+  completedCount: 0,
+  firstPassScore: 0,
+  firstPassTotal: 0,
+  firstPassMaxCombo: 0,
+  firstPassRecap: []
+};
+function resetDcCatchUp() {
+  dcCatchUp = {
+    active: false,
+    queue: [],
+    totalInitial: 0,
+    completedCount: 0,
+    firstPassScore: 0,
+    firstPassTotal: 0,
+    firstPassMaxCombo: 0,
+    firstPassRecap: []
+  };
+}
+let paperState = {
+  listId: null,
+  words: [],
+  index: 0,
+  phase: "dictate",
+  aiRows: null,
+  results: []
+};
+
+function setPaperKeyboardVisibility(isPaper) {
+  const showPaper = Boolean(isPaper);
+  const paperPane = document.getElementById("dc-paper-pane");
+  if (paperPane) paperPane.classList.toggle("hidden", !showPaper);
+
+  const dcForm = document.getElementById("dc-form");
+  if (dcForm) dcForm.classList.toggle("hidden", showPaper);
+
+  const dcClue = document.getElementById("dc-clue");
+  if (dcClue) dcClue.classList.toggle("hidden", showPaper);
+
+  const dcSentence = document.getElementById("dc-sentence");
+  if (dcSentence) dcSentence.classList.toggle("hidden", showPaper);
+
+  const dcSpeak = document.getElementById("dc-speak");
+  if (dcSpeak) dcSpeak.classList.toggle("hidden", showPaper);
+
+  const dcBadges = document.getElementById("dc-badges");
+  if (dcBadges) dcBadges.classList.toggle("hidden", showPaper);
+
+  const dcComboEl = document.getElementById("dc-combo");
+  if (dcComboEl) dcComboEl.classList.toggle("hidden", showPaper);
+
+  if (showPaper) {
+    const cuBanner = document.getElementById("dc-catchup-banner");
+    if (cuBanner) {
+      cuBanner.classList.add("hidden");
+      cuBanner.innerHTML = "";
+    }
+    const dcFb = document.getElementById("dc-feedback");
+    if (dcFb) {
+      dcFb.classList.add("hidden");
+      dcFb.innerHTML = "";
+    }
+    const dcFooter = document.getElementById("dc-sticky-footer");
+    if (dcFooter) dcFooter.classList.add("hidden");
+    const dcTtsNote = document.getElementById("dc-tts-note");
+    if (dcTtsNote) dcTtsNote.classList.add("hidden");
+  }
+}
+
+function savePaperGrandDicteeSnapshot() {
+  if (!dcSessionMeta.isFinale || !dcSessionMeta.tierKey || !paperState.words.length) return;
+  if (paperState.index <= 0) return;
+  state.grandDicteeSave = state.grandDicteeSave || {};
+  state.grandDicteeSave[dcSessionMeta.tierKey] = {
+    wordIds: paperState.words.map((w) => w.id),
+    index: Math.max(0, Math.min(paperState.index, paperState.words.length - 1)),
+    results: [],
+    score: 0,
+    paperMode: true,
+    updatedAt: Date.now()
+  };
+  saveState();
+}
+
+function speakPaperWord(wObj, forceSlow = false) {
+  if (!wObj) return false;
+  try {
+    if (typeof speakWordObj === "function") {
+      return Boolean(speakWordObj(wObj, forceSlow));
+    }
+    if (typeof speakText === "function") {
+      return Boolean(speakText((wObj.det || "") + wObj.word, forceSlow));
+    }
+  } catch (e) {}
+  return false;
+}
+
+function renderPaperDictateWord(autoSpeak = true) {
+  if (!paperState.words.length) return;
+  const total = paperState.words.length;
+  const i = Math.max(0, Math.min(paperState.index, total - 1));
+  paperState.index = i;
+  const w = paperState.words[i];
+
+  const srcInfo = getWordListSourceInfo(w);
+  const srcBadge = document.getElementById("dc-source-badge");
+  if (srcBadge) {
+    srcBadge.className = srcInfo.cls;
+    srcBadge.textContent = srcInfo.label;
+  }
+
+  const counterPrefix = dcSessionMeta.isMistakeReview
+    ? "🩹 Cahier · À consolider"
+    : dcSessionMeta.isFinale
+      ? "🏆 Grande Dictée (Cahier)"
+      : "📓 Dictée Cahier";
+  const counterEl = document.getElementById("dc-counter");
+  if (counterEl) counterEl.textContent = `${counterPrefix} ${i + 1} / ${total}`;
+  const progEl = document.getElementById("dc-progress");
+  if (progEl) progEl.style.width = `${Math.round(((i + 1) / total) * 100)}%`;
+
+  const stepLbl = document.getElementById("dc-paper-step-label");
+  if (stepLbl) stepLbl.textContent = `Mot N°${i + 1} / ${total}`;
+
+  const ctxEl = document.getElementById("dc-paper-context");
+  if (ctxEl) {
+    const detBadge = w.det ? `<span class="tier-pill">Article : <strong>${escHtml(w.det.trim())}</strong></span>` : "";
+    const femBadge = w.fem ? `<span class="tier-pill">⚥ Masculin + Féminin</span>` : "";
+    const prioBadge = isWordPrioritized(w) ? `<span class="priority-review-pill">🔁 À consolider</span>` : "";
+    const clueTxt = redactWordInText(w.clue, w);
+    const sentTxt = redactWordInText(w.sentence, w);
+    const voiceOffNote = state.voiceEnabled === false
+      ? `<div class="subtle-note">🔇 Voix coupée : utilise l'indice ci-dessus ou réactive 🔊 en haut.</div>`
+      : "";
+    ctxEl.innerHTML = `
+      <div class="meta-badges">
+        <span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat]}</span>
+        <span class="tier-pill tier-${w.tier || 1}">${TIER_LABELS[w.tier || 1]}</span>
+        ${detBadge}${femBadge}${prioBadge}
+      </div>
+      <div class="clue-box">🔎 <strong>Indice :</strong> ${escHtml(clueTxt)}</div>
+      <div class="sentence-box">💬 ${escHtml(sentTxt)}</div>
+      ${voiceOffNote}
+    `;
+  }
+
+  const hintTip = document.getElementById("dc-paper-hint-tip");
+  if (hintTip) {
+    hintTip.classList.add("hidden");
+    hintTip.innerHTML = "";
+  }
+
+  const prevBtn = document.getElementById("dc-paper-prev");
+  if (prevBtn) prevBtn.disabled = i === 0;
+  const nextBtn = document.getElementById("dc-paper-next");
+  if (nextBtn) nextBtn.classList.toggle("hidden", i >= total - 1);
+
+  if (autoSpeak) speakPaperWord(w, false);
+}
+
+function refreshPaperAiControlsUI() {
+  const hasKey = Boolean(String(state.geminiApiKey || "").trim());
+  const noKeyBox = document.getElementById("dc-paper-no-key-box");
+  if (noKeyBox) noKeyBox.classList.toggle("hidden", hasKey);
+
+  const aiStatus = document.getElementById("dc-paper-ai-status");
+  if (aiStatus) {
+    aiStatus.textContent = hasKey
+      ? "✨ IA photo prête ! Prends une photo claire du cahier ou choisis une image dans ta galerie."
+      : "🔑 Clé Gemini non configurée : ajoute une clé dans les Réglages pour l'analyse photo IA, ou corrige directement hors-ligne ci-dessous.";
+  }
+}
+
+function enterPaperGradePhase() {
+  if (typeof stopSpeech === "function") stopSpeech();
+  paperState.phase = "grade";
+
+  const dictPane = document.getElementById("dc-paper-dictate");
+  if (dictPane) dictPane.classList.add("hidden");
+  const gradePane = document.getElementById("dc-paper-grade");
+  if (gradePane) gradePane.classList.remove("hidden");
+
+  const counterEl = document.getElementById("dc-counter");
+  if (counterEl) counterEl.textContent = `📝 Correction sur cahier (${paperState.words.length} mots)`;
+  const progEl = document.getElementById("dc-progress");
+  if (progEl) progEl.style.width = "100%";
+
+  const loadingEl = document.getElementById("dc-paper-photo-loading");
+  if (loadingEl) loadingEl.classList.add("hidden");
+  const errEl = document.getElementById("dc-paper-photo-error");
+  if (errEl) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+  }
+
+  refreshPaperAiControlsUI();
+}
+
+function resizePaperImageToJpeg(file, maxDim = 1600, quality = 0.85) {
+  const resizeExecutor = (resolve, reject) => {
+    if (!file) {
+      reject(new Error("Aucun fichier image sélectionné."));
+      return;
+    }
+    const reader = new window.FileReader();
+    reader.onerror = () => reject(new Error("Impossible de lire le fichier image."));
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const img = new window.Image();
+      img.onerror = () => reject(new Error("Image illisible ou format non supporté."));
+      img.onload = () => {
+        try {
+          let w = img.naturalWidth || img.width || 1;
+          let h = img.naturalHeight || img.height || 1;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.max(1, Math.round((h * maxDim) / w));
+              w = maxDim;
+            } else {
+              w = Math.max(1, Math.round((w * maxDim) / h));
+              h = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Traitement d'image indisponible sur cet appareil."));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          const jpegDataUrl = canvas.toDataURL("image/jpeg", quality);
+          const base64Jpeg = jpegDataUrl.split(",")[1] || "";
+          resolve({ dataUrl: jpegDataUrl, base64Jpeg });
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+  return new Promise(resizeExecutor);
+}
+
+function extractGeminiOutputsText(data) {
+  if (!data || typeof data !== "object") return "";
+  if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text;
+  const outputs = Array.isArray(data.outputs) ? data.outputs : [];
+  const chunks = [];
+  outputs.forEach((out) => {
+    if (!out) return;
+    if (typeof out === "string") {
+      chunks.push(out);
+    } else if (typeof out.text === "string") {
+      chunks.push(out.text);
+    } else if (Array.isArray(out.content)) {
+      out.content.forEach((part) => {
+        if (part && typeof part.text === "string") chunks.push(part.text);
+      });
+    } else if (Array.isArray(out.parts)) {
+      out.parts.forEach((part) => {
+        if (part && typeof part.text === "string") chunks.push(part.text);
+      });
+    }
+  });
+  return chunks.join("\n").trim();
+}
+
+function parseGeminiTranscriptionJson(rawText) {
+  let txt = String(rawText || "").trim();
+  const fenceMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    txt = fenceMatch[1].trim();
+  }
+  const firstBrace = txt.indexOf("{");
+  const lastBrace = txt.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    txt = txt.slice(firstBrace, lastBrace + 1);
+  }
+  const parsed = JSON.parse(txt);
+  if (!parsed || !Array.isArray(parsed.transcriptions)) {
+    throw new Error("Réponse JSON Gemini sans tableau transcriptions.");
+  }
+  return parsed.transcriptions;
+}
+
+function isPaperWordMatch(wObj, rawHandwritten) {
+  const cleaned = stripAccidentalDet(rawHandwritten, wObj.det);
+  if (!cleaned) return { ok: false, cleaned };
+  const mainMatch = cleaned === wObj.word || (Array.isArray(wObj.alt) && wObj.alt.includes(cleaned));
+  if (mainMatch) return { ok: true, cleaned };
+  if (wObj.fem) {
+    const pairCandidates = [
+      `${wObj.word} / ${wObj.fem}`,
+      `${wObj.word}, ${wObj.fem}`,
+      `${wObj.word} ${wObj.fem}`,
+      `${wObj.word}-${wObj.fem}`
+    ];
+    if (pairCandidates.includes(cleaned)) {
+      return { ok: true, cleaned };
+    }
+  }
+  return { ok: false, cleaned };
+}
+
+function updatePaperChecklistSummary() {
+  const total = paperState.words.length;
+  const okCount = paperState.results.filter((val) => val === true).length;
+  const scoreEl = document.getElementById("dc-paper-score-live");
+  if (scoreEl) scoreEl.textContent = `${okCount} / ${total} réussis`;
+
+  const rowsWrap = document.getElementById("dc-paper-check-rows");
+  if (!rowsWrap) return;
+  rowsWrap.querySelectorAll("[data-paper-row]").forEach((row) => {
+    const idx = Number(row.dataset.paperRow);
+    const val = paperState.results[idx];
+    row.classList.toggle("is-ok", val === true);
+    row.classList.toggle("is-ko", val === false);
+    const okBtn = row.querySelector(".paper-btn-ok");
+    const koBtn = row.querySelector(".paper-btn-ko");
+    if (okBtn) {
+      okBtn.classList.toggle("is-selected", val === true);
+      okBtn.classList.toggle("is-active", val === true);
+    }
+    if (koBtn) {
+      koBtn.classList.toggle("is-selected", val === false);
+      koBtn.classList.toggle("is-active", val === false);
+    }
+  });
+}
+
+function openPaperChecklist(aiRows = null) {
+  const checklistEl = document.getElementById("dc-paper-checklist");
+  const rowsWrap = document.getElementById("dc-paper-check-rows");
+  if (!checklistEl || !rowsWrap) return;
+
+  paperState.aiRows = Array.isArray(aiRows) ? aiRows : null;
+  paperState.results = paperState.words.map((_, idx) => {
+    if (paperState.aiRows && paperState.aiRows[idx]) {
+      return Boolean(paperState.aiRows[idx].matched);
+    }
+    return null;
+  });
+
+  rowsWrap.innerHTML = "";
+  paperState.words.forEach((w, idx) => {
+    const aiInfo = paperState.aiRows ? paperState.aiRows[idx] : null;
+    const val = paperState.results[idx];
+    const rowCls = val === true ? "is-ok" : val === false ? "is-ko" : "";
+    let diffBlockHtml = "";
+    if (aiInfo) {
+      if (!aiInfo.handwritten) {
+        diffBlockHtml = `<div class="paper-check-diff"><span class="subtle-note">📷 Non repéré sur la photo — vérifie sur ton cahier !</span></div>`;
+      } else if (!aiInfo.matched) {
+        const diff = renderLcsDiff(w.word, aiInfo.handwritten);
+        diffBlockHtml = `<div class="paper-check-diff"><div class="diff-panel"><div class="diff-line"><span class="diff-label">Lu sur cahier :</span><span>${diff.actHtml}</span></div><div class="diff-line"><span class="diff-label">Attendu :</span><span>${diff.expHtml}</span></div></div></div>`;
+      } else {
+        diffBlockHtml = `<div class="paper-check-diff"><span class="subtle-note">📷 Lu : « ${escHtml(aiInfo.handwritten)} » ✓</span></div>`;
+      }
+    } else {
+      diffBlockHtml = `<div class="paper-check-diff"><span class="subtle-note">💡 ${escHtml(w.tip)}</span></div>`;
+    }
+
+    const row = document.createElement("div");
+    row.className = `paper-check-row ${rowCls}`;
+    row.dataset.paperRow = String(idx);
+    row.innerHTML = `
+      <span class="paper-check-num">${idx + 1}</span>
+      <div class="paper-check-word">
+        <div class="paper-check-expected">${escHtml(w.det || "")}${highlightTrapsHtml(w.word, w.traps)}${w.fem ? " / " + highlightTrapsHtml(w.fem, w.traps) : ""}</div>
+      </div>
+      <div class="paper-check-btns">
+        <button type="button" class="paper-btn-ok ${val === true ? "is-selected is-active" : ""}" data-paper-idx="${idx}" data-paper-val="1">✅ Réussi</button>
+        <button type="button" class="paper-btn-ko ${val === false ? "is-selected is-active" : ""}" data-paper-idx="${idx}" data-paper-val="0">❌ À revoir</button>
+      </div>
+      ${diffBlockHtml}
+    `;
+    const okBtn = row.querySelector(".paper-btn-ok");
+    const koBtn = row.querySelector(".paper-btn-ko");
+    if (okBtn) {
+      okBtn.addEventListener("click", () => {
+        sfx.tap();
+        paperState.results[idx] = true;
+        updatePaperChecklistSummary();
+      });
+    }
+    if (koBtn) {
+      koBtn.addEventListener("click", () => {
+        sfx.tap();
+        paperState.results[idx] = false;
+        updatePaperChecklistSummary();
+      });
+    }
+    rowsWrap.appendChild(row);
+  });
+
+  checklistEl.classList.remove("hidden");
+  updatePaperChecklistSummary();
+}
+
+async function handlePaperPhotoSelected(file) {
+  if (!file) return;
+  const loadingEl = document.getElementById("dc-paper-photo-loading");
+  const previewEl = document.getElementById("dc-paper-photo-preview");
+  const errEl = document.getElementById("dc-paper-photo-error");
+
+  if (errEl) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+  }
+
+  const apiKey = String(state.geminiApiKey || "").trim();
+  if (!apiKey) {
+    refreshPaperAiControlsUI();
+    if (errEl) {
+      errEl.textContent = "🔑 Clé API Gemini absente : configure ta clé dans ⚙️ Réglages ou clique sur « 👀 Corriger moi-même (hors-ligne) » ci-dessous.";
+      errEl.classList.remove("hidden");
+    }
+    return;
+  }
+
+  if (loadingEl) loadingEl.classList.remove("hidden");
+  try {
+    const imgData = await resizePaperImageToJpeg(file, 1600, 0.85);
+    if (previewEl && imgData.dataUrl) {
+      previewEl.src = imgData.dataUrl;
+      previewEl.classList.remove("hidden");
+    }
+
+    const expectedList = paperState.words.map((w, idx) => {
+      const full = `${w.det || ""}${w.word}${w.fem ? " / " + w.fem : ""}`;
+      return `${idx + 1}. "${w.word}" (attendu : "${full}")`;
+    }).join("\n");
+
+    const promptText = [
+      "Tu es un lecteur OCR strict d'une dictée écrite à la main par un enfant sur un cahier.",
+      "CONSIGNE CRITIQUE : Transcris STRICTEMENT VERBATIM, lettre pour lettre, exactement ce que l'enfant a écrit (accents, majuscules, consonnes doubles/simples, terminaisons et fautes d'orthographe incluses).",
+      "NE CORRIGE JAMAIS les fautes de l'enfant. S'il manque un mot ou s'il est illisible, mets \"\".",
+      "Retourne UNIQUEMENT un objet JSON valide au format exact :",
+      '{"transcriptions":[{"index":1,"expected":"...","handwritten":"..."}]}',
+      "",
+      "Mots dictés :",
+      expectedList
+    ].join("\n");
+
+    const resp = await window.fetch("https://generativelanguage.googleapis.com/v1/interactions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        model: "gemini-4-hydrogen",
+        store: false,
+        input: [
+          { type: "image", data: imgData.base64Jpeg, mime_type: "image/jpeg" },
+          { type: "text", text: promptText }
+        ],
+        generation_config: { temperature: 0.1 }
+      })
+    });
+
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) {
+      const errDetail = data?.error?.message || `HTTP ${resp.status}`;
+      const httpErr = new Error(errDetail);
+      httpErr.status = resp.status;
+      throw httpErr;
+    }
+
+    const rawText = extractGeminiOutputsText(data);
+    const transcriptions = parseGeminiTranscriptionJson(rawText);
+    const aiRows = paperState.words.map((w, idx) => {
+      const entry = transcriptions.find((t) => Number(t?.index) === idx + 1) || transcriptions[idx] || null;
+      const rawHand = entry && typeof entry.handwritten === "string" ? normalizeSpaces(entry.handwritten) : "";
+      const matchRes = isPaperWordMatch(w, rawHand);
+      return {
+        expected: w.word,
+        handwritten: matchRes.cleaned || rawHand,
+        matched: matchRes.ok
+      };
+    });
+    openPaperChecklist(aiRows);
+  } catch (err) {
+    let msg = "📡 Lecture photo impossible (hors-ligne ou erreur réseau). Tu peux corriger tout de suite avec la grille hors-ligne ci-dessous !";
+    if (err && (err.status === 401 || err.status === 403)) {
+      msg = "🔑 Clé API Gemini refusée ou invalide. Vérifie-la dans ⚙️ Réglages, ou utilise la grille hors-ligne ci-dessous !";
+    } else if (err && err.status === 429) {
+      msg = "⏳ Quota Gemini temporairement atteint. Réessaie dans un moment ou utilise la grille hors-ligne ci-dessous !";
+    }
+    if (errEl) {
+      errEl.textContent = msg;
+      errEl.classList.remove("hidden");
+    }
+    openPaperChecklist(null);
+  } finally {
+    if (loadingEl) loadingEl.classList.add("hidden");
+  }
+}
+
+function validateAndFinishPaperDictation() {
+  if (!paperState.words.length) return;
+  let score = 0;
+  const recap = [];
+  paperState.words.forEach((w, idx) => {
+    const ok = paperState.results[idx] === true;
+    state.seen[w.id] = true;
+    if (ok) {
+      score++;
+      clearWordMistake(w.id);
+    } else {
+      recordWordMistake(w.id);
+    }
+    const aiRead = paperState.aiRows && paperState.aiRows[idx] ? paperState.aiRows[idx].handwritten : "";
+    const note = ok
+      ? "📓 Cahier · Réussi"
+      : (aiRead ? `📓 Cahier · Lu : ${aiRead} → ${w.word}` : "📓 Cahier · À revoir");
+    recap.push({ wordObj: w, ok, note });
+  });
+
+  if (dcSessionMeta.isFinale && dcSessionMeta.tierKey && state.grandDicteeSave?.[dcSessionMeta.tierKey]) {
+    delete state.grandDicteeSave[dcSessionMeta.tierKey];
+  }
+  if (score > 0) addQuestProgress(score);
+  dcSessionMeta.isPaperMode = true;
+  saveState();
+  finishSession("dictation", score, paperState.words.length, score, recap);
+}
+
+function startPaperDictation(listId, queueWords = null, opts = {}) {
+  cancelExerciseAutoAdvance();
+  const options = (opts && typeof opts === "object") ? opts : {};
+  const targetListId = listId || activeListId;
+  if (targetListId) activeListId = targetListId;
+  const activeTier = Number(options.tier || state.tierFilter || 3);
+  const tierKey = targetListId ? getDicteeTierKey(targetListId, activeTier) : null;
+
+  let words = Array.isArray(queueWords) ? queueWords.filter(Boolean) : [];
+  let startIndex = 0;
+
+  if (options.isFinale && targetListId) {
+    const l = getListById(targetListId);
+    const tierWords = getListWordsForTier(l, activeTier);
+    if (!words.length) words = sortWordsWithMistakePriority(tierWords);
+    if (options.resume) {
+      const svData = options.saveData || getValidGrandDicteeSave(targetListId, activeTier);
+      if (svData && svData.save && svData.save.paperMode && svData.words.length) {
+        words = svData.words;
+        startIndex = Math.max(0, Math.min(svData.index, words.length - 1));
+      }
+    } else if (tierKey && state.grandDicteeSave?.[tierKey]) {
+      delete state.grandDicteeSave[tierKey];
+      saveState();
+    }
+  } else if (options.isMistakeReview && targetListId) {
+    if (!words.length) words = getListMistakeWords(targetListId);
+  } else if (!words.length && targetListId) {
+    words = pickSessionWords(getFilteredWords(targetListId), !options.isSubsetRetry);
+  }
+
+  if (!words.length) {
+    if (targetListId) renderListHub(targetListId);
+    return;
+  }
+
+  resetDcCatchUp();
+  dcSessionMeta = {
+    isFinale: Boolean(options.isFinale),
+    isMistakeReview: Boolean(options.isMistakeReview),
+    isSubsetRetry: Boolean(options.isSubsetRetry),
+    isPaperMode: true,
+    preservedNext: options.preservedNext || null,
+    listId: targetListId,
+    tier: activeTier,
+    tierKey: options.isFinale ? tierKey : null
+  };
+
+  paperState = {
+    listId: targetListId,
+    words: words.slice(),
+    index: startIndex,
+    phase: "dictate",
+    aiRows: null,
+    results: []
+  };
+
+  setPaperKeyboardVisibility(true);
+  const dictPane = document.getElementById("dc-paper-dictate");
+  if (dictPane) dictPane.classList.remove("hidden");
+  const gradePane = document.getElementById("dc-paper-grade");
+  if (gradePane) gradePane.classList.add("hidden");
+  const checklistEl = document.getElementById("dc-paper-checklist");
+  if (checklistEl) checklistEl.classList.add("hidden");
+  const previewEl = document.getElementById("dc-paper-photo-preview");
+  if (previewEl) {
+    previewEl.classList.add("hidden");
+    previewEl.removeAttribute("src");
+  }
+  const errEl = document.getElementById("dc-paper-photo-error");
+  if (errEl) {
+    errEl.classList.add("hidden");
+    errEl.textContent = "";
+  }
+  const loadEl = document.getElementById("dc-paper-photo-loading");
+  if (loadEl) loadEl.classList.add("hidden");
+  const camIn = document.getElementById("dc-paper-camera");
+  if (camIn) camIn.value = "";
+  const galIn = document.getElementById("dc-paper-gallery");
+  if (galIn) galIn.value = "";
+
+  hideAzertyKeyboard();
+  showScreen("screen-dictation");
+  renderPaperDictateWord(true);
+}
 
 function startDictation(arg = null) {
   cancelExerciseAutoAdvance();
+  resetDcCatchUp();
   let poolOverride = null;
   let isFinale = false;
   let resume = false;
@@ -4503,19 +5260,39 @@ function startDictation(arg = null) {
     const l = getListById(targetListId);
     const tierWords = getListWordsForTier(l, activeTier);
     if (!tierWords.length) return;
-    dcSessionMeta = { isFinale: true, isMistakeReview: false, isSubsetRetry: false, preservedNext: null, listId: targetListId, tier: activeTier, tierKey };
+    dcSessionMeta = { isFinale: true, isMistakeReview: false, isSubsetRetry: false, isPaperMode: false, preservedNext: null, listId: targetListId, tier: activeTier, tierKey };
 
     const svData = resume ? getValidGrandDicteeSave(targetListId, activeTier) : null;
-    if (svData) {
-      dcItems = svData.words;
-      dcIdx = svData.index;
-      dcScore = svData.save.score;
-      dcCombo = 0;
-      dcMaxCombo = 0;
-      dcRecap = (svData.save.results || []).map((r) => {
+    if (svData && !svData.save?.paperMode) {
+      const restoredRecap = (svData.save.results || []).map((r) => {
         const wObj = (r && r.id) ? (tierWords.find((tw) => tw.id === r.id) || findWordById(r.id)) : null;
         return wObj ? { wordObj: wObj, ok: Boolean(r.ok), note: r.note || `${wObj.det || ""}${wObj.word}` } : null;
       }).filter(Boolean);
+      if (svData.catchUpWords && svData.catchUpWords.length > 0) {
+        dcCatchUp = {
+          active: true,
+          queue: svData.catchUpWords.slice(),
+          totalInitial: Math.max(svData.catchUpWords.length, Number(svData.save.catchUp?.totalInitial || 0) || 0),
+          completedCount: Math.max(0, Number(svData.save.catchUp?.completedCount || 0) || 0),
+          firstPassScore: Math.max(0, Number(svData.save.score || 0) || 0),
+          firstPassTotal: svData.words.length,
+          firstPassMaxCombo: Math.max(0, Number(svData.save.maxCombo || 0) || 0),
+          firstPassRecap: restoredRecap
+        };
+        dcItems = dcCatchUp.queue;
+        dcIdx = 0;
+        dcScore = dcCatchUp.firstPassScore;
+        dcCombo = 0;
+        dcMaxCombo = dcCatchUp.firstPassMaxCombo;
+        dcRecap = restoredRecap.slice();
+      } else {
+        dcItems = svData.words;
+        dcIdx = svData.index;
+        dcScore = svData.save.score;
+        dcCombo = 0;
+        dcMaxCombo = Math.max(0, Number(svData.save.maxCombo || 0) || 0);
+        dcRecap = restoredRecap;
+      }
     } else {
       if (tierKey && state.grandDicteeSave?.[tierKey]) {
         delete state.grandDicteeSave[tierKey];
@@ -4527,19 +5304,22 @@ function startDictation(arg = null) {
   } else if (isMistakeReview) {
     const pool = Array.isArray(poolOverride) ? poolOverride.slice() : getListMistakeWords(targetListId);
     if (!pool.length) return;
-    dcSessionMeta = { isFinale: false, isMistakeReview: true, isSubsetRetry, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
+    dcSessionMeta = { isFinale: false, isMistakeReview: true, isSubsetRetry, isPaperMode: false, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
     dcItems = sortWordsWithMistakePriority(pool);
     dcIdx = 0; dcScore = 0; dcCombo = 0; dcMaxCombo = 0; dcRecap = [];
   } else {
     const pool = poolOverride || getFilteredWords(targetListId);
     if (!pool.length) return;
-    dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
+    dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry, isPaperMode: false, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
     dcItems = pickSessionWords(pool, !isSubsetRetry);
     dcIdx = 0; dcScore = 0; dcCombo = 0; dcMaxCombo = 0; dcRecap = [];
   }
 
-  renderDictationItem();
+  setPaperKeyboardVisibility(false);
+  const dcFooter = document.getElementById("dc-sticky-footer");
+  if (dcFooter) dcFooter.classList.remove("hidden");
   showScreen("screen-dictation");
+  renderDictationItem();
 }
 
 function startReviewMistakesMode(listId) {
@@ -4567,14 +5347,44 @@ function renderDictationItem() {
   const dcCard = document.querySelector("#screen-dictation .card");
   if (dcCard) dcCard.classList.remove("is-flash-good");
 
-  const counterPrefix = dcSessionMeta.isMistakeReview
-    ? "🩹 À consolider"
-    : dcSessionMeta.isFinale
-      ? "🏆 Grande Dictée"
-      : "Dictée";
-  document.getElementById("dc-counter").textContent = `${counterPrefix} ${dcIdx + 1} / ${dcItems.length}`;
+  const catchupBanner = document.getElementById("dc-catchup-banner");
+  if (dcCatchUp.active) {
+    const cuStep = Math.min(dcCatchUp.totalInitial, dcCatchUp.completedCount + 1);
+    const cuPct = dcCatchUp.totalInitial ? Math.round((dcCatchUp.completedCount / dcCatchUp.totalInitial) * 100) : 0;
+    document.getElementById("dc-counter").textContent = `🩹 Rattrapage (${cuStep}/${dcCatchUp.totalInitial})`;
+    document.getElementById("dc-progress").style.width = `${cuPct}%`;
+    if (catchupBanner) {
+      const firstPct = dcCatchUp.firstPassTotal
+        ? Math.round((dcCatchUp.firstPassScore / dcCatchUp.firstPassTotal) * 100)
+        : 0;
+      const remCount = dcCatchUp.queue.length;
+      const msg = firstPct >= 80
+        ? `Bravo, ${firstPct} % sur la dictée ! Maintenant, refais ${remCount > 1 ? `tes ${remCount} mots ratés` : "ton mot raté"} sans faute pour les graver définitivement !`
+        : `Rattrapage obligatoire : réussis ${remCount > 1 ? `ces ${remCount} mots` : "ce mot"} sans faute ni indice pour consolider ta dictée !`;
+      catchupBanner.innerHTML = `
+        <div class="catchup-banner-head">
+          <strong>🩹 Rattrapage de tes ${dcCatchUp.totalInitial} erreur${dcCatchUp.totalInitial > 1 ? "s" : ""}</strong>
+          <span class="q-counter">${cuStep} / ${dcCatchUp.totalInitial}</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${cuPct}%"></div></div>
+        <div class="subtle-note">${escHtml(msg)}</div>
+      `;
+      catchupBanner.classList.remove("hidden");
+    }
+  } else {
+    const counterPrefix = dcSessionMeta.isMistakeReview
+      ? "🩹 À consolider"
+      : dcSessionMeta.isFinale
+        ? "🏆 Grande Dictée"
+        : "Dictée";
+    document.getElementById("dc-counter").textContent = `${counterPrefix} ${dcIdx + 1} / ${dcItems.length}`;
+    document.getElementById("dc-progress").style.width = `${Math.round((dcIdx / dcItems.length) * 100)}%`;
+    if (catchupBanner) {
+      catchupBanner.innerHTML = "";
+      catchupBanner.classList.add("hidden");
+    }
+  }
   document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
-  document.getElementById("dc-progress").style.width = `${Math.round((dcIdx / dcItems.length) * 100)}%`;
   document.getElementById("dc-badges").innerHTML = `<span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat]}</span><span class="tier-pill tier-${w.tier || 1}">${TIER_LABELS[w.tier || 1]}</span>${isWordPrioritized(w) ? '<span class="priority-review-pill">🔁 À consolider</span>' : ""}${w.note ? `<span class="tier-pill">${escHtml(w.note)}</span>` : ""}`;
   document.getElementById("dc-clue").innerHTML = `🔎 <strong>Indice :</strong> ${escHtml(w.clue)}`;
   document.getElementById("dc-sentence").innerHTML = `💬 ${escHtml(w.sentence)}`;
@@ -4657,7 +5467,13 @@ function isAzertyForbiddenInput(inputEl) {
   return Boolean(
     inputEl.id === "cloud-email" ||
     inputEl.id === "cloud-password" ||
-    (typeof inputEl.closest === "function" && inputEl.closest("#modal-settings"))
+    inputEl.id === "dc-paper-camera" ||
+    inputEl.id === "dc-paper-gallery" ||
+    inputEl.id === "settings-gemini-key" ||
+    (typeof inputEl.closest === "function" && (
+      inputEl.closest("#modal-settings") ||
+      inputEl.closest("#dc-paper-pane")
+    ))
   );
 }
 
@@ -4687,6 +5503,10 @@ function azertyGetActiveInput() {
     return null;
   }
   if (currentScreen === "screen-dictation") {
+    const paperPane = document.getElementById("dc-paper-pane");
+    if (dcSessionMeta.isPaperMode || (paperPane && !paperPane.classList.contains("hidden"))) {
+      return null;
+    }
     const retype = document.getElementById("dc-retype-input");
     if (retype && !retype.disabled) return retype;
     const mainIn = document.getElementById("dc-input-main");
@@ -4786,6 +5606,10 @@ function handleAzertySubmitAction() {
     }
   }
   if (currentScreen === "screen-dictation") {
+    const paperPane = document.getElementById("dc-paper-pane");
+    if (dcSessionMeta.isPaperMode || (paperPane && !paperPane.classList.contains("hidden"))) {
+      return;
+    }
     const mainIn = document.getElementById("dc-input-main");
     const femWrap = document.getElementById("dc-fem-wrap");
     const femIn = document.getElementById("dc-input-fem");
@@ -5032,6 +5856,11 @@ function syncAzertyKeyboardForActiveScreen() {
     return;
   }
   if (currentScreen === "screen-dictation") {
+    const paperPane = document.getElementById("dc-paper-pane");
+    if (dcSessionMeta.isPaperMode || (paperPane && !paperPane.classList.contains("hidden"))) {
+      hideAzertyKeyboard();
+      return;
+    }
     const retypeIn = document.getElementById("dc-retype-input");
     if (retypeIn && !retypeIn.disabled) {
       configureSpellingInput(retypeIn);
@@ -5081,19 +5910,121 @@ function insertCharAtCursor(ch) {
   azertyInsertText(ch);
 }
 
+function collectKeyboardCatchUpWords(recapList, mistakeReviewMode) {
+  const seen = new Set();
+  const list = [];
+  (Array.isArray(recapList) ? recapList : []).forEach((r) => {
+    if (!r || !r.wordObj) return;
+    const needs = !r.ok || (Boolean(mistakeReviewMode) && Boolean(r.usedHint));
+    if (needs && !seen.has(r.wordObj.id)) {
+      seen.add(r.wordObj.id);
+      list.push(r.wordObj);
+    }
+  });
+  return list;
+}
+
 function saveGrandDicteeProgressSnapshot() {
   if (!dcSessionMeta.isFinale || !dcSessionMeta.tierKey) return;
+  if (dcCatchUp.active) {
+    if (!dcCatchUp.queue.length) return;
+    state.grandDicteeSave = state.grandDicteeSave || {};
+    state.grandDicteeSave[dcSessionMeta.tierKey] = {
+      wordIds: dcCatchUp.firstPassRecap.map((r) => r.wordObj.id),
+      index: dcCatchUp.firstPassTotal,
+      results: dcCatchUp.firstPassRecap.map((r) => ({ id: r.wordObj.id, ok: Boolean(r.ok), note: r.note || "" })),
+      score: dcCatchUp.firstPassScore,
+      maxCombo: dcCatchUp.firstPassMaxCombo,
+      paperMode: false,
+      catchUp: {
+        queueIds: dcCatchUp.queue.map((w) => w.id),
+        totalInitial: dcCatchUp.totalInitial,
+        completedCount: dcCatchUp.completedCount
+      },
+      updatedAt: Date.now()
+    };
+    saveState();
+    return;
+  }
   const nextIndex = dcIdx + 1;
-  if (nextIndex >= dcItems.length) return;
+  if (nextIndex >= dcItems.length) {
+    const pendingMissed = collectKeyboardCatchUpWords(dcRecap, dcSessionMeta.isMistakeReview);
+    if (!pendingMissed.length) return;
+    state.grandDicteeSave = state.grandDicteeSave || {};
+    state.grandDicteeSave[dcSessionMeta.tierKey] = {
+      wordIds: dcItems.map((it) => it.id),
+      index: dcItems.length,
+      results: dcRecap.map((r) => ({ id: r.wordObj.id, ok: Boolean(r.ok), note: r.note || "" })),
+      score: dcScore,
+      maxCombo: dcMaxCombo,
+      paperMode: false,
+      catchUp: {
+        queueIds: pendingMissed.map((w) => w.id),
+        totalInitial: pendingMissed.length,
+        completedCount: 0
+      },
+      updatedAt: Date.now()
+    };
+    saveState();
+    return;
+  }
   state.grandDicteeSave = state.grandDicteeSave || {};
   state.grandDicteeSave[dcSessionMeta.tierKey] = {
     wordIds: dcItems.map((it) => it.id),
     index: nextIndex,
     results: dcRecap.map((r) => ({ id: r.wordObj.id, ok: Boolean(r.ok), note: r.note || "" })),
     score: dcScore,
+    maxCombo: dcMaxCombo,
+    paperMode: false,
     updatedAt: Date.now()
   };
   saveState();
+}
+
+function advanceKeyboardDictationAfterWord() {
+  if (dcCatchUp.active) {
+    if (dcCatchUp.queue.length === 0) {
+      const fixedCount = dcCatchUp.totalInitial;
+      const s = dcCatchUp.firstPassScore;
+      const t = dcCatchUp.firstPassTotal;
+      const mc = dcCatchUp.firstPassMaxCombo;
+      const rec = dcCatchUp.firstPassRecap.slice();
+      resetDcCatchUp();
+      finishSession("dictation", s, t, mc, rec, { catchUpFixedCount: fixedCount });
+      return;
+    }
+    dcItems = dcCatchUp.queue;
+    dcIdx = 0;
+    renderDictationItem();
+    return;
+  }
+
+  if (dcIdx < dcItems.length - 1) {
+    dcIdx++;
+    renderDictationItem();
+    return;
+  }
+
+  const missed = collectKeyboardCatchUpWords(dcRecap, dcSessionMeta.isMistakeReview);
+  if (!missed.length) {
+    finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
+    return;
+  }
+
+  dcCatchUp = {
+    active: true,
+    queue: missed.slice(),
+    totalInitial: missed.length,
+    completedCount: 0,
+    firstPassScore: dcScore,
+    firstPassTotal: dcItems.length,
+    firstPassMaxCombo: dcMaxCombo,
+    firstPassRecap: dcRecap.slice()
+  };
+  dcItems = dcCatchUp.queue;
+  dcIdx = 0;
+  saveGrandDicteeProgressSnapshot();
+  renderDictationItem();
 }
 
 function checkDictationAnswer(e) {
@@ -5136,6 +6067,48 @@ function checkDictationAnswer(e) {
     mainIn.className = "dict-input state-good";
     if (w.fem) femIn.className = "dict-input state-good";
     let coinsEarned = 0;
+    let toastMsg = "✅ Bravo !  ·  Suite →";
+    if (dcCatchUp.active) {
+      const cleanCatchUpOk = dcHintLevel === 0 && dcFirstTry;
+      if (cleanCatchUpOk) {
+        clearWordMistake(w.id);
+        dcCombo++;
+        dcMaxCombo = Math.max(dcMaxCombo, dcCombo);
+        state.bestStreak = Math.max(state.bestStreak, dcCombo);
+        addXp(12);
+        coinsEarned = 3;
+        awardCoinsGems(3, 0);
+        addQuestProgress(1);
+        dcCatchUp.queue.shift();
+        dcCatchUp.completedCount++;
+        toastMsg = "🩹 Mot corrigé sans faute ! +3 🪙  ·  Suite →";
+      } else {
+        recordWordMistake(w.id);
+        dcCombo = 0;
+        const movedWord = dcCatchUp.queue.shift();
+        if (movedWord) dcCatchUp.queue.push(movedWord);
+        toastMsg = "🔁 Réussi avec aide : ce mot revient à la fin sans indice !  ·  Suite →";
+      }
+      sfx.ok();
+      fb.classList.add("hidden");
+      fb.innerHTML = "";
+      if (dcFooter) dcFooter.classList.add("hidden");
+      document.getElementById("dc-next").classList.add("hidden");
+      saveGrandDicteeProgressSnapshot();
+      document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
+      checkBadges();
+      updateTopbar();
+      saveState();
+      scheduleExerciseAutoAdvance(
+        "screen-dictation",
+        toastMsg,
+        dcHintLevel === 0 && dcFirstTry ? 900 : 1200,
+        () => advanceKeyboardDictationAfterWord(),
+        document.querySelector("#screen-dictation .card")
+      );
+      return;
+    }
+
     if (dcSessionMeta.isMistakeReview) {
       if (dcHintLevel === 0) {
         clearWordMistake(w.id);
@@ -5176,14 +6149,14 @@ function checkDictationAnswer(e) {
     fb.innerHTML = "";
     if (dcFooter) dcFooter.classList.add("hidden");
     document.getElementById("dc-next").classList.add("hidden");
-    dcRecap.push({ wordObj: w, ok: true, note: `${w.det || ""}${w.word}` });
+    dcRecap.push({ wordObj: w, ok: true, usedHint: dcHintLevel > 0, note: `${w.det || ""}${w.word}` });
     saveGrandDicteeProgressSnapshot();
     document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
     checkBadges();
     updateTopbar();
     saveState();
 
-    const toastMsg = dcSessionMeta.isMistakeReview && dcHintLevel === 0
+    toastMsg = dcSessionMeta.isMistakeReview && dcHintLevel === 0
       ? `🩹 Mot consolidé ! +${coinsEarned} 🪙  ·  Suite →`
       : dcSessionMeta.isMistakeReview
         ? `💡 Réussi avec indice (reste à revoir)  ·  Suite →`
@@ -5194,10 +6167,7 @@ function checkDictationAnswer(e) {
       "screen-dictation",
       toastMsg,
       dcHintLevel === 0 && dcFirstTry ? 900 : 1050,
-      () => {
-        if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
-        else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
-      },
+      () => advanceKeyboardDictationAfterWord(),
       document.querySelector("#screen-dictation .card")
     );
     return;
@@ -5205,6 +6175,12 @@ function checkDictationAnswer(e) {
     mainIn.className = mainOk ? "dict-input state-good" : "dict-input state-bad";
     if (w.fem) femIn.className = femOk ? "dict-input state-good" : "dict-input state-bad";
     dcCombo = 0; recordWordMistake(w.id); sfx.ko();
+    if (dcCatchUp.active) {
+      const movedWord = dcCatchUp.queue.shift();
+      if (movedWord) dcCatchUp.queue.push(movedWord);
+    } else {
+      dcRecap.push({ wordObj: w, ok: false, usedHint: dcHintLevel > 0, note: `Écrit : ${valMain}${w.fem ? " / " + valFem : ""} → ${w.word}${w.fem ? " / " + w.fem : ""}` });
+    }
     fb.classList.remove("hidden");
     let diffHtml = "";
     if (!mainOk) {
@@ -5228,6 +6204,9 @@ function checkDictationAnswer(e) {
         </div>
       </div>
     ` : "";
+    const catchUpNoteHtml = dcCatchUp.active
+      ? `<div class="subtle-note"><strong>🔁 Rattrapage :</strong> ce mot reviendra à la fin jusqu'à réussite sans faute ni indice !</div>`
+      : "";
     const expectedCopy = w.fem && !femOk ? (mainOk ? w.fem : `${w.word} / ${w.fem}`) : w.word;
     fb.className = "feedback-box bad";
     fb.innerHTML = `
@@ -5235,6 +6214,7 @@ function checkDictationAnswer(e) {
       ${diffHtml}
       ${explainBoxHtml}
       <div>💡 ${escHtml(w.tip)}</div>
+      ${catchUpNoteHtml}
       <div class="retype-box">
         <label for="dc-retype-input" style="font-weight:850; font-size:0.9rem; color:#7F1D1D;">✍️ Optionnel : recopie « <strong>${escHtml(expectedCopy)}</strong> » pour le graver :</label>
         <div class="input-row">
@@ -5270,10 +6250,7 @@ function checkDictationAnswer(e) {
           "screen-dictation",
           "✅ Bien gravé !  ·  Suite →",
           650,
-          () => {
-            if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
-            else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
-          },
+          () => advanceKeyboardDictationAfterWord(),
           document.querySelector("#screen-dictation .card")
         );
         return true;
@@ -5295,7 +6272,6 @@ function checkDictationAnswer(e) {
     });
     showAzertyKeyboard(retypeIn, { label: "✍️ Recopie le mot juste", submitLabel: "✓ Valider" });
     showDictationNext();
-    dcRecap.push({ wordObj: w, ok: false, note: `Écrit : ${valMain}${w.fem ? " / " + valFem : ""} → ${w.word}${w.fem ? " / " + w.fem : ""}` });
     saveGrandDicteeProgressSnapshot();
   }
   document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
@@ -5309,7 +6285,11 @@ function showDictationNext() {
   if (dcFooter) dcFooter.classList.remove("hidden");
   const nxt = document.getElementById("dc-next");
   nxt.classList.remove("hidden");
-  nxt.textContent = dcIdx === dcItems.length - 1 ? "Terminer la dictée 🎉" : "Continuer →";
+  if (dcCatchUp.active) {
+    nxt.textContent = dcCatchUp.queue.length === 0 ? "Terminer le rattrapage 🎉" : "Continuer le rattrapage →";
+  } else {
+    nxt.textContent = dcIdx === dcItems.length - 1 ? "Terminer la dictée 🎉" : "Continuer →";
+  }
 }
 
 /* DICTÉES RESULTS */
@@ -5319,12 +6299,15 @@ let lastResultsMeta = {
   nextActionPack: -1,
   nextActionIsFinale: false,
   nextActionLabel: "",
-  journeyStates: null
+  journeyStates: null,
+  wasPaperMode: false
 };
 
-function finishSession(mode, score, total, maxCombo, recap) {
+function finishSession(mode, score, total, maxCombo, recap, opts = {}) {
   hideAzertyKeyboard();
   lastMode = mode; lastRecap = recap;
+  const sessionOpts = (opts && typeof opts === "object") ? opts : {};
+  const catchUpFixedCount = Math.max(0, Number(sessionOpts.catchUpFixedCount || 0) || 0);
   const pct = total ? Math.round((score / total) * 100) : 0;
   let listMasteredNow = false;
   let unlockedDicteeTrophy = null;
@@ -5342,6 +6325,20 @@ function finishSession(mode, score, total, maxCombo, recap) {
       ? scSessionMeta
       : dcSessionMeta;
   const isSubsetRetry = Boolean(activeSessionMeta && activeSessionMeta.isSubsetRetry);
+  const missed = Array.from(new Map(recap.filter((r) => !r.ok && r.wordObj).map((r) => [r.wordObj.id, r.wordObj])).values());
+  const hasRemainingListMistakes = mode === "dictation" && (
+    (missed.length > 0 && catchUpFixedCount === 0)
+    || (Boolean(activeListId) && getListMistakeWords(activeListId).length > 0)
+  );
+
+  const claimDicteeCompletionReward = (markMastered) => {
+    if (hasRemainingListMistakes || !activeListId) return;
+    if (markMastered) listMasteredNow = true;
+    const tObj = typeof getDicteeTrophy === "function" ? getDicteeTrophy(activeListId) : null;
+    if (tObj && !state.unlockedTrophies?.[tObj.id]) {
+      unlockedDicteeTrophy = typeof unlockTrophy === "function" ? (unlockTrophy(tObj.id) || tObj) : tObj;
+    }
+  };
 
   if (!isGlobalReviewMode && activeListId && !isSubsetRetry && !(mode === "dictation" && dcSessionMeta.isMistakeReview)) {
     state.listSteps[activeListId] = state.listSteps[activeListId] || {};
@@ -5445,11 +6442,7 @@ function finishSession(mode, score, total, maxCombo, recap) {
         if (passed) {
           tp.finaleDone = true;
           state.listSteps[activeListId].dictation = true;
-          if (!wasDict) listMasteredNow = true;
-          const tObj = typeof getDicteeTrophy === "function" ? getDicteeTrophy(activeListId) : null;
-          if (tObj && !state.unlockedTrophies?.[tObj.id]) {
-            unlockedDicteeTrophy = typeof unlockTrophy === "function" ? (unlockTrophy(tObj.id) || tObj) : tObj;
-          }
+          claimDicteeCompletionReward(!wasDict);
           journeyStates = {
             learn: allLearnDone ? "done" : "open",
             quiz: allQuizDone ? "done" : "open",
@@ -5461,7 +6454,6 @@ function finishSession(mode, score, total, maxCombo, recap) {
           nextActionMode = "dictation";
           nextActionIsFinale = true;
           nextActionLabel = "🔁 Retenter la Grande Dictée (erreurs en premier)";
-          hideRetryErrors = true;
           journeyStates = {
             learn: allLearnDone ? "done" : "open",
             quiz: allQuizDone ? "done" : "open",
@@ -5475,29 +6467,38 @@ function finishSession(mode, score, total, maxCombo, recap) {
         const wasDict = Boolean(state.listSteps[activeListId].dictation);
         if (pct >= 80) {
           state.listSteps[activeListId].dictation = true;
-          if (!wasDict) listMasteredNow = true;
-          const tObj = typeof getDicteeTrophy === "function" ? getDicteeTrophy(activeListId) : null;
-          if (tObj && !state.unlockedTrophies?.[tObj.id]) {
-            unlockedDicteeTrophy = typeof unlockTrophy === "function" ? (unlockTrophy(tObj.id) || tObj) : tObj;
-          }
+          claimDicteeCompletionReward(!wasDict);
         }
       }
     }
-  } else if (isSubsetRetry && activeSessionMeta.preservedNext) {
-    const pn = activeSessionMeta.preservedNext;
-    nextActionMode = pn.nextActionMode || null;
-    nextActionPack = typeof pn.nextActionPack === "number" ? pn.nextActionPack : -1;
-    nextActionIsFinale = Boolean(pn.nextActionIsFinale);
-    nextActionLabel = pn.nextActionLabel || "➡️ Étape suivante";
-    journeyStates = pn.journeyStates || null;
+  } else {
+    if (isSubsetRetry && activeSessionMeta.preservedNext) {
+      const pn = activeSessionMeta.preservedNext;
+      nextActionMode = pn.nextActionMode || null;
+      nextActionPack = typeof pn.nextActionPack === "number" ? pn.nextActionPack : -1;
+      nextActionIsFinale = Boolean(pn.nextActionIsFinale);
+      nextActionLabel = pn.nextActionLabel || "➡️ Étape suivante";
+      journeyStates = pn.journeyStates || null;
+    }
+    if (!isGlobalReviewMode && activeListId && mode === "dictation" && state.listSteps?.[activeListId]?.dictation) {
+      const prevUnlocked = Boolean(
+        typeof getDicteeTrophy === "function"
+        && getDicteeTrophy(activeListId)
+        && state.unlockedTrophies?.[getDicteeTrophy(activeListId).id]
+      );
+      claimDicteeCompletionReward(!prevUnlocked);
+    }
   }
+
+  const isPaperBonus = Boolean(mode === "dictation" && dcSessionMeta.isPaperMode);
 
   lastResultsMeta = {
     nextActionMode,
     nextActionPack,
     nextActionIsFinale,
     nextActionLabel,
-    journeyStates
+    journeyStates,
+    wasPaperMode: isPaperBonus
   };
 
   state.unlockedBadges["first-step"] = state.unlockedBadges["first-step"] || new Date().toISOString();
@@ -5506,8 +6507,11 @@ function finishSession(mode, score, total, maxCombo, recap) {
   const earnedStars = pct >= 90 ? 3 : pct >= 65 ? 2 : pct >= 35 ? 1 : 0;
   state.stars += earnedStars;
   const bonusCoins = earnedStars * 6 + 5;
-  awardCoinsGems(bonusCoins, 0);
-  addXp(earnedStars * 10 + 10);
+  const finalCoins = isPaperBonus ? (bonusCoins * 2 + 50) : bonusCoins;
+  const paperGems = isPaperBonus ? (pct >= 80 ? 2 : score > 0 ? 1 : 0) : 0;
+  const paperExtraXp = isPaperBonus ? 40 : 0;
+  awardCoinsGems(finalCoins, paperGems);
+  addXp(earnedStars * 10 + 10 + paperExtraXp);
   addWeeklySessionProgress(1);
   checkBadges();
   saveState();
@@ -5516,19 +6520,21 @@ function finishSession(mode, score, total, maxCombo, recap) {
   document.getElementById("res-stars").textContent = "⭐".repeat(earnedStars) + "☆".repeat(3 - earnedStars);
   document.getElementById("res-title").textContent = pct >= 90 ? "Extraordinaire ! 🏆" : pct >= 65 ? "Super travail ! 🌟" : "Bel entraînement ! 💪";
   document.getElementById("res-summary").textContent = `Tu as réussi ${score} sur ${total} (${pct}%).`;
-  document.getElementById("res-xp").textContent = `+${bonusCoins} 🪙 • +${earnedStars} ⭐`;
-  document.getElementById("res-combo").textContent = `🔥 Série max : ${maxCombo}`;
-
-  const thresholdBox = document.getElementById("res-threshold-box");
-  if (thresholdBox) {
-    if (thresholdMsg) {
-      thresholdBox.textContent = thresholdMsg;
-      thresholdBox.classList.remove("hidden");
+  const paperBonusBox = document.getElementById("res-paper-bonus");
+  if (paperBonusBox) {
+    if (isPaperBonus) {
+      const gemDetail = paperGems > 0 ? ` + ${paperGems} 💎` : "";
+      paperBonusBox.innerHTML = `<strong>📓 Bonus Cahier réel :</strong> Pièces ×2 + 50 🪙 (${finalCoins} 🪙)${gemDetail} + 40 XP !`;
+      paperBonusBox.classList.remove("hidden");
     } else {
-      thresholdBox.textContent = "";
-      thresholdBox.classList.add("hidden");
+      paperBonusBox.innerHTML = "";
+      paperBonusBox.classList.add("hidden");
     }
   }
+  document.getElementById("res-xp").textContent = isPaperBonus
+    ? `+${finalCoins} 🪙${paperGems > 0 ? ` • +${paperGems} 💎` : ""} • +${earnedStars} ⭐`
+    : `+${finalCoins} 🪙 • +${earnedStars} ⭐`;
+  document.getElementById("res-combo").textContent = `🔥 Série max : ${maxCombo}`;
 
   const journeyBox = document.getElementById("res-journey-mini");
   if (journeyBox) {
@@ -5545,10 +6551,53 @@ function finishSession(mode, score, total, maxCombo, recap) {
     renderWishlistBanner("res-wishlist");
   }
 
-  const missed = Array.from(new Map(recap.filter((r) => !r.ok && r.wordObj).map((r) => [r.wordObj.id, r.wordObj])).values());
-  document.getElementById("res-retry-errors").classList.toggle("hidden", hideRetryErrors || missed.length === 0);
+  const showRetryButtons = !hideRetryErrors && missed.length > 0 && catchUpFixedCount === 0;
+  const isPaperWithErrors = Boolean(isPaperBonus && showRetryButtons);
+
+  if (isPaperWithErrors && pct >= 80 && !thresholdMsg) {
+    thresholdMsg = `Bravo, ${pct} % : la dictée est réussie ! Il reste ${missed.length} erreur${missed.length > 1 ? "s" : ""} à refaire sans faute pour valider définitivement toute la liste.`;
+  }
+  const thresholdBox = document.getElementById("res-threshold-box");
+  if (thresholdBox) {
+    if (thresholdMsg) {
+      thresholdBox.textContent = thresholdMsg;
+      thresholdBox.classList.remove("hidden");
+    } else {
+      thresholdBox.textContent = "";
+      thresholdBox.classList.add("hidden");
+    }
+  }
+
+  const catchupBadgeEl = document.getElementById("res-catchup-badge");
+  if (catchupBadgeEl) {
+    if (catchUpFixedCount > 0) {
+      catchupBadgeEl.textContent = catchUpFixedCount === 1
+        ? "✅ Ton erreur a été refaite sans faute et corrigée !"
+        : `✅ Toutes tes ${catchUpFixedCount} erreurs ont été refaites sans faute et corrigées !`;
+      catchupBadgeEl.classList.remove("hidden");
+    } else {
+      catchupBadgeEl.textContent = "";
+      catchupBadgeEl.classList.add("hidden");
+    }
+  }
+
+  const retryErrBtn = document.getElementById("res-retry-errors");
+  if (retryErrBtn) {
+    retryErrBtn.classList.toggle("hidden", !showRetryButtons);
+    retryErrBtn.classList.toggle("btn-primary", isPaperWithErrors);
+    retryErrBtn.classList.toggle("btn-warn", !isPaperWithErrors);
+    retryErrBtn.textContent = mode === "dictation"
+      ? `🩹 Refaire mes ${missed.length} erreur${missed.length > 1 ? "s" : ""} maintenant`
+      : "🔁 Retravailler mes erreurs";
+  }
+  const retryErrPaperBtn = document.getElementById("res-retry-errors-paper");
+  if (retryErrPaperBtn) {
+    retryErrPaperBtn.classList.toggle("hidden", !isPaperWithErrors);
+  }
   const nextStepBtn = document.getElementById("res-next-step");
   nextStepBtn.classList.toggle("hidden", !nextActionMode);
+  nextStepBtn.classList.toggle("btn-primary", !isPaperWithErrors);
+  nextStepBtn.classList.toggle("btn-soft", isPaperWithErrors);
   nextStepBtn.dataset.nextMode = nextActionMode || "";
   nextStepBtn.dataset.packIndex = nextActionPack >= 0 ? String(nextActionPack) : "";
   nextStepBtn.dataset.isFinale = nextActionIsFinale ? "1" : "";
@@ -5580,7 +6629,7 @@ function finishSession(mode, score, total, maxCombo, recap) {
         unlockedDicteeTrophy
       );
     }, 400);
-  } else if (pct >= 70) {
+  } else if (pct >= 70 || (isPaperBonus && score > 0)) {
     sfx.win(); launchConfetti();
   }
 }
@@ -5687,6 +6736,27 @@ function syncCloudAccountUI(msgOverride = null, isError = false) {
   }
 }
 
+function syncGeminiKeyUI(savedFeedback = "") {
+  const keyIn = document.getElementById("settings-gemini-key");
+  const statusEl = document.getElementById("settings-gemini-status");
+  const key = String(state.geminiApiKey || "").trim();
+  if (keyIn) keyIn.value = key;
+  if (statusEl) {
+    statusEl.classList.toggle("is-ok", Boolean(key));
+    if (savedFeedback) {
+      statusEl.textContent = savedFeedback;
+      statusEl.style.color = key ? "var(--good)" : "var(--ink-muted)";
+    } else if (key) {
+      const masked = key.length > 8 ? `${key.slice(0, 4)}••••${key.slice(-4)}` : "••••";
+      statusEl.textContent = `✅ Clé Gemini enregistrée (${masked}).`;
+      statusEl.style.color = "var(--good)";
+    } else {
+      statusEl.textContent = "ℹ️ Aucune clé configurée (la correction guidée hors-ligne marche toujours sans clé).";
+      statusEl.style.color = "var(--ink-muted)";
+    }
+  }
+}
+
 function applyCloudMergedState(merged, opts = {}) {
   if (!merged || typeof merged !== "object") return;
   state = normalizeLoadedState(merged);
@@ -5714,6 +6784,8 @@ function applyCloudMergedState(merged, opts = {}) {
   else if (currentScreen === "screen-dojo") renderDojoScreen();
   else if (currentScreen === "screen-avatar" && typeof renderAvatarScreen === "function") renderAvatarScreen();
   syncCloudAccountUI();
+  syncGeminiKeyUI();
+  refreshPaperAiControlsUI();
 }
 
 function initApp() {
@@ -6182,9 +7254,152 @@ function initApp() {
   document.getElementById("dc-form").addEventListener("submit", checkDictationAnswer);
   document.getElementById("dc-next").addEventListener("click", () => {
     cancelExerciseAutoAdvance();
-    if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
-    else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
+    advanceKeyboardDictationAfterWord();
   });
+
+  // Paper Dictation
+  const paperListenBtn = document.getElementById("dc-paper-listen");
+  if (paperListenBtn) {
+    paperListenBtn.addEventListener("click", () => {
+      speakPaperWord(paperState.words[paperState.index], false);
+    });
+  }
+  const paperHintBtn = document.getElementById("dc-paper-hint-btn");
+  if (paperHintBtn) {
+    paperHintBtn.addEventListener("click", () => {
+      const w = paperState.words[paperState.index];
+      const tipBox = document.getElementById("dc-paper-hint-tip");
+      if (!w || !tipBox) return;
+      sfx.tap();
+      tipBox.innerHTML = `💡 <strong>Astuce :</strong> ${escHtml(redactWordInText(w.tip, w))}`;
+      tipBox.classList.remove("hidden");
+    });
+  }
+  const paperPrevBtn = document.getElementById("dc-paper-prev");
+  if (paperPrevBtn) {
+    paperPrevBtn.addEventListener("click", () => {
+      if (paperState.index <= 0) return;
+      sfx.tap();
+      paperState.index--;
+      savePaperGrandDicteeSnapshot();
+      renderPaperDictateWord(true);
+    });
+  }
+  const paperNextBtn = document.getElementById("dc-paper-next");
+  if (paperNextBtn) {
+    paperNextBtn.addEventListener("click", () => {
+      if (paperState.index >= paperState.words.length - 1) return;
+      sfx.tap();
+      paperState.index++;
+      savePaperGrandDicteeSnapshot();
+      renderPaperDictateWord(true);
+    });
+  }
+  const paperFinishDictateBtn = document.getElementById("dc-paper-finish-dictate");
+  if (paperFinishDictateBtn) {
+    paperFinishDictateBtn.addEventListener("click", () => {
+      sfx.tap();
+      enterPaperGradePhase();
+    });
+  }
+  const paperPhotoBtn = document.getElementById("dc-paper-photo-btn");
+  if (paperPhotoBtn) {
+    paperPhotoBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (!String(state.geminiApiKey || "").trim()) {
+        refreshPaperAiControlsUI();
+        const errEl = document.getElementById("dc-paper-photo-error");
+        if (errEl) {
+          errEl.textContent = "🔑 Ajoute d'abord une clé Gemini dans ⚙️ Réglages ou clique sur « 👀 Corriger moi-même (hors-ligne) ».";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      const camIn = document.getElementById("dc-paper-camera");
+      if (camIn) camIn.click();
+    });
+  }
+  const paperGalleryBtn = document.getElementById("dc-paper-gallery-btn");
+  if (paperGalleryBtn) {
+    paperGalleryBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (!String(state.geminiApiKey || "").trim()) {
+        refreshPaperAiControlsUI();
+        const errEl = document.getElementById("dc-paper-photo-error");
+        if (errEl) {
+          errEl.textContent = "🔑 Ajoute d'abord une clé Gemini dans ⚙️ Réglages ou clique sur « 👀 Corriger moi-même (hors-ligne) ».";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      const galIn = document.getElementById("dc-paper-gallery");
+      if (galIn) galIn.click();
+    });
+  }
+  const paperCamInput = document.getElementById("dc-paper-camera");
+  if (paperCamInput) {
+    paperCamInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (file) handlePaperPhotoSelected(file);
+    });
+  }
+  const paperGalInput = document.getElementById("dc-paper-gallery");
+  if (paperGalInput) {
+    paperGalInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (file) handlePaperPhotoSelected(file);
+    });
+  }
+  const paperOpenSettingsBtn = document.getElementById("dc-paper-open-settings-btn");
+  if (paperOpenSettingsBtn) {
+    paperOpenSettingsBtn.addEventListener("click", () => {
+      sfx.tap();
+      openBackup();
+      setTimeout(() => {
+        const keyIn = document.getElementById("settings-gemini-key");
+        if (keyIn) {
+          try { keyIn.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {}
+          keyIn.focus();
+        }
+      }, 80);
+    });
+  }
+  const paperSelfCheckBtn = document.getElementById("dc-paper-selfcheck-btn");
+  if (paperSelfCheckBtn) {
+    paperSelfCheckBtn.addEventListener("click", () => {
+      sfx.tap();
+      openPaperChecklist(null);
+    });
+  }
+  const paperMarkAllBtn = document.getElementById("dc-paper-mark-all-ok");
+  if (paperMarkAllBtn) {
+    paperMarkAllBtn.addEventListener("click", () => {
+      sfx.ok();
+      paperState.results = paperState.words.map(() => true);
+      updatePaperChecklistSummary();
+    });
+  }
+  const paperValidateBtn = document.getElementById("dc-paper-validate-btn");
+  if (paperValidateBtn) {
+    paperValidateBtn.addEventListener("click", () => {
+      sfx.tap();
+      validateAndFinishPaperDictation();
+    });
+  }
+  const paperBackDictateBtn = document.getElementById("dc-paper-back-dictate");
+  if (paperBackDictateBtn) {
+    paperBackDictateBtn.addEventListener("click", () => {
+      sfx.tap();
+      paperState.phase = "dictate";
+      const gradePane = document.getElementById("dc-paper-grade");
+      if (gradePane) gradePane.classList.add("hidden");
+      const dictPane = document.getElementById("dc-paper-dictate");
+      if (dictPane) dictPane.classList.remove("hidden");
+      renderPaperDictateWord(true);
+    });
+  }
 
   // Results
   document.getElementById("res-retry-errors").addEventListener("click", () => {
@@ -6201,6 +7416,21 @@ function initApp() {
     else if (lastMode === "scramble") startScramble({ pool: missed, isSubsetRetry: true, preservedNext });
     else startDictation({ isMistakeReview: true, isSubsetRetry: true, listId: activeListId, pool: missed, preservedNext });
   });
+  const resRetryPaperBtn = document.getElementById("res-retry-errors-paper");
+  if (resRetryPaperBtn) {
+    resRetryPaperBtn.addEventListener("click", () => {
+      const missed = Array.from(new Map(lastRecap.filter((r) => !r.ok && r.wordObj).map((r) => [r.wordObj.id, r.wordObj])).values());
+      if (!missed.length) return;
+      const preservedNext = {
+        nextActionMode: lastResultsMeta.nextActionMode,
+        nextActionPack: lastResultsMeta.nextActionPack,
+        nextActionIsFinale: lastResultsMeta.nextActionIsFinale,
+        nextActionLabel: lastResultsMeta.nextActionLabel,
+        journeyStates: lastResultsMeta.journeyStates
+      };
+      startPaperDictation(activeListId, missed, { isMistakeReview: true, isSubsetRetry: true, preservedNext });
+    });
+  }
   document.getElementById("res-next-step").addEventListener("click", (e) => {
     const ds = e.currentTarget.dataset;
     const m = ds.nextMode;
@@ -6209,7 +7439,13 @@ function initApp() {
     if (m === "learn") startLearn({ packIndex: pIdx >= 0 ? pIdx : 0 });
     else if (m === "quiz") startQuiz(pIdx >= 0 ? { packIndex: pIdx } : null);
     else if (m === "scramble") startScramble(pIdx >= 0 ? { packIndex: pIdx } : null);
-    else if (m === "dictation") startDictation(ds.isFinale === "1" ? { isFinale: true, resume: false } : null);
+    else if (m === "dictation") {
+      if (ds.isFinale === "1" && lastResultsMeta.wasPaperMode) {
+        startPaperDictation(activeListId, null, { isFinale: true, resume: false });
+      } else {
+        startDictation(ds.isFinale === "1" ? { isFinale: true, resume: false } : null);
+      }
+    }
   });
   document.getElementById("res-back-list").addEventListener("click", () => {
     if (isGlobalReviewMode) { isGlobalReviewMode = false; renderDicteesHome(); showScreen("screen-dictees"); }
@@ -6252,7 +7488,7 @@ function initApp() {
   const getCurrentAppVersion = () => (
     typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
       ? APP_VERSION.trim()
-      : "1.0.10"
+      : "1.0.15"
   );
   const compareVersions = (a, b) => {
     const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -6332,8 +7568,48 @@ function initApp() {
     updateSettingsTilesUI();
     syncUpdateUI();
     syncCloudAccountUI("", false);
+    syncGeminiKeyUI();
     openModal("modal-settings");
   };
+
+  const saveGeminiKeyFromSettings = () => {
+    const keyIn = document.getElementById("settings-gemini-key");
+    const nextKey = keyIn ? String(keyIn.value || "").trim() : "";
+    state.geminiApiKey = nextKey;
+    saveState();
+    const masked = nextKey.length > 8 ? `${nextKey.slice(0, 4)}••••${nextKey.slice(-4)}` : "••••";
+    syncGeminiKeyUI(
+      nextKey
+        ? `✅ Clé Gemini enregistrée (${masked}) !`
+        : "🗑️ Clé Gemini effacée. La correction hors-ligne reste active."
+    );
+    refreshPaperAiControlsUI();
+    if (currentScreen === "screen-dictation" && paperState.phase === "grade") {
+      const errEl = document.getElementById("dc-paper-photo-error");
+      if (errEl && nextKey) {
+        errEl.classList.add("hidden");
+        errEl.textContent = "";
+      }
+    }
+  };
+
+  const saveGeminiBtn = document.getElementById("btn-save-gemini-key");
+  if (saveGeminiBtn) {
+    saveGeminiBtn.addEventListener("click", () => {
+      sfx.tap();
+      saveGeminiKeyFromSettings();
+    });
+  }
+  const geminiKeyInput = document.getElementById("settings-gemini-key");
+  if (geminiKeyInput) {
+    geminiKeyInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sfx.tap();
+        saveGeminiKeyFromSettings();
+      }
+    });
+  }
 
   document.querySelectorAll("[data-cloud-mode]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -6482,7 +7758,7 @@ function initApp() {
     }
     const keptCustom = state.customLists;
     state = defaultState(); state.customLists = keptCustom;
-    saveState(); renderQuestMap(); populateVoiceSelector(); syncCloudAccountUI(); closeModal("modal-settings");
+    saveState(); renderQuestMap(); populateVoiceSelector(); syncCloudAccountUI(); syncGeminiKeyUI(); closeModal("modal-settings");
     if (typeof World25D !== "undefined") {
       if (typeof World25D.setSceneMode === "function") World25D.setSceneMode("world");
       if (typeof World25D.refreshAvatarAndPet === "function") World25D.refreshAvatarAndPet();

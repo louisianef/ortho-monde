@@ -138,6 +138,15 @@ REQUIRED_KEY_DOM_IDS = {
     "cloud-password",
     "cloud-sync-now-btn",
     "settings-safety-note",
+    "dc-paper-pane",
+    "dc-catchup-banner",
+    "res-paper-bonus",
+    "res-catchup-badge",
+    "res-retry-errors-paper",
+    "gemini-key-box",
+    "settings-gemini-key",
+    "btn-save-gemini-key",
+    "settings-gemini-status",
 }
 REQUIRED_LESSON_IDS = {
     "screen-lessons", "lessons-next-banner", "lessons-progress-text", "lessons-progress-fill",
@@ -972,6 +981,7 @@ def validate_js_and_css_modules() -> None:
         "src/house.js must animate drawer with translate3d and have 0 .style.height mutations"
     )
     assert "function computeListRealProgress(" in house_src, "src/house.js must define computeListRealProgress"
+    assert "listMistakeCount" in house_src, "src/house.js must compute and expose listMistakeCount"
 
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
@@ -1024,6 +1034,16 @@ def validate_js_and_css_modules() -> None:
     for unlock_tok in ("manualUnlocked", "manualFinaleUnlocked"):
         assert unlock_tok in app_src, f"Missing v1.0.14 free-unlock field '{unlock_tok}' in src/app.js"
         assert unlock_tok in cloud_src, f"Missing v1.0.14 free-unlock sync field '{unlock_tok}' in src/cloud_sync.js"
+    for v1015_app_tok in (
+        "startPaperDictation",
+        "dcCatchUp",
+        "advanceKeyboardDictationAfterWord",
+        "gemini-4-hydrogen",
+        "generativelanguage.googleapis.com/v1/interactions",
+    ):
+        assert v1015_app_tok in app_src, f"Missing v1.0.15 token '{v1015_app_tok}' in src/app.js"
+    for v1015_cloud_tok in ("geminiApiKey", "paperMode"):
+        assert v1015_cloud_tok in cloud_src, f"Missing v1.0.15 sync token '{v1015_cloud_tok}' in src/cloud_sync.js"
     assert "sliceSize = 10" in belts_src and "10 / 10" in belts_src, (
         "src/belts_engine.js must configure 10-question training cards (sliceSize = 10 and 10 / 10)"
     )
@@ -1108,7 +1128,7 @@ def validate_workflows() -> None:
         assert "vendor" not in txt, f"Workflow {wf} should not reference obsolete vendor/ directory"
 
     apk_txt = apk_wf.read_text(encoding="utf-8")
-    for token in ("Azuria.apk", "assets/**", "edge-tts", "generate_audio.py", "build_app.py", "fullSensor", "ACTUAL_ALIAS", "assembleRelease", "AndroidManifest.xml", "xml.etree.ElementTree"):
+    for token in ("Azuria.apk", "assets/**", "edge-tts", "generate_audio.py", "build_app.py", "fullSensor", "ACTUAL_ALIAS", "assembleRelease", "AndroidManifest.xml", "xml.etree.ElementTree", "android.permission.CAMERA"):
         assert token in apk_txt, f"build-apk.yml missing required token '{token}'"
 
     # Compile inline python heredocs in build-apk.yml to verify syntax
@@ -1139,8 +1159,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v19" in sw_txt, "sw.js cache version must be bumped to azuria-v19"
-    for stale in ("azuria-v18", "azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v20" in sw_txt, "sw.js cache version must be bumped to azuria-v20"
+    for stale in ("azuria-v19", "azuria-v18", "azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "reqUrl.origin !== self.location.origin" in sw_txt, "sw.js must bypass cross-origin requests"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
@@ -1178,7 +1198,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v19 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v20 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:
