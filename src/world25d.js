@@ -170,8 +170,8 @@ const World25D = (() => {
     ind_south: { x: 856, y: 468, edges: ["door_dictees", "ind_north", "door_grammaire"] },
     sea_china: { x: 992, y: 382, edges: ["door_homophones", "ind_north", "door_grammaire"] },
     door_grammaire: { x: 1015, y: 465, edges: ["ind_south", "sea_china", "pac_east"] },
-    pac_west: { x: 132, y: 325, edges: ["door_conjugaison"] },
-    pac_east: { x: 1138, y: 392, edges: ["door_homophones", "door_grammaire"] }
+    pac_west: { x: 132, y: 325, edges: ["door_conjugaison", "pac_east"] },
+    pac_east: { x: 1138, y: 392, edges: ["door_homophones", "door_grammaire", "pac_west"] }
   };
 
   // Approximate continental footprints used solely to toggle maritime sailboat visual on ocean crossings
@@ -328,7 +328,7 @@ const World25D = (() => {
       id: "ocean-arctique",
       name: "Océan Arctique",
       fact: "L'Océan Arctique entoure le pôle Nord, sous les aurores boréales et la banquise !",
-      hits: ['<rect x="12" y="12" width="1256" height="118" fill="transparent"/>'],
+      hits: ['<rect x="0" y="0" width="1280" height="130" fill="transparent"/>'],
       labels: [{ x: 486, y: 48, text: "Océan Arctique" }]
     },
     {
@@ -346,8 +346,8 @@ const World25D = (() => {
       name: "Océan Pacifique",
       fact: "L'Océan Pacifique est le plus immense et le plus profond océan de toute la Terre !",
       hits: [
-        '<rect x="12" y="130" width="308" height="448" fill="transparent"/>',
-        '<rect x="995" y="130" width="273" height="448" fill="transparent"/>',
+        '<rect x="0" y="130" width="320" height="448" fill="transparent"/>',
+        '<rect x="995" y="130" width="285" height="448" fill="transparent"/>',
         '<rect x="650" y="130" width="345" height="160" fill="transparent"/>'
       ],
       labels: [
@@ -366,13 +366,16 @@ const World25D = (() => {
       id: "ocean-austral",
       name: "Océan Austral",
       fact: "L'Océan Austral encercle tout le continent blanc de l'Antarctique de vents et de vagues puissantes !",
-      hits: ['<rect x="12" y="578" width="1256" height="130" fill="transparent"/>'],
+      hits: ['<rect x="0" y="578" width="1280" height="142" fill="transparent"/>'],
       labels: [{ x: 814, y: 614, text: "Océan Austral" }]
     }
   ];
 
   let _stageEl = null;
   let _svgEl = null;
+  let _camGroup = null;
+  let _wrapCloneEls = [];
+  let _wrapClonesVisible = null;
   let _heroGroup = null;
   let _petGroup = null;
   let _targetRing = null;
@@ -397,6 +400,9 @@ const World25D = (() => {
   // Responsive SVG Pan & Zoom camera (CSS px per SVG world unit)
   const _cam = { cx: VIEW_W / 2, cy: VIEW_H / 2, scale: 1, initialized: false, lastModeKey: "" };
   let _camTarget = null;
+  let _camDirty = false;
+  let _stageRect = null;
+  let _resizeObserver = null;
   const _panVel = { vx: 0, vy: 0 };
   const _activePointers = new Map();
   let _dragState = null;
@@ -404,6 +410,15 @@ const World25D = (() => {
   let _suppressNextClickUntil = 0;
   let _resizeRaf = 0;
   let _globalPointerBound = false;
+
+  let _cachedDictees = null;
+  let _lastInteractUiKey = "";
+  let _lastFloatFxHtml = "";
+  let _lastHeroTransform = "";
+  let _lastPetTransform = "";
+  let _lastHeroFacing = 0;
+  let _lastPetFacing = 0;
+  let _lastOnSea = null;
 
   let _walkQueue = [];
   let _pendingEnterId = null;
@@ -415,6 +430,21 @@ const World25D = (() => {
   let _doorCooldownUntil = 0;
   let _allowAutoDoor = false;
   let _floatingMsgs = [];
+
+  function _wrapX(x) {
+    return ((x % VIEW_W) + VIEW_W) % VIEW_W;
+  }
+
+  function _wrapDeltaX(a, b) {
+    let dx = _wrapX(b) - _wrapX(a);
+    if (dx > VIEW_W / 2) dx -= VIEW_W;
+    else if (dx < -VIEW_W / 2) dx += VIEW_W;
+    return dx;
+  }
+
+  function _wrapDist(x1, y1, x2, y2) {
+    return Math.hypot(_wrapDeltaX(x1, x2), y2 - y1);
+  }
 
   function _esc(str) {
     if (typeof escHtml === "function") return escHtml(str);
@@ -439,13 +469,14 @@ const World25D = (() => {
   }
 
   function _isPosAllowed(x, y) {
-    return x >= 36 && x <= VIEW_W - 36 && y >= 72 && y <= 644;
+    return y >= 72 && y <= 644;
   }
 
   function _isOverLand(x, y) {
+    const wx = _wrapX(x);
     for (let i = 0; i < LAND_ZONES.length; i++) {
       const z = LAND_ZONES[i];
-      const dx = (x - z.cx) / z.rx;
+      const dx = _wrapDeltaX(z.cx, wx) / z.rx;
       const dy = (y - z.cy) / z.ry;
       if (dx * dx + dy * dy <= 1) return true;
     }
@@ -517,7 +548,7 @@ const World25D = (() => {
     for (let i = 0; i < keys.length; i++) {
       const id = keys[i];
       const n = WORLD_NODES[id];
-      const d = Math.hypot(x - n.x, y - n.y);
+      const d = _wrapDist(x, y, n.x, n.y);
       if (d < bestD) {
         bestD = d;
         bestId = id;
@@ -528,31 +559,57 @@ const World25D = (() => {
 
   function _bfsNodePath(startId, endId) {
     if (startId === endId) return [endId];
-    const queue = [[startId]];
-    const seen = new Set([startId]);
-    while (queue.length > 0) {
-      const path = queue.shift();
-      const tail = path[path.length - 1];
-      const edges = WORLD_NODES[tail] ? WORLD_NODES[tail].edges : [];
-      for (let i = 0; i < edges.length; i++) {
-        const nxt = edges[i];
-        if (seen.has(nxt)) continue;
-        const nextPath = path.concat([nxt]);
-        if (nxt === endId) return nextPath;
-        seen.add(nxt);
-        queue.push(nextPath);
+    const keys = Object.keys(WORLD_NODES);
+    const dist = {};
+    const prev = {};
+    const visited = new Set();
+    for (let i = 0; i < keys.length; i++) dist[keys[i]] = Infinity;
+    dist[startId] = 0;
+
+    while (visited.size < keys.length) {
+      let u = null;
+      let best = Infinity;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (!visited.has(k) && dist[k] < best) {
+          best = dist[k];
+          u = k;
+        }
+      }
+      if (!u || best === Infinity || u === endId) break;
+      visited.add(u);
+      const nu = WORLD_NODES[u];
+      const edges = nu ? nu.edges : [];
+      for (let j = 0; j < edges.length; j++) {
+        const v = edges[j];
+        if (visited.has(v) || !WORLD_NODES[v]) continue;
+        const nv = WORLD_NODES[v];
+        const alt = dist[u] + _wrapDist(nu.x, nu.y, nv.x, nv.y);
+        if (alt < dist[v]) {
+          dist[v] = alt;
+          prev[v] = u;
+        }
       }
     }
-    return [endId];
+
+    if (dist[endId] === Infinity) return [endId];
+    const path = [];
+    let cur = endId;
+    while (cur) {
+      path.unshift(cur);
+      if (cur === startId) break;
+      cur = prev[cur];
+    }
+    return path.length ? path : [endId];
   }
 
   function _routeToPoint(rawTx, rawTy, autoEnterId = null, targetNodeHint = null, autoDicteeId = null) {
-    const tx = Math.max(36, Math.min(VIEW_W - 36, rawTx));
+    const tx = _wrapX(rawTx);
     const ty = Math.max(72, Math.min(644, rawTy));
     _pendingEnterId = autoEnterId;
     _pendingDicteeId = autoDicteeId;
 
-    const totalDist = Math.hypot(tx - _hero.x, ty - _hero.y);
+    const totalDist = _wrapDist(_hero.x, _hero.y, tx, ty);
     if (!targetNodeHint && totalDist <= 105) {
       _walkQueue = [{ x: tx, y: ty }];
     } else {
@@ -571,13 +628,17 @@ const World25D = (() => {
         if (pts.length >= 2) {
           const p0 = pts[0];
           const p1 = pts[1];
-          const dot = (p0.x - _hero.x) * (p1.x - p0.x) + (p0.y - _hero.y) * (p1.y - p0.y);
-          if (dot < 0 || Math.hypot(p0.x - _hero.x, p0.y - _hero.y) < 18) {
+          const toP0X = _wrapDeltaX(_hero.x, p0.x);
+          const toP0Y = p0.y - _hero.y;
+          const p0ToP1X = _wrapDeltaX(p0.x, p1.x);
+          const p0ToP1Y = p1.y - p0.y;
+          const dot = toP0X * p0ToP1X + toP0Y * p0ToP1Y;
+          if (dot < 0 || _wrapDist(_hero.x, _hero.y, p0.x, p0.y) < 18) {
             pts.shift();
           }
         }
         const last = pts[pts.length - 1];
-        if (!last || Math.hypot(last.x - tx, last.y - ty) > 6) {
+        if (!last || _wrapDist(last.x, last.y, tx, ty) > 6) {
           pts.push({ x: tx, y: ty });
         }
         _walkQueue = pts;
@@ -867,8 +928,21 @@ const World25D = (() => {
         drawn.add(pairKey);
         const nb = WORLD_NODES[b];
         if (!nb) continue;
-        haloLines += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}"/>`;
-        goldLines += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}"/>`;
+        if (Math.abs(nb.x - na.x) > VIEW_W / 2) {
+          const east = na.x > nb.x ? na : nb;
+          const west = na.x > nb.x ? nb : na;
+          const span = (west.x + VIEW_W) - east.x;
+          const t = span > 0 ? (VIEW_W - east.x) / span : 0.5;
+          const ySeamNum = east.y + t * (west.y - east.y);
+          const ySeam = ySeamNum.toFixed(1);
+          const len1 = Math.hypot(VIEW_W - east.x, ySeamNum - east.y);
+          const dashOff = (len1 % 12).toFixed(1);
+          haloLines += `<line x1="${east.x}" y1="${east.y}" x2="${VIEW_W}" y2="${ySeam}"/><line x1="0" y1="${ySeam}" x2="${west.x}" y2="${west.y}"/>`;
+          goldLines += `<line x1="${east.x}" y1="${east.y}" x2="${VIEW_W}" y2="${ySeam}"/><line x1="0" y1="${ySeam}" x2="${west.x}" y2="${west.y}" stroke-dashoffset="${dashOff}"/>`;
+        } else {
+          haloLines += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}"/>`;
+          goldLines += `<line x1="${na.x}" y1="${na.y}" x2="${nb.x}" y2="${nb.y}"/>`;
+        }
       }
     }
     return `
@@ -950,20 +1024,21 @@ const World25D = (() => {
     const collectedSet = new Set(starsSt.collected || []);
     const recId = getRecommendedLandmarkId();
     const dictees = _getDicteeNodes();
+    _cachedDictees = dictees;
 
-    // Subtle longitude & latitude grid
+    // Subtle longitude & latitude grid (seamless modulo VIEW_W)
     let graticuleHtml = `<g stroke="#EED085" stroke-width="0.9" stroke-dasharray="4 6" opacity="0.26" pointer-events="none">`;
-    [160, 320, 480, 640, 800, 960, 1120].forEach((gx) => {
-      graticuleHtml += `<line x1="${gx}" y1="16" x2="${gx}" y2="704"/>`;
+    [0, 160, 320, 480, 640, 800, 960, 1120].forEach((gx) => {
+      graticuleHtml += `<line x1="${gx}" y1="0" x2="${gx}" y2="${VIEW_H}"/>`;
     });
     [140, 260, 510, 610].forEach((gy) => {
-      graticuleHtml += `<line x1="16" y1="${gy}" x2="1264" y2="${gy}"/>`;
+      graticuleHtml += `<line x1="0" y1="${gy}" x2="${VIEW_W}" y2="${gy}"/>`;
     });
     graticuleHtml += `</g>`;
     graticuleHtml += `
       <g pointer-events="none">
-        <line x1="16" y1="385" x2="1264" y2="385" stroke="#F5D98E" stroke-width="1.35" stroke-dasharray="10 6" opacity="0.46"/>
-        <text x="1250" y="380" text-anchor="end" font-family="Georgia, serif" font-style="italic" font-size="9.5" fill="#F8E9BD" opacity="0.82">Équateur 0°</text>
+        <line x1="0" y1="385" x2="${VIEW_W}" y2="385" stroke="#F5D98E" stroke-width="1.35" stroke-dasharray="10 6" opacity="0.46"/>
+        <text x="1238" y="380" text-anchor="end" font-family="Georgia, serif" font-style="italic" font-size="9.5" fill="#F8E9BD" opacity="0.82">Équateur 0°</text>
       </g>
     `;
 
@@ -1101,15 +1176,58 @@ const World25D = (() => {
       `;
     });
 
+    const wavesHtml = `
+      <g stroke="#DCF2F5" stroke-width="1.8" stroke-linecap="round" opacity="0.26" fill="none" pointer-events="none">
+        <path d="M74 220 Q94 214 114 220 T154 220"/>
+        <path d="M440 194 Q460 188 480 194 T520 194"/>
+        <path d="M452 536 Q472 530 492 536 T532 536"/>
+        <path d="M808 552 Q828 546 848 552 T888 552"/>
+        <path d="M1134 294 Q1154 288 1174 294 T1214 294"/>
+      </g>
+    `;
+    const routesHtml = _renderGoldenRoutes();
+    const compassHtml = _renderCompassRose(115, 615);
+    const legendHtml = `
+      <g transform="translate(640, 694)" pointer-events="none">
+        <rect x="-245" y="-10.5" width="490" height="21" rx="10.5" fill="rgba(250, 246, 236, 0.90)" stroke="#C89B3C" stroke-width="1.3"/>
+        <text x="0" y="3.5" text-anchor="middle" font-size="10.2" font-weight="800">
+          <tspan fill="${FAMILY_STYLE.dictees.stroke}">${_esc(FAMILY_STYLE.dictees.label)}</tspan>
+          <tspan fill="#8D7F63">   •   </tspan>
+          <tspan fill="${FAMILY_STYLE.learning.stroke}">${_esc(FAMILY_STYLE.learning.label)}</tspan>
+          <tspan fill="#8D7F63">   •   </tspan>
+          <tspan fill="${FAMILY_STYLE.universe.stroke}">${_esc(FAMILY_STYLE.universe.label)}</tspan>
+        </text>
+      </g>
+    `;
+
+    function _tileMarkup(isPrimary) {
+      return `
+        <rect x="0" y="0" width="${VIEW_W}" height="${VIEW_H}" fill="url(#w25-sea-sheen)" pointer-events="none"/>
+        ${wavesHtml}
+        ${graticuleHtml}
+        <g${isPrimary ? ' id="w25-oceans-layer"' : ""}>${oceansHtml}</g>
+        <g${isPrimary ? ' id="w25-continents-layer"' : ""}>${continentsHtml}</g>
+        <g${isPrimary ? ' id="w25-routes-layer"' : ""}>${routesHtml}</g>
+        <g${isPrimary ? ' id="w25-dictees-layer"' : ""}>${dicteesHtml}</g>
+        <g${isPrimary ? ' id="w25-landmarks-layer"' : ""}>${landmarksHtml}</g>
+        <g${isPrimary ? ' id="w25-stars-layer"' : ""}>${starsHtml}</g>
+        ${compassHtml}
+        ${legendHtml}
+      `;
+    }
+
+    const primaryTileMarkup = _tileMarkup(true);
+    const cloneTileMarkup = _tileMarkup(false);
+
     return `
-      <svg id="w25-svg" class="world-25d-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="xMidYMid meet" style="touch-action:none;" xmlns="http://www.w3.org/2000/svg">
+      <svg id="w25-svg" class="world-25d-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" style="touch-action:none;" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="w25-sea-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#1B7A8C"/>
             <stop offset="52%" stop-color="#298BA0"/>
             <stop offset="100%" stop-color="#52A9BA"/>
           </linearGradient>
-          <radialGradient id="w25-sea-sheen" cx="52%" cy="44%" r="58%">
+          <radialGradient id="w25-sea-sheen" cx="50%" cy="44%" r="50%">
             <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.14"/>
             <stop offset="100%" stop-color="#1B7A8C" stop-opacity="0"/>
           </radialGradient>
@@ -1134,67 +1252,54 @@ const World25D = (() => {
           </linearGradient>
         </defs>
 
-        <!-- Deep Calm Lagoon Sea -->
-        <rect x="0" y="0" width="${VIEW_W}" height="${VIEW_H}" rx="18" fill="url(#w25-sea-grad)"/>
-        <rect x="0" y="0" width="${VIEW_W}" height="${VIEW_H}" rx="18" fill="url(#w25-sea-sheen)"/>
+        <g id="w25-cam-group">
+          <!-- Continuous Calm Lagoon Sea spanning all wrapped copies (+ seamless pole extensions) -->
+          <rect x="${-VIEW_W}" y="-2000" width="${VIEW_W * 3}" height="2000" fill="#1B7A8C"/>
+          <rect x="${-VIEW_W}" y="0" width="${VIEW_W * 3}" height="${VIEW_H}" fill="url(#w25-sea-grad)"/>
+          <rect x="${-VIEW_W}" y="${VIEW_H}" width="${VIEW_W * 3}" height="2000" fill="#52A9BA"/>
 
-        <!-- Gentle oceanic wave accents -->
-        <g stroke="#DCF2F5" stroke-width="1.8" stroke-linecap="round" opacity="0.26" fill="none" pointer-events="none">
-          <path d="M74 220 Q94 214 114 220 T154 220"/>
-          <path d="M440 194 Q460 188 480 194 T520 194"/>
-          <path d="M452 536 Q472 530 492 536 T532 536"/>
-          <path d="M808 552 Q828 546 848 552 T888 552"/>
-          <path d="M1134 294 Q1154 288 1174 294 T1214 294"/>
+          <!-- Left Periodic World Copy (-VIEW_W) -->
+          <g class="w25-world-tile w25-wrap-clone" data-wrap-side="left" data-tile-offset="${-VIEW_W}" transform="translate(${-VIEW_W}, 0)">
+            ${cloneTileMarkup}
+          </g>
+
+          <!-- Primary Center World (0) -->
+          <g class="w25-world-tile" data-tile-offset="0">
+            ${primaryTileMarkup}
+          </g>
+
+          <!-- Right Periodic World Copy (+VIEW_W) -->
+          <g class="w25-world-tile w25-wrap-clone" data-wrap-side="right" data-tile-offset="${VIEW_W}" transform="translate(${VIEW_W}, 0)">
+            ${cloneTileMarkup}
+          </g>
+
+          <!-- Dynamic Entities (shared across wraps via <use>) -->
+          <g id="w25-dynamic-layer" pointer-events="none">
+            <!-- Tap target beacon -->
+            <g id="w25-target-ring" visibility="hidden" pointer-events="none">
+              <ellipse cx="0" cy="0" rx="16" ry="8.5" fill="none" stroke="#F5D36A" stroke-width="2.8" stroke-dasharray="5 3"/>
+            </g>
+
+            <!-- Dynamic Companion Pet -->
+            <g id="w25-pet-group" transform="translate(${_pet.x}, ${_pet.y})" pointer-events="none"></g>
+
+            <!-- Dynamic Heroine + Conditional Maritime Sailboat -->
+            <g id="w25-hero-group" transform="translate(${_hero.x}, ${_hero.y})" pointer-events="none"></g>
+
+            <!-- Nearby doorway floating prompt -->
+            <g id="w25-door-bubble" visibility="hidden" pointer-events="none"></g>
+
+            <!-- Floating coin FX -->
+            <g id="w25-float-fx" pointer-events="none"></g>
+          </g>
+
+          <g class="w25-wrap-clone" data-wrap-side="left" pointer-events="none">
+            <use href="#w25-dynamic-layer" x="${-VIEW_W}"/>
+          </g>
+          <g class="w25-wrap-clone" data-wrap-side="right" pointer-events="none">
+            <use href="#w25-dynamic-layer" x="${VIEW_W}"/>
+          </g>
         </g>
-
-        ${graticuleHtml}
-        <g id="w25-oceans-layer">${oceansHtml}</g>
-        <g id="w25-continents-layer">${continentsHtml}</g>
-        <g id="w25-routes-layer">${_renderGoldenRoutes()}</g>
-        <g id="w25-dictees-layer">${dicteesHtml}</g>
-        <g id="w25-landmarks-layer">${landmarksHtml}</g>
-        <g id="w25-stars-layer">${starsHtml}</g>
-
-        ${_renderCompassRose(115, 615)}
-
-        <!-- Compact Family Color Legend -->
-        <g transform="translate(640, 694)" pointer-events="none">
-          <rect x="-245" y="-10.5" width="490" height="21" rx="10.5" fill="rgba(250, 246, 236, 0.90)" stroke="#C89B3C" stroke-width="1.3"/>
-          <text x="0" y="3.5" text-anchor="middle" font-size="10.2" font-weight="800">
-            <tspan fill="${FAMILY_STYLE.dictees.stroke}">${_esc(FAMILY_STYLE.dictees.label)}</tspan>
-            <tspan fill="#8D7F63">   •   </tspan>
-            <tspan fill="${FAMILY_STYLE.learning.stroke}">${_esc(FAMILY_STYLE.learning.label)}</tspan>
-            <tspan fill="#8D7F63">   •   </tspan>
-            <tspan fill="${FAMILY_STYLE.universe.stroke}">${_esc(FAMILY_STYLE.universe.label)}</tspan>
-          </text>
-        </g>
-
-        <!-- Subtle Parchment & Antique Brass Atlas Frame -->
-        <g pointer-events="none">
-          <rect x="7" y="7" width="${VIEW_W - 14}" height="${VIEW_H - 14}" rx="16" fill="none" stroke="#C89B3C" stroke-width="3"/>
-          <rect x="14" y="14" width="${VIEW_W - 28}" height="${VIEW_H - 28}" rx="12" fill="none" stroke="#F5E7C4" stroke-width="1.1" opacity="0.58"/>
-          <circle cx="20" cy="20" r="3.5" fill="#C89B3C"/>
-          <circle cx="${VIEW_W - 20}" cy="20" r="3.5" fill="#C89B3C"/>
-          <circle cx="20" cy="${VIEW_H - 20}" r="3.5" fill="#C89B3C"/>
-          <circle cx="${VIEW_W - 20}" cy="${VIEW_H - 20}" r="3.5" fill="#C89B3C"/>
-        </g>
-
-        <!-- Tap target beacon -->
-        <g id="w25-target-ring" visibility="hidden" pointer-events="none">
-          <ellipse cx="0" cy="0" rx="16" ry="8.5" fill="none" stroke="#F5D36A" stroke-width="2.8" stroke-dasharray="5 3"/>
-        </g>
-
-        <!-- Dynamic Companion Pet -->
-        <g id="w25-pet-group" transform="translate(${_pet.x}, ${_pet.y})" pointer-events="none"></g>
-
-        <!-- Dynamic Heroine + Conditional Maritime Sailboat -->
-        <g id="w25-hero-group" transform="translate(${_hero.x}, ${_hero.y})" pointer-events="none"></g>
-
-        <!-- Nearby doorway floating prompt -->
-        <g id="w25-door-bubble" visibility="hidden" pointer-events="none"></g>
-
-        <!-- Floating coin FX -->
-        <g id="w25-float-fx" pointer-events="none"></g>
 
         <!-- Geographic discovery toast -->
         <g id="w25-geo-toast" transform="translate(640, 36)" visibility="hidden" pointer-events="none"></g>
@@ -1217,6 +1322,9 @@ const World25D = (() => {
           <svg x="-27" y="-52" width="54" height="56" viewBox="0 0 200 200">${renderAvatarCharacterSvg(avCfg)}</svg>
         </g>
       `;
+      _lastHeroFacing = _hero.facing;
+      _lastOnSea = onSea;
+      _lastHeroTransform = "";
     }
     if (_petGroup) {
       const avCfg = (typeof state !== "undefined" && state && state.avatar) ? state.avatar : {};
@@ -1234,6 +1342,8 @@ const World25D = (() => {
         _petGroup.setAttribute("visibility", "hidden");
         _petGroup.innerHTML = "";
       }
+      _lastPetFacing = _pet.facing;
+      _lastPetTransform = "";
     }
   }
 
@@ -1254,19 +1364,63 @@ const World25D = (() => {
     if (typeof addXp === "function") addXp(4);
     if (typeof sfx !== "undefined") sfx.ok();
     if (typeof updateTopbar === "function") updateTopbar();
-    const starEl = _svgEl ? _svgEl.querySelector(`[data-star-id="${starObj.id}"]`) : null;
-    if (starEl && starEl.parentNode) starEl.parentNode.removeChild(starEl);
+    if (_svgEl) {
+      _svgEl.querySelectorAll(`[data-star-id="${starObj.id}"]`).forEach((starEl) => {
+        if (starEl.parentNode) starEl.parentNode.removeChild(starEl);
+      });
+    }
     _spawnFloatingText(starObj.x, starObj.y - 10, "+3 🪙 !");
     _showGeoToast(`⭐ ${starObj.oceanName}`, `Étoile quotidienne récoltée dans l'${starObj.oceanName} : +3 🪙 et +4 XP !`);
   }
 
+  let _lastAppliedCamStr = "";
+  let _wrapSideVisKey = "";
+
+  function _refreshStageRect() {
+    let rect = null;
+    if (_svgEl) {
+      const r = _svgEl.getBoundingClientRect();
+      if (r && r.width > 40 && r.height > 40) {
+        const cs = typeof getComputedStyle === "function" ? getComputedStyle(_svgEl) : null;
+        const bl = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
+        const br = cs ? (parseFloat(cs.borderRightWidth) || 0) : 0;
+        const bt = cs ? (parseFloat(cs.borderTopWidth) || 0) : 0;
+        const bb = cs ? (parseFloat(cs.borderBottomWidth) || 0) : 0;
+        rect = {
+          left: r.left + bl,
+          top: r.top + bt,
+          width: Math.max(40, r.width - bl - br),
+          height: Math.max(40, r.height - bt - bb)
+        };
+      }
+    }
+    if (!rect && _stageEl) {
+      const r = _stageEl.getBoundingClientRect();
+      if (r && r.width > 40 && r.height > 40) {
+        rect = { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    }
+    if (!rect) {
+      if (_stageRect) return _stageRect;
+      rect = {
+        left: 0,
+        top: 0,
+        width: Math.max(300, window.innerWidth || VIEW_W),
+        height: Math.max(260, (window.innerHeight || VIEW_H) - 100)
+      };
+    }
+    _stageRect = rect;
+    if (_svgEl) {
+      _svgEl.setAttribute("viewBox", `0 0 ${rect.width.toFixed(2)} ${rect.height.toFixed(2)}`);
+    }
+    if (_geoToastEl) {
+      _geoToastEl.setAttribute("transform", `translate(${(rect.width / 2).toFixed(1)}, 36)`);
+    }
+    return rect;
+  }
+
   function _getStageRect() {
-    const r = _stageEl ? _stageEl.getBoundingClientRect() : null;
-    if (r && r.width > 40 && r.height > 40) return { width: r.width, height: r.height };
-    return {
-      width: Math.max(300, window.innerWidth || VIEW_W),
-      height: Math.max(260, (window.innerHeight || VIEW_H) - 100)
-    };
+    return _stageRect || _refreshStageRect();
   }
 
   function _getScaleBounds(rect) {
@@ -1287,8 +1441,7 @@ const World25D = (() => {
     const { containScale, coverScale } = _getScaleBounds(rect);
     const modeKey = _getViewportModeKey(rect);
     if (modeKey === "portrait") {
-      const targetScale = Math.max(coverScale, 0.94);
-      return { cx: 655, cy: 335, scale: targetScale, region: "euraf", modeKey };
+      return { cx: 655, cy: VIEW_H / 2, scale: coverScale, region: "euraf", modeKey };
     }
     if (modeKey === "mobile-land") {
       return { cx: VIEW_W / 2, cy: VIEW_H / 2, scale: containScale, region: "all", modeKey };
@@ -1301,11 +1454,12 @@ const World25D = (() => {
     const s = Math.max(minScale, Math.min(maxScale, scale));
     const vw = rect.width / s;
     const vh = rect.height / s;
-    const halfW = vw / 2;
+    const isWrapped = vw < VIEW_W - 0.5;
+    const verticalLocked = vh >= VIEW_H - 4;
     const halfH = vh / 2;
-    const clampedCx = vw >= VIEW_W ? VIEW_W / 2 : Math.max(halfW, Math.min(VIEW_W - halfW, cx));
-    const clampedCy = vh >= VIEW_H ? VIEW_H / 2 : Math.max(halfH, Math.min(VIEW_H - halfH, cy));
-    return { cx: clampedCx, cy: clampedCy, scale: s, vw, vh };
+    const clampedCx = isWrapped ? _wrapX(cx) : VIEW_W / 2;
+    const clampedCy = verticalLocked ? VIEW_H / 2 : Math.max(halfH, Math.min(VIEW_H - halfH, cy));
+    return { cx: clampedCx, cy: clampedCy, scale: s, vw, vh, isWrapped, verticalLocked };
   }
 
   function _setActiveRegionChip(regionKey) {
@@ -1316,20 +1470,53 @@ const World25D = (() => {
     });
   }
 
-  function _applyCameraViewBox() {
+  function _applyCameraTransform() {
+    _camDirty = false;
     if (!_svgEl) return;
     const rect = _getStageRect();
     const clamped = _clampCamera(_cam.cx, _cam.cy, _cam.scale, rect);
     _cam.cx = clamped.cx;
     _cam.cy = clamped.cy;
     _cam.scale = clamped.scale;
-    const vx = clamped.cx - clamped.vw / 2;
-    const vy = clamped.cy - clamped.vh / 2;
-    _svgEl.setAttribute("viewBox", `${vx.toFixed(2)} ${vy.toFixed(2)} ${clamped.vw.toFixed(2)} ${clamped.vh.toFixed(2)}`);
+    if (clamped.verticalLocked) _panVel.vy = 0;
+
+    if (_wrapCloneEls && _wrapCloneEls.length) {
+      if (_wrapClonesVisible !== clamped.isWrapped) {
+        const disp = clamped.isWrapped ? "inline" : "none";
+        for (let i = 0; i < _wrapCloneEls.length; i++) {
+          _wrapCloneEls[i].setAttribute("display", disp);
+        }
+        _wrapClonesVisible = clamped.isWrapped;
+      }
+      if (clamped.isWrapped) {
+        const showLeft = (clamped.cx - clamped.vw / 2) < 60;
+        const showRight = (clamped.cx + clamped.vw / 2) > VIEW_W - 60;
+        const visKey = `${showLeft ? 1 : 0}:${showRight ? 1 : 0}`;
+        if (visKey !== _wrapSideVisKey) {
+          for (let i = 0; i < _wrapCloneEls.length; i++) {
+            const el = _wrapCloneEls[i];
+            const side = el.getAttribute("data-wrap-side");
+            if (side === "left") el.setAttribute("visibility", showLeft ? "visible" : "hidden");
+            else if (side === "right") el.setAttribute("visibility", showRight ? "visible" : "hidden");
+          }
+          _wrapSideVisKey = visKey;
+        }
+      }
+    }
+
+    if (_camGroup) {
+      const tx = rect.width / 2 - clamped.scale * clamped.cx;
+      const ty = rect.height / 2 - clamped.scale * clamped.cy;
+      const tr = `translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${clamped.scale.toFixed(5)})`;
+      if (tr !== _lastAppliedCamStr) {
+        _camGroup.setAttribute("transform", tr);
+        _lastAppliedCamStr = tr;
+      }
+    }
   }
 
   function _ensureInitialCamera(forceReset = false) {
-    const rect = _getStageRect();
+    const rect = _refreshStageRect();
     const def = _getDefaultCamera(rect);
     if (forceReset || !_cam.initialized || _cam.lastModeKey !== def.modeKey) {
       _cam.cx = def.cx;
@@ -1342,21 +1529,30 @@ const World25D = (() => {
       _panVel.vy = 0;
       _setActiveRegionChip(def.region);
     }
-    _applyCameraViewBox();
+    _applyCameraTransform();
+  }
+
+  function _clientToSvgRaw(clientX, clientY) {
+    const rect = _getStageRect();
+    if (!rect.width || !rect.height) return null;
+    const clamped = _clampCamera(_cam.cx, _cam.cy, _cam.scale, rect);
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    return {
+      x: clamped.cx + (px - rect.width / 2) / clamped.scale,
+      y: clamped.cy + (py - rect.height / 2) / clamped.scale,
+      vw: clamped.vw,
+      vh: clamped.vh,
+      isWrapped: clamped.isWrapped
+    };
   }
 
   function _clientToSvg(clientX, clientY) {
-    if (!_svgEl) return null;
-    const rect = _svgEl.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    const vb = _svgEl.viewBox && _svgEl.viewBox.baseVal ? _svgEl.viewBox.baseVal : null;
-    const vx = vb && vb.width ? vb.x : 0;
-    const vy = vb && vb.height ? vb.y : 0;
-    const vw = vb && vb.width ? vb.width : VIEW_W;
-    const vh = vb && vb.height ? vb.height : VIEW_H;
-    const x = vx + ((clientX - rect.left) / rect.width) * vw;
-    const y = vy + ((clientY - rect.top) / rect.height) * vh;
-    return { x: Math.max(0, Math.min(VIEW_W, x)), y: Math.max(0, Math.min(VIEW_H, y)) };
+    const raw = _clientToSvgRaw(clientX, clientY);
+    if (!raw) return null;
+    const x = raw.isWrapped ? _wrapX(raw.x) : Math.max(0, Math.min(VIEW_W, raw.x));
+    const y = Math.max(0, Math.min(VIEW_H, raw.y));
+    return { x, y };
   }
 
   function zoomBy(factor) {
@@ -1368,6 +1564,7 @@ const World25D = (() => {
     _panVel.vx = 0;
     _panVel.vy = 0;
     _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _camDirty = true;
     _setActiveRegionChip("");
   }
 
@@ -1388,25 +1585,26 @@ const World25D = (() => {
       const lm = LANDMARKS.find((x) => x.id === recId) || LANDMARKS[0];
       cx = lm ? lm.bx : 655;
       cy = lm ? lm.by : 335;
-      targetScale = portrait ? Math.max(coverScale, 1.04) : Math.max(containScale * 1.35, 1.15);
+      targetScale = portrait ? Math.max(coverScale * 1.12, 1.04) : Math.max(coverScale * 1.38, 1.22);
     } else if (regionKey === "americas") {
       cx = 318;
-      cy = 355;
-      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+      cy = portrait ? VIEW_H / 2 : 355;
+      targetScale = portrait ? coverScale : Math.max(coverScale * 1.32, 1.18);
     } else if (regionKey === "asiaoceania") {
       cx = 1005;
-      cy = 372;
-      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+      cy = portrait ? VIEW_H / 2 : 372;
+      targetScale = portrait ? coverScale : Math.max(coverScale * 1.32, 1.18);
     } else {
       cx = 655;
-      cy = 335;
-      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+      cy = portrait ? VIEW_H / 2 : 335;
+      targetScale = portrait ? coverScale : Math.max(coverScale * 1.32, 1.18);
     }
 
     const clamped = _clampCamera(cx, cy, targetScale, rect);
     _panVel.vx = 0;
     _panVel.vy = 0;
     _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _camDirty = true;
     _setActiveRegionChip(regionKey);
   }
 
@@ -1417,21 +1615,33 @@ const World25D = (() => {
     _panVel.vx = 0;
     _panVel.vy = 0;
     _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _camDirty = true;
     _setActiveRegionChip(def.region);
   }
 
   function _bindStageEvents() {
     if (!_svgEl) return;
 
-    _svgEl.querySelectorAll("[data-landmark-id]").forEach((node) => {
-      node.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
-        const id = node.dataset.landmarkId;
-        const lm = LANDMARKS.find((x) => x.id === id);
+    _svgEl.addEventListener("click", (e) => {
+      if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
+      const t = e.target;
+      if (!t || !t.closest) return;
+
+      const starEl = t.closest("[data-star-id]");
+      if (starEl) {
+        const starObj = DAILY_STARS.find((s) => s.id === starEl.dataset.starId);
+        if (!starObj) return;
+        if (typeof sfx !== "undefined") sfx.tap();
+        _routeToPoint(starObj.x, starObj.y, null, null, null);
+        return;
+      }
+
+      const lmEl = t.closest("[data-landmark-id]");
+      if (lmEl) {
+        const lm = LANDMARKS.find((x) => x.id === lmEl.dataset.landmarkId);
         if (!lm) return;
         if (typeof sfx !== "undefined") sfx.tap();
-        const dist = Math.hypot(_hero.x - lm.doorX, _hero.y - lm.doorY);
+        const dist = _wrapDist(_hero.x, _hero.y, lm.doorX, lm.doorY);
         if (dist < 44 || _pendingEnterId === lm.id) {
           _walkQueue = [];
           _pendingEnterId = null;
@@ -1441,18 +1651,17 @@ const World25D = (() => {
           return;
         }
         _routeToPoint(lm.doorX, lm.doorY, lm.id, lm.node, null);
-      });
-    });
+        return;
+      }
 
-    _svgEl.querySelectorAll("[data-dictee-id]").forEach((node) => {
-      node.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
-        const listId = node.dataset.dicteeId;
-        const dictee = _getDicteeNodes().find((d) => d.id === listId);
+      const dicEl = t.closest("[data-dictee-id]");
+      if (dicEl) {
+        const listId = dicEl.dataset.dicteeId;
+        const dictees = _cachedDictees || _getDicteeNodes();
+        const dictee = dictees.find((d) => d.id === listId);
         if (!dictee) return;
         if (typeof sfx !== "undefined") sfx.tap();
-        const dist = Math.hypot(_hero.x - dictee.x, _hero.y - dictee.y);
+        const dist = _wrapDist(_hero.x, _hero.y, dictee.x, dictee.y);
         if (dist < 40 || _pendingDicteeId === dictee.id) {
           _walkQueue = [];
           _pendingEnterId = null;
@@ -1466,29 +1675,10 @@ const World25D = (() => {
           return;
         }
         _routeToPoint(dictee.x, dictee.y, null, dictee.node, dictee.id);
-      });
-    });
-
-    _svgEl.querySelectorAll("[data-star-id]").forEach((starEl) => {
-      starEl.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
-        const starObj = DAILY_STARS.find((s) => s.id === starEl.dataset.starId);
-        if (!starObj) return;
-        if (typeof sfx !== "undefined") sfx.tap();
-        _routeToPoint(starObj.x, starObj.y, null, null, null);
-      });
-    });
-
-    _svgEl.addEventListener("click", (e) => {
-      if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
-      if (
-        e.target && e.target.closest &&
-        (e.target.closest("[data-landmark-id]") || e.target.closest("[data-dictee-id]") || e.target.closest("[data-star-id]"))
-      ) {
         return;
       }
-      const geoEl = e.target && e.target.closest ? e.target.closest("[data-geo-kind]") : null;
+
+      const geoEl = t.closest("[data-geo-kind]");
       if (geoEl) {
         const geoName = geoEl.dataset.geoName;
         const geoFact = geoEl.dataset.geoFact;
@@ -1535,9 +1725,9 @@ const World25D = (() => {
     _svgEl.addEventListener("wheel", (e) => {
       if (_paused || _sceneMode !== "world" || !_svgEl) return;
       e.preventDefault();
-      const rect = _svgEl.getBoundingClientRect();
+      const rect = _getStageRect();
       if (!rect.width || !rect.height) return;
-      const beforePt = _clientToSvg(e.clientX, e.clientY);
+      const beforePt = _clientToSvgRaw(e.clientX, e.clientY);
       const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
       const { minScale, maxScale } = _getScaleBounds(rect);
       const nextScale = Math.max(minScale, Math.min(maxScale, _cam.scale * factor));
@@ -1557,7 +1747,7 @@ const World25D = (() => {
       } else {
         _cam.scale = nextScale;
       }
-      _applyCameraViewBox();
+      _camDirty = true;
       _setActiveRegionChip("");
     }, { passive: false });
   }
@@ -1570,24 +1760,45 @@ const World25D = (() => {
     }
     _stageEl.innerHTML = _buildWorldSvgMarkup();
     _svgEl = document.getElementById("w25-svg");
+    _camGroup = _svgEl ? _svgEl.querySelector("#w25-cam-group") : null;
+    _wrapCloneEls = _svgEl ? Array.from(_svgEl.querySelectorAll(".w25-wrap-clone")) : [];
+    _wrapClonesVisible = null;
+    _wrapSideVisKey = "";
+    _lastAppliedCamStr = "";
+    _lastInteractUiKey = "";
+    _lastFloatFxHtml = "";
     _heroGroup = document.getElementById("w25-hero-group");
     _petGroup = document.getElementById("w25-pet-group");
     _targetRing = document.getElementById("w25-target-ring");
     _doorBubble = document.getElementById("w25-door-bubble");
     _floatFxGroup = document.getElementById("w25-float-fx");
     _geoToastEl = document.getElementById("w25-geo-toast");
+
+    if (!_resizeObserver && typeof window.ResizeObserver === "function") {
+      _resizeObserver = new window.ResizeObserver(() => {
+        if (_resizeRaf) cancelAnimationFrame(_resizeRaf);
+        _resizeRaf = requestAnimationFrame(() => {
+          _resizeRaf = 0;
+          if (_sceneMode === "world" && _svgEl) {
+            _ensureInitialCamera(false);
+          }
+        });
+      });
+      _resizeObserver.observe(_stageEl);
+    }
+
     _renderHeroAndPetSprites();
     _bindStageEvents();
     _ensureInitialCamera(false);
-    _updateInteractUi();
+    _updateInteractUi(true);
   }
 
-  function _updateInteractUi() {
+  function _updateInteractUi(force = false) {
     let best = null;
     let bestD = 42;
     for (let i = 0; i < LANDMARKS.length; i++) {
       const lm = LANDMARKS[i];
-      const d = Math.hypot(_hero.x - lm.doorX, _hero.y - lm.doorY);
+      const d = _wrapDist(_hero.x, _hero.y, lm.doorX, lm.doorY);
       if (d < bestD) {
         bestD = d;
         best = lm;
@@ -1597,11 +1808,11 @@ const World25D = (() => {
 
     let nearDictee = null;
     if (!best) {
-      const dictees = _getDicteeNodes();
+      const dictees = _cachedDictees || _getDicteeNodes();
       let bestDicD = 26;
       for (let i = 0; i < dictees.length; i++) {
         const d = dictees[i];
-        const dist = Math.hypot(_hero.x - d.x, _hero.y - d.y);
+        const dist = _wrapDist(_hero.x, _hero.y, d.x, d.y);
         if (dist < bestDicD) {
           bestDicD = dist;
           nearDictee = d;
@@ -1609,6 +1820,12 @@ const World25D = (() => {
       }
     }
     _nearDictee = nearDictee;
+
+    const uiKey = _sceneMode !== "world"
+      ? "hidden"
+      : (best ? `lm:${best.id}` : (nearDictee ? `dc:${nearDictee.id}` : "none"));
+    if (!force && uiKey === _lastInteractUiKey) return;
+    _lastInteractUiKey = uiKey;
 
     const btn = document.getElementById("hud-interact-btn");
     if (btn) {
@@ -1656,26 +1873,32 @@ const World25D = (() => {
     _lastTime = now;
     _clock += dt;
 
-    // Camera smooth glide or drag inertia
+    // Camera smooth glide or drag inertia (applied at most once per rAF frame)
     if (_camTarget) {
       const k = 1 - Math.exp(-11 * dt);
-      _cam.cx += (_camTarget.cx - _cam.cx) * k;
-      _cam.cy += (_camTarget.cy - _cam.cy) * k;
+      const camDx = _wrapDeltaX(_cam.cx, _camTarget.cx);
+      const camDy = _camTarget.cy - _cam.cy;
+      _cam.cx += camDx * k;
+      _cam.cy += camDy * k;
       _cam.scale += (_camTarget.scale - _cam.scale) * k;
-      if (Math.hypot(_camTarget.cx - _cam.cx, _camTarget.cy - _cam.cy) < 0.5 && Math.abs(_camTarget.scale - _cam.scale) < 0.002) {
+      if (Math.hypot(camDx, camDy) < 0.5 && Math.abs(_camTarget.scale - _cam.scale) < 0.002) {
         _cam.cx = _camTarget.cx;
         _cam.cy = _camTarget.cy;
         _cam.scale = _camTarget.scale;
         _camTarget = null;
       }
-      _applyCameraViewBox();
+      _camDirty = true;
     } else if (!_dragState && (Math.abs(_panVel.vx) > 2 || Math.abs(_panVel.vy) > 2)) {
       _cam.cx += _panVel.vx * dt;
       _cam.cy += _panVel.vy * dt;
       const damp = Math.exp(-8 * dt);
       _panVel.vx *= damp;
       _panVel.vy *= damp;
-      _applyCameraViewBox();
+      _camDirty = true;
+    }
+
+    if (_camDirty) {
+      _applyCameraTransform();
     }
 
     let inX = _joyX;
@@ -1702,7 +1925,7 @@ const World25D = (() => {
       isMoving = true;
     } else if (_walkQueue.length > 0) {
       const wp = _walkQueue[0];
-      const dx = wp.x - _hero.x;
+      const dx = _wrapDeltaX(_hero.x, wp.x);
       const dy = wp.y - _hero.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 8) {
@@ -1710,7 +1933,7 @@ const World25D = (() => {
         moveY = dy / dist;
         isMoving = true;
       } else {
-        _hero.x = wp.x;
+        _hero.x = _wrapX(wp.x);
         _hero.y = wp.y;
         _walkQueue.shift();
         if (_walkQueue.length === 0) {
@@ -1739,7 +1962,7 @@ const World25D = (() => {
       _allowAutoDoor = true;
       const sx = moveX * speed * dt;
       const sy = moveY * speed * dt;
-      if (_isPosAllowed(_hero.x + sx, _hero.y)) _hero.x += sx;
+      _hero.x = _wrapX(_hero.x + sx);
       if (_isPosAllowed(_hero.x, _hero.y + sy)) _hero.y += sy;
       if (Math.abs(moveX) > 0.12) _hero.facing = moveX >= 0 ? 1 : -1;
     }
@@ -1747,21 +1970,21 @@ const World25D = (() => {
     const starsSt = _ensureWorldStarsState();
     for (let i = 0; i < DAILY_STARS.length; i++) {
       const starObj = DAILY_STARS[i];
-      if (!starsSt.collected.includes(starObj.id) && Math.hypot(_hero.x - starObj.x, _hero.y - starObj.y) < 34) {
+      if (!starsSt.collected.includes(starObj.id) && _wrapDist(_hero.x, _hero.y, starObj.x, starObj.y) < 34) {
         _collectStar(starObj);
       }
     }
 
-    // Companion pet follows smoothly
-    const behindX = _hero.x - _hero.facing * 36;
+    // Companion pet follows smoothly across 360° wrap
+    const behindX = _wrapX(_hero.x - _hero.facing * 36);
     const behindY = _hero.y + 7;
-    const pdx = behindX - _pet.x;
+    const pdx = _wrapDeltaX(_pet.x, behindX);
     const pdy = behindY - _pet.y;
     const pDist = Math.hypot(pdx, pdy);
     const petMoving = pDist > 6;
     if (petMoving) {
       const pStep = Math.min(pDist, speed * 0.94 * dt);
-      _pet.x += (pdx / pDist) * pStep;
+      _pet.x = _wrapX(_pet.x + (pdx / pDist) * pStep);
       _pet.y += (pdy / pDist) * pStep;
       if (Math.abs(pdx) > 4) _pet.facing = pdx >= 0 ? 1 : -1;
     }
@@ -1773,16 +1996,33 @@ const World25D = (() => {
     const petHop = petMoving ? Math.abs(Math.sin(_clock * 16)) * 4 : Math.sin(_clock * 3) * 1.1;
 
     if (_heroGroup) {
-      _heroGroup.setAttribute("transform", `translate(${_hero.x.toFixed(1)}, ${(_hero.y - heroHop).toFixed(1)})`);
-      const scaler = _heroGroup.querySelector(".w25-hero-scaler");
-      if (scaler) scaler.setAttribute("transform", `scale(${_hero.facing}, 1)`);
-      const vessel = _heroGroup.querySelector(".w25-vessel");
-      if (vessel) vessel.setAttribute("visibility", onSea ? "visible" : "hidden");
+      const ht = `translate(${_hero.x.toFixed(1)}, ${(_hero.y - heroHop).toFixed(1)})`;
+      if (ht !== _lastHeroTransform) {
+        _heroGroup.setAttribute("transform", ht);
+        _lastHeroTransform = ht;
+      }
+      if (_hero.facing !== _lastHeroFacing) {
+        const scaler = _heroGroup.querySelector(".w25-hero-scaler");
+        if (scaler) scaler.setAttribute("transform", `scale(${_hero.facing}, 1)`);
+        _lastHeroFacing = _hero.facing;
+      }
+      if (onSea !== _lastOnSea) {
+        const vessel = _heroGroup.querySelector(".w25-vessel");
+        if (vessel) vessel.setAttribute("visibility", onSea ? "visible" : "hidden");
+        _lastOnSea = onSea;
+      }
     }
     if (_petGroup) {
-      _petGroup.setAttribute("transform", `translate(${_pet.x.toFixed(1)}, ${(_pet.y - petHop).toFixed(1)})`);
-      const pScaler = _petGroup.querySelector(".w25-pet-scaler");
-      if (pScaler) pScaler.setAttribute("transform", `scale(${_pet.facing}, 1)`);
+      const pt = `translate(${_pet.x.toFixed(1)}, ${(_pet.y - petHop).toFixed(1)})`;
+      if (pt !== _lastPetTransform) {
+        _petGroup.setAttribute("transform", pt);
+        _lastPetTransform = pt;
+      }
+      if (_pet.facing !== _lastPetFacing) {
+        const pScaler = _petGroup.querySelector(".w25-pet-scaler");
+        if (pScaler) pScaler.setAttribute("transform", `scale(${_pet.facing}, 1)`);
+        _lastPetFacing = _pet.facing;
+      }
     }
 
     if (_floatFxGroup) {
@@ -1797,10 +2037,13 @@ const World25D = (() => {
           fxHtml += `<text x="${m.x.toFixed(1)}" y="${m.y.toFixed(1)}" text-anchor="middle" font-size="15" font-weight="900" fill="#9A6B16" stroke="#FAF6EC" stroke-width="3" paint-order="stroke" opacity="${Math.min(1, m.life * 1.4).toFixed(2)}">${_esc(m.text)}</text>`;
         }
       }
-      _floatFxGroup.innerHTML = fxHtml;
+      if (fxHtml !== _lastFloatFxHtml) {
+        _floatFxGroup.innerHTML = fxHtml;
+        _lastFloatFxHtml = fxHtml;
+      }
     }
 
-    _updateInteractUi();
+    _updateInteractUi(false);
 
     // Anti-loop auto-door trigger only when navigated manually onto a sanctuary doormat after cooldown
     if (_allowAutoDoor && _nearLandmark && _walkQueue.length === 0 && now >= _doorCooldownUntil) {
@@ -1861,10 +2104,10 @@ const World25D = (() => {
           const dist = Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
           const midX = (pts[0].x + pts[1].x) / 2;
           const midY = (pts[0].y + pts[1].y) / 2;
-          const rect = _svgEl.getBoundingClientRect();
+          const rect = _getStageRect();
           if (rect.width && rect.height) {
             const ratio = dist / _pinchState.lastDist;
-            const anchorSvg = _clientToSvg(_pinchState.midX, _pinchState.midY);
+            const anchorSvg = _clientToSvgRaw(_pinchState.midX, _pinchState.midY);
             const { minScale, maxScale } = _getScaleBounds(rect);
             const nextScale = Math.max(minScale, Math.min(maxScale, _cam.scale * ratio));
             if (anchorSvg) {
@@ -1872,11 +2115,14 @@ const World25D = (() => {
               const nextVh = rect.height / nextScale;
               const fx = (midX - rect.left) / rect.width;
               const fy = (midY - rect.top) / rect.height;
-              _cam.cx = anchorSvg.x + (0.5 - fx) * nextVw;
-              _cam.cy = anchorSvg.y + (0.5 - fy) * nextVh;
+              const clamped = _clampCamera(anchorSvg.x + (0.5 - fx) * nextVw, anchorSvg.y + (0.5 - fy) * nextVh, nextScale, rect);
+              _cam.cx = clamped.cx;
+              _cam.cy = clamped.cy;
+              _cam.scale = clamped.scale;
+            } else {
+              _cam.scale = nextScale;
             }
-            _cam.scale = nextScale;
-            _applyCameraViewBox();
+            _camDirty = true;
             _setActiveRegionChip("");
           }
           _pinchState.lastDist = dist;
@@ -1888,28 +2134,36 @@ const World25D = (() => {
 
         if (_dragState && _dragState.pointerId === e.pointerId && _svgEl) {
           const totalDist = Math.hypot(e.clientX - _dragState.startX, e.clientY - _dragState.startY);
-          if (!_dragState.dragging && totalDist > 8) {
+          const nowT = performance.now();
+          if (!_dragState.dragging) {
+            if (totalDist <= 8) return;
             _dragState.dragging = true;
-            _suppressNextClickUntil = performance.now() + 280;
-            _setActiveRegionChip("");
-          }
-          if (_dragState.dragging) {
-            const dxPx = e.clientX - _dragState.lastX;
-            const dyPx = e.clientY - _dragState.lastY;
-            const nowT = performance.now();
-            const dtSec = Math.max(0.008, (nowT - _dragState.lastTime) / 1000);
-            const dxSvg = -dxPx / _cam.scale;
-            const dySvg = -dyPx / _cam.scale;
-            _cam.cx += dxSvg;
-            _cam.cy += dySvg;
-            _panVel.vx = Math.max(-900, Math.min(900, dxSvg / dtSec));
-            _panVel.vy = Math.max(-900, Math.min(900, dySvg / dtSec));
             _dragState.lastX = e.clientX;
             _dragState.lastY = e.clientY;
             _dragState.lastTime = nowT;
-            _applyCameraViewBox();
-            _suppressNextClickUntil = nowT + 250;
+            _suppressNextClickUntil = nowT + 280;
+            _setActiveRegionChip("");
+            return;
           }
+          const rect = _getStageRect();
+          const verticalLocked = (rect.height / _cam.scale) >= VIEW_H - 4;
+          const dxPx = e.clientX - _dragState.lastX;
+          const dyPx = e.clientY - _dragState.lastY;
+          const dtSec = Math.max(0.008, (nowT - _dragState.lastTime) / 1000);
+          const dxSvg = -dxPx / _cam.scale;
+          const dySvg = verticalLocked ? 0 : (-dyPx / _cam.scale);
+          const clamped = _clampCamera(_cam.cx + dxSvg, _cam.cy + dySvg, _cam.scale, rect);
+          _cam.cx = clamped.cx;
+          _cam.cy = clamped.cy;
+          const instVx = Math.max(-1100, Math.min(1100, dxSvg / dtSec));
+          const instVy = verticalLocked ? 0 : Math.max(-1100, Math.min(1100, dySvg / dtSec));
+          _panVel.vx = _panVel.vx * 0.65 + instVx * 0.35;
+          _panVel.vy = verticalLocked ? 0 : (_panVel.vy * 0.65 + instVy * 0.35);
+          _dragState.lastX = e.clientX;
+          _dragState.lastY = e.clientY;
+          _dragState.lastTime = nowT;
+          _camDirty = true;
+          _suppressNextClickUntil = nowT + 250;
         }
       });
 
@@ -1917,7 +2171,12 @@ const World25D = (() => {
         _activePointers.delete(e.pointerId);
         if (_dragState && _dragState.pointerId === e.pointerId) {
           if (_dragState.dragging) {
-            _suppressNextClickUntil = performance.now() + 240;
+            const nowT = performance.now();
+            _suppressNextClickUntil = nowT + 240;
+            if (nowT - _dragState.lastTime > 60) {
+              _panVel.vx = 0;
+              _panVel.vy = 0;
+            }
           }
           _dragState = null;
         }
@@ -1961,6 +2220,9 @@ const World25D = (() => {
       _stayOnDoorSec = 0;
       _stayOnDoorId = null;
       _allowAutoDoor = false;
+      if (_sceneMode === "world" && _svgEl) {
+        _ensureInitialCamera(false);
+      }
       if (!_rafId && _sceneMode === "world") {
         _lastTime = 0;
         _rafId = requestAnimationFrame(_loop);
@@ -1987,7 +2249,7 @@ const World25D = (() => {
       setPaused(true);
     } else {
       const houseLm = LANDMARKS.find((x) => x.id === "house");
-      if (houseLm && Math.hypot(_hero.x - houseLm.doorX, _hero.y - houseLm.doorY) < 42) {
+      if (houseLm && _wrapDist(_hero.x, _hero.y, houseLm.doorX, houseLm.doorY) < 42) {
         _hero.x = 666;
         _hero.y = 256;
       }
@@ -2016,7 +2278,7 @@ const World25D = (() => {
     if (_sceneMode !== "world") setSceneMode("world");
     _hero.x = lm.doorX;
     _hero.y = lm.doorY;
-    _pet.x = lm.doorX - 36;
+    _pet.x = _wrapX(lm.doorX - 36);
     _pet.y = lm.doorY + 6;
     _walkQueue = [];
     _pendingEnterId = null;
@@ -2026,7 +2288,7 @@ const World25D = (() => {
     _renderHeroAndPetSprites();
     if (_heroGroup) _heroGroup.setAttribute("transform", `translate(${_hero.x}, ${_hero.y})`);
     if (_petGroup) _petGroup.setAttribute("transform", `translate(${_pet.x}, ${_pet.y})`);
-    _updateInteractUi();
+    _updateInteractUi(true);
   }
 
   function walkToLandmark(id) {
@@ -2034,7 +2296,7 @@ const World25D = (() => {
     if (!lm) return;
     if (_sceneMode !== "world") setSceneMode("world");
     setPaused(false);
-    const dist = Math.hypot(_hero.x - lm.doorX, _hero.y - lm.doorY);
+    const dist = _wrapDist(_hero.x, _hero.y, lm.doorX, lm.doorY);
     if (dist < 44) {
       if (typeof enterLandmark === "function") enterLandmark(lm.id);
       return;

@@ -801,6 +801,10 @@ def validate_js_and_css_modules() -> None:
 
     world_src = (ROOT / "src" / "world25d.js").read_text(encoding="utf-8")
     assert "door_dojo" not in world_src, "Duplicate dojo node 'door_dojo' must be removed from src/world25d.js"
+    for wrap_tok in ("_wrapX", "_wrapDeltaX", "w25-wrap-clone"):
+        assert wrap_tok in world_src, f"Expected 360 wrapping token '{wrap_tok}' in src/world25d.js"
+    assert '"pac_east"' in world_src.split("pac_west:")[1].split("}")[0], "pac_west must connect to pac_east in WORLD_NODES"
+    assert 'width="${VIEW_W - 14}"' not in world_src, "Internal SVG gold border rect must be removed from src/world25d.js"
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
@@ -907,8 +911,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v8" in sw_txt, "sw.js cache version must be bumped to azuria-v8"
-    for stale in ("azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v9" in sw_txt, "sw.js cache version must be bumped to azuria-v9"
+    for stale in ("azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -926,7 +930,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v8 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v9 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 if __name__ == "__main__":
