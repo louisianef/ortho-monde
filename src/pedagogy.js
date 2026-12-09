@@ -676,6 +676,25 @@ function speakBeltRule(beltObj, forceSlow = false, opts = {}) {
   return speakText(fallbackText, forceSlow, opts);
 }
 
+function speakLessonObj(lesObj, forceSlow = false, opts = {}) {
+  if (!lesObj) return false;
+  const fallbackText = [
+    `${lesObj.code || lesObj.id}. ${lesObj.title || ""}.`,
+    lesObj.summary || "",
+    ...(Array.isArray(lesObj.points) ? lesObj.points : []),
+    lesObj.tip ? `Astuce : ${lesObj.tip}` : ""
+  ].filter(Boolean).join(" ").trim();
+  if (!fallbackText) return false;
+  if (lesObj.id) {
+    const fbOpts = Object.assign({}, opts, { fromSequence: true });
+    return playAudioKey("lessons", lesObj.id, Object.assign({}, opts, {
+      forceSlow,
+      fallbackFn: () => speakTipText(fallbackText, forceSlow, fbOpts)
+    }));
+  }
+  return speakTipText(fallbackText, forceSlow, opts);
+}
+
 function speakLearnCardSequence(wObj) {
   if (!wObj) return false;
   if (typeof state === "undefined" || !state || state.voiceEnabled === false || state.autoReadTip === false) {

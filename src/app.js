@@ -9,6 +9,11 @@ const BADGES_DEF = [
   { id: "master-10", emoji: "🌟", title: "Étoile montante", desc: "Maîtriser 10 mots en dictée." },
   { id: "master-50", emoji: "🏅", title: "Chasseuse de pièges", desc: "Maîtriser 50 mots en dictée." },
   { id: "master-100", emoji: "🎖️", title: "Centurion des mots", desc: "Maîtriser 100 mots en dictée." },
+  { id: "world-o1", emoji: "🧱", title: "Veilleuse de Chine", desc: "Compléter la dictée La grande muraille." },
+  { id: "world-o2", emoji: "🐸", title: "Héroïne de Russie", desc: "Compléter la dictée La princesse grenouille." },
+  { id: "world-o3", emoji: "🪷", title: "Architecte d'Inde", desc: "Compléter la dictée Le Taj Mahal." },
+  { id: "world-o4", emoji: "🏮", title: "Maîtresse des Ombres", desc: "Compléter la dictée Le Wayang Kulit." },
+  { id: "world-o5", emoji: "🌿", title: "Amie de la Forêt", desc: "Compléter la dictée Mon voisin Totoro." },
   { id: "world-1", emoji: "🏙️", title: "As de Dubaï", desc: "Compléter la dictée Burj Khalifa." },
   { id: "world-2", emoji: "🎭", title: "Gardienne Dogon", desc: "Compléter la dictée Masque Dogon." },
   { id: "world-3", emoji: "🕌", title: "Artisane de Fès", desc: "Compléter la dictée Palais de Fès." },
@@ -842,6 +847,8 @@ function checkBadges() {
   if (totalMastered >= 50) award("master-50");
   if (totalMastered >= 100) award("master-100");
   const mapWorld = {
+    "grande-muraille": "world-o1", "princesse-grenouille": "world-o2",
+    "taj-mahal": "world-o3", "wayang-kulit": "world-o4", "voisin-totoro": "world-o5",
     "burj-khalifa": "world-1", "masque-dogon": "world-2",
     "palais-fes": "world-3", "conte-griots": "world-4", "sphinx-gizeh": "world-5"
   };
@@ -2645,6 +2652,10 @@ function initApp() {
   document.getElementById("ld-speak").addEventListener("click", () => {
     const les = getLessonById(activeLessonId);
     if (!les) return;
+    if (typeof speakLessonObj === "function") {
+      speakLessonObj(les, false);
+      return;
+    }
     const textToRead = [
       `${les.code || les.id}. ${les.title || ""}.`,
       les.summary || "",

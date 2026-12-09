@@ -135,17 +135,22 @@ const World25D = (() => {
   ];
 
   const DICTEE_META_FALLBACK = {
-    "burj-khalifa": { x: 786, y: 306, code: "O6", icon: "🏙️", shortLabel: "🏙️ O6 Dubaï", offsetX: 44, offsetY: 32 },
+    "grande-muraille": { x: 964, y: 224, code: "O1", icon: "🧱", shortLabel: "🧱 O1 Chine", offsetX: -40, offsetY: -22 },
+    "princesse-grenouille": { x: 895, y: 158, code: "O2", icon: "🐸", shortLabel: "🐸 O2 Russie", offsetX: 0, offsetY: -30 },
+    "taj-mahal": { x: 864, y: 316, code: "O3", icon: "🪷", shortLabel: "🪷 O3 Inde", offsetX: 38, offsetY: 28 },
+    "wayang-kulit": { x: 972, y: 404, code: "O4", icon: "🏮", shortLabel: "🏮 O4 Indonésie", offsetX: -44, offsetY: 26 },
+    "voisin-totoro": { x: 1088, y: 274, code: "O5", icon: "🌿", shortLabel: "🌿 O5 Japon", offsetX: 74, offsetY: 22 },
+    "burj-khalifa": { x: 786, y: 306, code: "O6", icon: "🏙️", shortLabel: "🏙️ O6 Dubaï", offsetX: -18, offsetY: 34 },
     "masque-dogon": { x: 626, y: 372, code: "O7", icon: "🎭", shortLabel: "🎭 O7 Mali", offsetX: 8, offsetY: -30 },
     "palais-fes": { x: 586, y: 302, code: "O8", icon: "🕌", shortLabel: "🕌 O8 Fès", offsetX: -42, offsetY: -22 },
     "conte-griots": { x: 555, y: 384, code: "O9", icon: "🥁", shortLabel: "🥁 O9 Sénégal", offsetX: -48, offsetY: 14 },
     "sphinx-gizeh": { x: 702, y: 314, code: "O10", icon: "🦁", shortLabel: "🦁 O10 Égypte", offsetX: 4, offsetY: -30 }
   };
 
-  // Connected adventure graph over continents, 7 sanctuaries, oceans & 5 world dictées
+  // Connected adventure graph over continents, 7 sanctuaries, oceans & 10 world dictées
   const WORLD_NODES = {
     door_house: { x: 618, y: 244, edges: ["door_lessons", "med_west", "atl_north"] },
-    door_lessons: { x: 718, y: 238, edges: ["door_house", "med_east", "door_homophones"] },
+    door_lessons: { x: 718, y: 238, edges: ["door_house", "med_east", "door_homophones", "dictee_princesse-grenouille"] },
     med_west: { x: 586, y: 274, edges: ["door_house", "dictee_palais-fes", "atl_north"] },
     med_east: { x: 712, y: 278, edges: ["door_lessons", "dictee_sphinx-gizeh", "dictee_burj-khalifa"] },
 
@@ -153,7 +158,13 @@ const World25D = (() => {
     "dictee_sphinx-gizeh": { x: 702, y: 314, edges: ["med_east", "dictee_palais-fes", "dictee_masque-dogon", "dictee_burj-khalifa", "af_east"] },
     "dictee_conte-griots": { x: 555, y: 384, edges: ["dictee_palais-fes", "dictee_masque-dogon", "atl_mid"] },
     "dictee_masque-dogon": { x: 626, y: 372, edges: ["dictee_palais-fes", "dictee_sphinx-gizeh", "dictee_conte-griots", "door_dictees"] },
-    "dictee_burj-khalifa": { x: 786, y: 306, edges: ["med_east", "dictee_sphinx-gizeh", "door_homophones", "ind_north"] },
+    "dictee_burj-khalifa": { x: 786, y: 306, edges: ["med_east", "dictee_sphinx-gizeh", "dictee_taj-mahal", "ind_north"] },
+
+    "dictee_princesse-grenouille": { x: 895, y: 158, edges: ["door_lessons", "dictee_grande-muraille"] },
+    "dictee_grande-muraille": { x: 964, y: 224, edges: ["dictee_princesse-grenouille", "dictee_taj-mahal", "door_homophones"] },
+    "dictee_taj-mahal": { x: 864, y: 316, edges: ["dictee_burj-khalifa", "dictee_grande-muraille", "ind_north"] },
+    "dictee_wayang-kulit": { x: 972, y: 404, edges: ["ind_north", "sea_china", "door_grammaire"] },
+    "dictee_voisin-totoro": { x: 1088, y: 274, edges: ["door_homophones", "pac_east"] },
 
     af_east: { x: 715, y: 392, edges: ["dictee_sphinx-gizeh", "door_dictees", "ind_north"] },
     door_dictees: { x: 662, y: 432, edges: ["dictee_masque-dogon", "af_east", "atl_south", "ind_south"] },
@@ -165,13 +176,13 @@ const World25D = (() => {
     door_conjugaison: { x: 265, y: 275, edges: ["atl_north", "carib_hub", "pac_west"] },
     door_avatar: { x: 395, y: 425, edges: ["carib_hub", "atl_mid", "atl_south"] },
 
-    door_homophones: { x: 1015, y: 285, edges: ["door_lessons", "dictee_burj-khalifa", "ind_north", "pac_east", "sea_china"] },
-    ind_north: { x: 846, y: 368, edges: ["dictee_burj-khalifa", "af_east", "door_homophones", "ind_south", "sea_china"] },
+    door_homophones: { x: 1015, y: 285, edges: ["door_lessons", "dictee_grande-muraille", "dictee_voisin-totoro", "ind_north", "pac_east", "sea_china"] },
+    ind_north: { x: 846, y: 368, edges: ["dictee_burj-khalifa", "dictee_taj-mahal", "dictee_wayang-kulit", "af_east", "door_homophones", "ind_south", "sea_china"] },
     ind_south: { x: 856, y: 468, edges: ["door_dictees", "ind_north", "door_grammaire"] },
-    sea_china: { x: 992, y: 382, edges: ["door_homophones", "ind_north", "door_grammaire"] },
-    door_grammaire: { x: 1015, y: 465, edges: ["ind_south", "sea_china", "pac_east"] },
+    sea_china: { x: 992, y: 382, edges: ["door_homophones", "dictee_wayang-kulit", "ind_north", "door_grammaire"] },
+    door_grammaire: { x: 1015, y: 465, edges: ["ind_south", "sea_china", "dictee_wayang-kulit", "pac_east"] },
     pac_west: { x: 132, y: 325, edges: ["door_conjugaison", "pac_east"] },
-    pac_east: { x: 1138, y: 392, edges: ["door_homophones", "door_grammaire", "pac_west"] }
+    pac_east: { x: 1138, y: 392, edges: ["door_homophones", "dictee_voisin-totoro", "door_grammaire", "pac_west"] }
   };
 
   // Approximate continental footprints used solely to toggle maritime sailboat visual on ocean crossings
@@ -275,8 +286,8 @@ const World25D = (() => {
       name: "Asie",
       fact: "L'Asie est le plus grand continent du monde, des déserts d'Arabie et de l'Himalaya jusqu'aux îles du Japon !",
       fill: "url(#w25-land-green)",
-      labelX: 926,
-      labelY: 320,
+      labelX: 936,
+      labelY: 274,
       paths: [
         "M 756 128 C 815 96, 920 88, 1020 96 C 1105 104, 1172 118, 1168 142 C 1162 162, 1122 168, 1094 188 C 1068 206, 1032 232, 1018 272 C 1004 308, 976 324, 962 356 C 950 380, 934 380, 924 354 C 912 326, 892 330, 874 366 C 862 392, 846 388, 836 352 C 826 320, 812 304, 804 322 C 792 346, 762 352, 748 326 C 740 304, 756 284, 748 266 C 740 248, 748 234, 760 222 C 766 202, 752 158, 756 128 Z",
         "M 1036 226 C 1054 208, 1084 212, 1092 234 C 1098 258, 1076 286, 1046 286 C 1028 286, 1024 252, 1036 226 Z",
@@ -360,7 +371,7 @@ const World25D = (() => {
       name: "Océan Indien",
       fact: "L'Océan Indien baigne l'Afrique orientale, l'Arabie, l'Inde et les côtes de l'Australie !",
       hits: ['<rect x="650" y="290" width="345" height="288" fill="transparent"/>'],
-      labels: [{ x: 842, y: 432, text: "Océan Indien" }]
+      labels: [{ x: 800, y: 444, text: "Océan Indien" }]
     },
     {
       id: "ocean-austral",
@@ -723,7 +734,7 @@ const World25D = (() => {
     }
     if (lmId === "dictees") {
       const lists = typeof allLists === "function" ? allLists() : [];
-      const total = lists.reduce((acc, l) => acc + ((l.words && l.words.length) || 0), 0) || 220;
+      const total = lists.reduce((acc, l) => acc + ((l.words && l.words.length) || 0), 0) || 445;
       const done = Object.values(st.mastered || {}).filter(Boolean).length;
       return {
         sub: done === 0 ? `0/${total} • À commencer` : `${done} / ${total} mots`,
@@ -758,7 +769,8 @@ const World25D = (() => {
     if (lmId === "house") {
       const decos = Object.keys(st.ownedHouseItems || {}).length;
       const trs = Object.keys(st.unlockedTrophies || {}).length;
-      return { sub: `${decos} décos • ${trs} 🏆`, pct: Math.min(100, Math.round((trs / 23) * 100)) };
+      const totalTr = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA && Array.isArray(HOUSE_DATA.trophies)) ? HOUSE_DATA.trophies.length : 28;
+      return { sub: `${decos} décos • ${trs} 🏆`, pct: Math.min(100, Math.round((trs / Math.max(1, totalTr)) * 100)) };
     }
     if (lmId === "avatar") {
       const pid = st.avatar && st.avatar.pet;
@@ -1073,7 +1085,7 @@ const World25D = (() => {
       `;
     });
 
-    // 5 Geolocated World Dictées medallions (3 visual states on turquoise family #1B7A8C)
+    // Geolocated World Dictées medallions (3 visual states on turquoise family #1B7A8C)
     const dicteeFam = FAMILY_STYLE.dictees;
     let dicteesHtml = "";
     dictees.forEach((d) => {
@@ -1081,7 +1093,6 @@ const World25D = (() => {
       let dotCol = dicteeFam.stroke;
       let badgeFill = "#FAF6EC";
       let badgeStroke = dicteeFam.stroke;
-      let pillW = 104;
       let labelTxt = d.shortLabel;
       let textX = 0;
       let statusDotHtml = "";
@@ -1091,16 +1102,18 @@ const World25D = (() => {
         dotCol = "#1F6E5C";
         badgeFill = "#E1F3EA";
         badgeStroke = "#1F6E5C";
-        pillW = 110;
         labelTxt = `✓ ${d.shortLabel}`;
       } else if (d.isStarted) {
         ringCol = dicteeFam.stroke;
         dotCol = "#C89B3C";
         badgeFill = dicteeFam.fill;
         badgeStroke = dicteeFam.stroke;
-        pillW = 132;
         labelTxt = `${d.shortLabel} • ${d.mastered}/${d.total}`;
         textX = 5;
+      }
+
+      const pillW = Math.max(104, Math.round(labelTxt.length * 6.5) + (d.isStarted && !d.isComplete ? 24 : 18));
+      if (d.isStarted && !d.isComplete) {
         statusDotHtml = `<circle cx="${-pillW / 2 + 10}" cy="0" r="3.8" fill="#C89B3C"/>`;
       }
 

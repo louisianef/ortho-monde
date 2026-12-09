@@ -27,19 +27,32 @@
       "quiz": [
         {
           "q": "Dans « Les enfants choisissent un livre », à quel groupe appartient le verbe « choisir » ?",
-          "options": ["1er groupe", "2e groupe", "3e groupe"],
+          "options": [
+            "1er groupe",
+            "2e groupe",
+            "3e groupe"
+          ],
           "answer": "2e groupe",
           "explain": "« Choisir » se termine par -IR et fait « nous choisissons, vous choisissez » au présent : c'est donc un verbe du 2e groupe."
         },
         {
           "q": "Attention au piège ! À quel groupe appartient le verbe « aller » ?",
-          "options": ["1er groupe", "2e groupe", "3e groupe"],
+          "options": [
+            "1er groupe",
+            "2e groupe",
+            "3e groupe"
+          ],
           "answer": "3e groupe",
           "explain": "Même si « aller » se termine par -ER, sa conjugaison est irrégulière (je vais, nous irons). Il fait exception et appartient au 3e groupe."
         },
         {
           "q": "Quels deux verbes très irréguliers appelle-t-on des « auxiliaires » ?",
-          "options": ["faire et dire", "être et avoir", "aller et venir", "poser et choisir"],
+          "options": [
+            "faire et dire",
+            "être et avoir",
+            "aller et venir",
+            "poser et choisir"
+          ],
           "answer": "être et avoir",
           "explain": "Les verbes « être » et « avoir » sont appelés auxiliaires parce qu'ils aident à conjuguer d'autres verbes, par exemple dans « Il a posé des questions »."
         }
@@ -70,13 +83,21 @@
       "quiz": [
         {
           "q": "Quel est le groupe sujet dans la phrase : « L'enfant d'éléphant, en Afrique, pose des questions. » ?",
-          "options": ["L'enfant d'éléphant", "en Afrique", "des questions"],
+          "options": [
+            "L'enfant d'éléphant",
+            "en Afrique",
+            "des questions"
+          ],
           "answer": "L'enfant d'éléphant",
           "explain": "C'est « L'enfant d'éléphant » qui pose des questions ! « en Afrique » est un groupe de mots qui sépare le sujet du verbe."
         },
         {
           "q": "Complète correctement : « L'enlouve et L'enlouvia ___ le directeur sortir du centre. »",
-          "options": ["voit", "voient", "vois"],
+          "options": [
+            "voit",
+            "voient",
+            "vois"
+          ],
           "answer": "voient",
           "explain": "Il y a deux noms propres sujets (L'enlouve et L'enlouvia), donc le sujet est au pluriel : le verbe prend la terminaison -ent."
         },
@@ -115,19 +136,33 @@
       "quiz": [
         {
           "q": "Quel est le nom noyau dans le groupe nominal « une petite grenouille verte » ?",
-          "options": ["une", "petite", "grenouille", "verte"],
+          "options": [
+            "une",
+            "petite",
+            "grenouille",
+            "verte"
+          ],
           "answer": "grenouille",
           "explain": "« grenouille » est le nom noyau qui désigne l'animal. « une » est le déterminant, tandis que « petite » et « verte » sont des adjectifs."
         },
         {
           "q": "Parmi ces mots de la leçon, lequel est un nom propre ?",
-          "options": ["gardien", "éléphant", "Rudyard", "école"],
+          "options": [
+            "gardien",
+            "éléphant",
+            "Rudyard",
+            "école"
+          ],
           "answer": "Rudyard",
           "explain": "« Rudyard » désigne une personne unique et commence par une majuscule : c'est un nom propre."
         },
         {
           "q": "Dans « ces étoiles », à quelle catégorie appartient le déterminant « ces » ?",
-          "options": ["Article défini", "Déterminant possessif", "Déterminant démonstratif"],
+          "options": [
+            "Article défini",
+            "Déterminant possessif",
+            "Déterminant démonstratif"
+          ],
           "answer": "Déterminant démonstratif",
           "explain": "« ce, cet, cette, ces » sont des déterminants démonstratifs : on les utilise pour montrer quelque chose."
         }
@@ -177,7 +212,11 @@
         },
         {
           "q": "Dans « Soudain, le serpent vient », quelle est la nature du complément circonstanciel « Soudain » ?",
-          "options": ["Un adverbe", "Un groupe nominal", "Un pronom personnel"],
+          "options": [
+            "Un adverbe",
+            "Un groupe nominal",
+            "Un pronom personnel"
+          ],
           "answer": "Un adverbe",
           "explain": "« Soudain », tout comme « d'abord », « enfin », « souvent » ou « aujourd'hui », est un adverbe complément circonstanciel."
         }
@@ -257,19 +296,31 @@
       "quiz": [
         {
           "q": "Dans « une veste en laine », quel petit mot introduit le complément du nom « laine » ?",
-          "options": ["La préposition « en »", "L'article « une »", "Le nom « veste »"],
+          "options": [
+            "La préposition « en »",
+            "L'article « une »",
+            "Le nom « veste »"
+          ],
           "answer": "La préposition « en »",
           "explain": "Le complément du nom est toujours introduit par une préposition comme « en », « de », « à », « sans » ou « pour »."
         },
         {
           "q": "Choisis le groupe nominal correctement orthographié au pluriel :",
-          "options": ["Des vestes en laines", "Des vestes en laine", "Des veste en laine"],
+          "options": [
+            "Des vestes en laines",
+            "Des vestes en laine",
+            "Des veste en laine"
+          ],
           "answer": "Des vestes en laine",
           "explain": "Le complément du nom ne s'accorde pas avec le nom principal « vestes » : la matière « en laine » reste au singulier."
         },
         {
           "q": "Dans « La chambre de mes sœurs », quel est le nom principal du groupe nominal ?",
-          "options": ["sœurs", "chambre", "mes"],
+          "options": [
+            "sœurs",
+            "chambre",
+            "mes"
+          ],
           "answer": "chambre",
           "explain": "C'est « chambre » qui est le nom principal ; « de mes sœurs » vient juste le compléter pour préciser à qui appartient la chambre."
         }
@@ -307,13 +358,22 @@
         },
         {
           "q": "Complète correctement : « Les fillettes paraissaient ___. »",
-          "options": ["inquiet", "inquiète", "inquiets", "inquiètes"],
+          "options": [
+            "inquiet",
+            "inquiète",
+            "inquiets",
+            "inquiètes"
+          ],
           "answer": "inquiètes",
           "explain": "L'attribut du sujet s'accorde avec le sujet « Les fillettes », qui est féminin pluriel : on écrit donc « inquiètes »."
         },
         {
           "q": "Dans « Cette femme est une magicienne », quelle est la nature de l'attribut du sujet « une magicienne » ?",
-          "options": ["Un groupe nominal", "Un adverbe", "Une préposition"],
+          "options": [
+            "Un groupe nominal",
+            "Un adverbe",
+            "Une préposition"
+          ],
           "answer": "Un groupe nominal",
           "explain": "Un attribut du sujet peut être un adjectif (nerveux, inquiète) ou un groupe nominal (une magicienne, des félins)."
         }
@@ -338,23 +398,35 @@
       ],
       "tip": "Fais deux tests éclairs dans ta tête : remplace par « avait / avaient » pour « a / ont », et remplace par « il » pour « on » !",
       "linkedDisc": "homophones",
-      "linkedListId": null,
+      "linkedListId": "grande-muraille",
       "quiz": [
         {
           "q": "Complète la phrase : « Les Chinois ___ construit une immense muraille. »",
-          "options": ["on", "ont", "a"],
+          "options": [
+            "on",
+            "ont",
+            "a"
+          ],
           "answer": "ont",
           "explain": "On peut mettre au passé : « Les Chinois avaient construit une muraille. » C'est donc le verbe avoir au pluriel : « ont »."
         },
         {
           "q": "Complète la phrase : « ___ voit la muraille depuis l'espace. »",
-          "options": ["Ont", "On", "À"],
+          "options": [
+            "Ont",
+            "On",
+            "À"
+          ],
           "answer": "On",
           "explain": "On peut remplacer par « il » (« Il voit la muraille depuis l'espace ») : c'est donc le pronom personnel « On »."
         },
         {
           "q": "Complète la phrase : « Ma cousine a parcouru cette muraille ___ pied. »",
-          "options": ["a", "à", "as"],
+          "options": [
+            "a",
+            "à",
+            "as"
+          ],
           "answer": "à",
           "explain": "On ne peut pas dire « avait pied » : c'est donc la préposition « à » avec un accent grave."
         }
@@ -376,11 +448,16 @@
       ],
       "tip": "Demande d'abord au nom : « Es-tu garçon ou fille ? Tout seul ou plusieurs ? », puis colle la marque du féminin (-e) et du pluriel (-s) à l'adjectif !",
       "linkedDisc": "grammaire",
-      "linkedListId": null,
+      "linkedListId": "princesse-grenouille",
       "quiz": [
         {
           "q": "Complète correctement : « Vassilissa réussit les ___ épreuves. »",
-          "options": ["différent", "différente", "différentes", "différents"],
+          "options": [
+            "différent",
+            "différente",
+            "différentes",
+            "différents"
+          ],
           "answer": "différentes",
           "explain": "On dit « une épreuve », donc « les épreuves » est féminin pluriel. L'adjectif prend « e » et « s » : « différentes »."
         },
@@ -425,23 +502,35 @@
       ],
       "tip": "Si tu peux dire « était » ou « étaient », c'est « est » ou « sont » ! Si tu ajoutes deux choses, écris « et » ; si c'est « le sien / la sienne », écris « son » !",
       "linkedDisc": "homophones",
-      "linkedListId": null,
+      "linkedListId": "taj-mahal",
       "quiz": [
         {
           "q": "Complète la phrase : « L'empereur ___ désespéré devant ce spectacle. »",
-          "options": ["et", "est", "son"],
+          "options": [
+            "et",
+            "est",
+            "son"
+          ],
           "answer": "est",
           "explain": "On peut mettre au passé : « L'empereur était désespéré. » Il s'agit du verbe être : « est »."
         },
         {
           "q": "Complète la phrase : « L'empereur construit ce monument pour ___ épouse. »",
-          "options": ["sont", "son", "est"],
+          "options": [
+            "sont",
+            "son",
+            "est"
+          ],
           "answer": "son",
           "explain": "Il s'agit de « son épouse » (la sienne) : c'est donc le déterminant possessif « son »."
         },
         {
           "q": "Complète la phrase : « Ce palais ___ ce jardin sont construits. »",
-          "options": ["est", "et", "son"],
+          "options": [
+            "est",
+            "et",
+            "son"
+          ],
           "answer": "et",
           "explain": "On ajoute le palais et le jardin (on peut dire « et puis ») : c'est la conjonction « et »."
         }
@@ -464,7 +553,7 @@
       ],
       "tip": "Fais parler la consonne muette ! Transforme l'adjectif en fille (grand → grande) ou convoque sa famille (art → artiste) pour entendre la dernière lettre !",
       "linkedDisc": null,
-      "linkedListId": null,
+      "linkedListId": "wayang-kulit",
       "quiz": [
         {
           "q": "Comment retrouve-t-on la lettre finale muette du mot « grand » ?",
@@ -478,7 +567,12 @@
         },
         {
           "q": "Quelle lettre finale muette termine le mot « art » ?",
-          "options": ["d", "t", "s", "p"],
+          "options": [
+            "d",
+            "t",
+            "s",
+            "p"
+          ],
           "answer": "t",
           "explain": "Dans la même famille, on trouve « artiste », « artisanat » et « artistique » : ils révèlent tous le « t » final muet de « art »."
         },
@@ -512,17 +606,25 @@
       ],
       "tip": "Pose la question « Qui est-ce qui fait l'action ? » : s'il y a deux personnes ou un pronom comme « elles », ton verbe passe aussitôt au pluriel !",
       "linkedDisc": "conjugaison",
-      "linkedListId": null,
+      "linkedListId": "voisin-totoro",
       "quiz": [
         {
           "q": "Complète correctement : « Les deux sœurs ___ Totoro dans la forêt. »",
-          "options": ["rencontre", "rencontrent", "rencontres"],
+          "options": [
+            "rencontre",
+            "rencontrent",
+            "rencontres"
+          ],
           "answer": "rencontrent",
           "explain": "Le sujet « Les deux sœurs » est au pluriel : le verbe « rencontrer » s'accorde à la 3e personne du pluriel (-ent)."
         },
         {
           "q": "Complète correctement : « Totoro et le chat bus ___ Mei. »",
-          "options": ["retrouve", "retrouvent", "retrouves"],
+          "options": [
+            "retrouve",
+            "retrouvent",
+            "retrouves"
+          ],
           "answer": "retrouvent",
           "explain": "Le verbe a deux sujets au singulier (« Totoro » + « le chat bus ») : ensemble, ils forment un sujet pluriel → « retrouvent »."
         },
@@ -561,19 +663,31 @@
       "quiz": [
         {
           "q": "Comment écrit-on correctement le nombre 500 en lettres ?",
-          "options": ["cinq-cent", "cinq-cents", "cinqs-cents"],
+          "options": [
+            "cinq-cent",
+            "cinq-cents",
+            "cinqs-cents"
+          ],
           "answer": "cinq-cents",
           "explain": "« cent » est multiplié par 5 et il n'y a rien après lui : on met donc un « s » à « cents » (cinq-cents)."
         },
         {
           "q": "Comment écrit-on correctement le nombre 83 en lettres ?",
-          "options": ["quatre-vingts-trois", "quatre-vingt-trois", "quatres-vingt-trois"],
+          "options": [
+            "quatre-vingts-trois",
+            "quatre-vingt-trois",
+            "quatres-vingt-trois"
+          ],
           "answer": "quatre-vingt-trois",
           "explain": "Comme il y a « trois » après « vingt », le mot « vingt » ne prend pas de « s » : « quatre-vingt-trois »."
         },
         {
           "q": "Quelle écriture est juste pour le nombre 10 000 ?",
-          "options": ["dix-milles", "dix-mille", "dixs-mille"],
+          "options": [
+            "dix-milles",
+            "dix-mille",
+            "dixs-mille"
+          ],
           "answer": "dix-mille",
           "explain": "On ne met jamais de « s » à « mille », même lorsqu'il est multiplié par dix !"
         }
@@ -601,19 +715,31 @@
       "quiz": [
         {
           "q": "Comment écrire le son [s] entre deux voyelles dans « di___imuler » ?",
-          "options": ["Avec un seul s", "Avec deux ss", "Avec un z"],
+          "options": [
+            "Avec un seul s",
+            "Avec deux ss",
+            "Avec un z"
+          ],
           "answer": "Avec deux ss",
           "explain": "Entre les voyelles « i » et « i », un seul « s » ferait le son [z]. On écrit « dissimuler » avec deux « ss »."
         },
         {
           "q": "Dans le mot « visage », comment se prononce la lettre « s » placée entre le « i » et le « a » ?",
-          "options": ["Comme le son [s]", "Comme le son [z]", "Elle est muette"],
+          "options": [
+            "Comme le son [s]",
+            "Comme le son [z]",
+            "Elle est muette"
+          ],
           "answer": "Comme le son [z]",
           "explain": "Un seul « s » entre deux voyelles (« i » et « a ») se prononce toujours [z], comme dans « visage »."
         },
         {
           "q": "Dans « un ma___que », combien faut-il de « s » ?",
-          "options": ["Un seul s (« masque »)", "Deux ss (« massque »)", "Un z (« mazque »)"],
+          "options": [
+            "Un seul s (« masque »)",
+            "Deux ss (« massque »)",
+            "Un z (« mazque »)"
+          ],
           "answer": "Un seul s (« masque »)",
           "explain": "Le « s » n'est pas entre deux voyelles parce qu'il est suivi de la consonne « q » : un seul « s » suffit dans « masque »."
         }
@@ -641,19 +767,31 @@
       "quiz": [
         {
           "q": "Mets au pluriel : « un lieu très beau » → « des ___ »",
-          "options": ["lieus très beaus", "lieux très beaux", "lieux très beaus"],
+          "options": [
+            "lieus très beaus",
+            "lieux très beaux",
+            "lieux très beaus"
+          ],
           "answer": "lieux très beaux",
           "explain": "« lieu » se termine par -eu et « beau » par -eau : tous les deux prennent donc un « x » au pluriel → « des lieux très beaux »."
         },
         {
           "q": "Mets au pluriel : « un palais somptueux » → « des ___ »",
-          "options": ["palais somptueux", "palaiss somptueuxs", "palais somptueuses"],
+          "options": [
+            "palais somptueux",
+            "palaiss somptueuxs",
+            "palais somptueuses"
+          ],
           "answer": "palais somptueux",
           "explain": "« palais » finit déjà par un « s » et « somptueux » par un « x » : ils ne changent pas au pluriel !"
         },
         {
           "q": "Mets au pluriel : « une figure géométrique » → « des ___ »",
-          "options": ["figure géométrique", "figures géométriques", "figurex géométriquex"],
+          "options": [
+            "figure géométrique",
+            "figures géométriques",
+            "figurex géométriquex"
+          ],
           "answer": "figures géométriques",
           "explain": "C'est le cas général : on ajoute simplement un « s » au nom et à l'adjectif → « des figures géométriques »."
         }
@@ -681,7 +819,12 @@
       "quiz": [
         {
           "q": "Lequel de ces noms en [eur] fait exception et prend un « e » à la fin ?",
-          "options": ["un conteur", "un visiteur", "une heure", "un chanteur"],
+          "options": [
+            "un conteur",
+            "un visiteur",
+            "une heure",
+            "un chanteur"
+          ],
           "answer": "une heure",
           "explain": "« une heure » fait partie des exceptions avec « le beurre, la demeure, la sœur, le cœur » et les métiers féminins (la professeure, une ingénieure, une auteure)."
         },
@@ -697,7 +840,12 @@
         },
         {
           "q": "Lequel de ces noms masculins fait exception et s'écrit avec -oire ?",
-          "options": ["le miroir", "le tiroir", "le territoire", "le couloir"],
+          "options": [
+            "le miroir",
+            "le tiroir",
+            "le territoire",
+            "le couloir"
+          ],
           "answer": "le territoire",
           "explain": "Les 5 noms masculins qui s'écrivent -oire sont : le conservatoire, le laboratoire, l'observatoire, le territoire et le réfectoire."
         }
@@ -725,13 +873,21 @@
       "quiz": [
         {
           "q": "Complète la phrase : « Elle est construite ___, juste devant les pyramides. »",
-          "options": ["la", "là", "l'a"],
+          "options": [
+            "la",
+            "là",
+            "l'a"
+          ],
           "answer": "là",
           "explain": "Ici on indique un endroit précis (là-bas, devant les pyramides) : c'est donc l'adverbe de lieu « là » avec un accent grave."
         },
         {
           "q": "Complète la phrase : « On ___ construite en pierre il y a très longtemps. »",
-          "options": ["la", "là", "l'a"],
+          "options": [
+            "la",
+            "là",
+            "l'a"
+          ],
           "answer": "l'a",
           "explain": "On peut mettre au passé : « On l'avait construite en pierre. » C'est donc la contraction « l'a » (pronom l' + verbe avoir a)."
         },
@@ -767,19 +923,31 @@
       "quiz": [
         {
           "q": "Complète : « Les Mexicains décorent ___ maison pour la fête. »",
-          "options": ["leur", "leurs", "l'heure"],
+          "options": [
+            "leur",
+            "leurs",
+            "l'heure"
+          ],
           "answer": "leur",
           "explain": "On peut remplacer par « la maison » (une seule maison au singulier) : le déterminant « leur » s'écrit donc sans « s »."
         },
         {
           "q": "Complète : « Ils posent des photos de ___ ancêtres. »",
-          "options": ["leur", "leurs", "l'heure"],
+          "options": [
+            "leur",
+            "leurs",
+            "l'heure"
+          ],
           "answer": "leurs",
           "explain": "« ancêtres » est au pluriel (on peut dire « les ancêtres ») : le déterminant possessif prend un « s » → « leurs »."
         },
         {
           "q": "Complète : « On célèbre les morts pour ___ rendre hommage. »",
-          "options": ["leur", "leurs", "l'heure"],
+          "options": [
+            "leur",
+            "leurs",
+            "l'heure"
+          ],
           "answer": "leur",
           "explain": "« leur » est placé devant le verbe « rendre » et signifie « rendre hommage à eux » : c'est un pronom invariable, jamais de « s » !"
         }
@@ -829,7 +997,12 @@
         },
         {
           "q": "Dans quel mot le « e » termine-t-il bien sa syllabe en portant un accent grave ?",
-          "options": ["le mètre (mè-tre)", "naturel (na-tu-rel)", "la pierre", "extraordinaire"],
+          "options": [
+            "le mètre (mè-tre)",
+            "naturel (na-tu-rel)",
+            "la pierre",
+            "extraordinaire"
+          ],
           "answer": "le mètre (mè-tre)",
           "explain": "Dans « mè-tre », le « è » est tout au bout de la première syllabe et se prononce [è] : il porte donc un accent grave."
         }
@@ -857,19 +1030,32 @@
       "quiz": [
         {
           "q": "Mets au pluriel : « un sujet principal » → « des sujets ___ »",
-          "options": ["principals", "principaux", "principales"],
+          "options": [
+            "principals",
+            "principaux",
+            "principales"
+          ],
           "answer": "principaux",
           "explain": "L'adjectif « principal » se termine par -al et ne fait pas partie des exceptions : il devient « principaux » au pluriel."
         },
         {
           "q": "Quel nom en -al fait exception et prend un simple « s » au pluriel ?",
-          "options": ["un animal", "un journal", "un carnaval", "un cheval"],
+          "options": [
+            "un animal",
+            "un journal",
+            "un carnaval",
+            "un cheval"
+          ],
           "answer": "un carnaval",
           "explain": "On dit « des carnavals » ! Les exceptions en -al sont : bals, carnavals, chacals, festivals, régals et récitals."
         },
         {
           "q": "Mets au pluriel : « un éventail » → « des ___ »",
-          "options": ["évantaux", "éventaux", "éventails"],
+          "options": [
+            "évantaux",
+            "éventaux",
+            "éventails"
+          ],
           "answer": "éventails",
           "explain": "Les noms en -ail prennent en règle générale un « s » au pluriel (« des éventails »), sauf exceptions comme « travaux, vitraux, émaux, coraux »."
         }
@@ -895,13 +1081,21 @@
       "quiz": [
         {
           "q": "Complète correctement : « Il a détourn___ la rivière pour irriguer les champs. »",
-          "options": ["détourner", "détourné", "détournait"],
+          "options": [
+            "détourner",
+            "détourné",
+            "détournait"
+          ],
           "answer": "détourné",
           "explain": "On peut remplacer par « pris » (« Il a pris la rivière ») : c'est donc le participe passé avec « avoir » → « détourné »."
         },
         {
           "q": "Complète correctement : « Ils ont réussi à transform___ cet objet. »",
-          "options": ["transformer", "transformé", "transformés"],
+          "options": [
+            "transformer",
+            "transformé",
+            "transformés"
+          ],
           "answer": "transformer",
           "explain": "On peut remplacer par l'infinitif « prendre » (« Ils ont réussi à prendre cet objet ») : on écrit donc l'infinitif « transformer »."
         },
@@ -939,19 +1133,33 @@
       "quiz": [
         {
           "q": "Quel nom féminin en [é] fait exception et ne prend pas « -ée » ?",
-          "options": ["une année", "une idée", "la clé", "une soirée"],
+          "options": [
+            "une année",
+            "une idée",
+            "la clé",
+            "une soirée"
+          ],
           "answer": "la clé",
           "explain": "Les noms féminins terminés par le son [é] s'écrivent -ée, sauf « la clé » (qu'on peut aussi écrire « la clef »)."
         },
         {
           "q": "Quel nom est correctement orthographié parmi ces mots féminins ?",
-          "options": ["la dicté", "la dictée", "la citées", "la moitiée"],
+          "options": [
+            "la dicté",
+            "la dictée",
+            "la citées",
+            "la moitiée"
+          ],
           "answer": "la dictée",
           "explain": "« la cité » et « la moitié » s'écrivent sans -e, mais « la dictée » fait partie des 5 exceptions en -tée avec la montée, la jetée, la portée et la pâtée !"
         },
         {
           "q": "Comment s'écrivent souvent les noms masculins terminés par le son [é], comme « le boulang___ » ou « un quarti___ » ?",
-          "options": ["-er", "-ée", "-ai"],
+          "options": [
+            "-er",
+            "-ée",
+            "-ai"
+          ],
           "answer": "-er",
           "explain": "De nombreux noms masculins terminés par le son [é] s'écrivent avec -er à la fin : « le boulanger », « un quartier »."
         }
@@ -977,13 +1185,21 @@
       "quiz": [
         {
           "q": "Complète la question : « ___ se passe cette histoire ? »",
-          "options": ["Ou", "Où", "Ous"],
+          "options": [
+            "Ou",
+            "Où",
+            "Ous"
+          ],
           "answer": "Où",
           "explain": "On demande le lieu où se déroule l'histoire (impossible de dire « ou bien ») : on écrit donc « Où » avec un accent grave."
         },
         {
           "q": "Complète la question : « Se passe-t-elle à Hawaï ___ ailleurs ? »",
-          "options": ["où", "ou", "ouh"],
+          "options": [
+            "où",
+            "ou",
+            "ouh"
+          ],
           "answer": "ou",
           "explain": "On peut dire « à Hawaï ou bien ailleurs » pour exprimer un choix : on écrit « ou » sans accent."
         },
@@ -1029,13 +1245,21 @@
         },
         {
           "q": "Complète correctement : « Ils re___oivent l'inspiration pour raconter le conte. »",
-          "options": ["c", "ç", "ss"],
+          "options": [
+            "c",
+            "ç",
+            "ss"
+          ],
           "answer": "ç",
           "explain": "Devant le « o », un simple « c » ferait le son [k]. Pour obtenir le son [s], on écrit « ç » → « reçoivent »."
         },
         {
           "q": "Devant quelles voyelles faut-il ajouter une cédille (ç) pour entendre le son [s] ?",
-          "options": ["e, i, y", "a, o, u", "uniquement devant e"],
+          "options": [
+            "e, i, y",
+            "a, o, u",
+            "uniquement devant e"
+          ],
           "answer": "a, o, u",
           "explain": "C'est devant a, o et u que « c » se lit [k] : il faut donc écrire « ç » (comme dans « façade », « leçon », « reçu »)."
         }

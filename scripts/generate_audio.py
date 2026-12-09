@@ -1,21 +1,53 @@
 #!/usr/bin/env python3
-"""Pre-generate warm French Neural TTS MP3 clips (fr-FR-DeniseNeural) for OrthoMonde."""
+"""Pre-generate warm French TTS MP3 clips (Gemini 3.8 TTS or Edge Neural fallback) for Azuria."""
 from __future__ import annotations
 
+import argparse
 import asyncio
+import base64
+import io
 import json
+import os
 import re
+import time
 import unicodedata
+import wave
 from pathlib import Path
-
-import edge_tts
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 AUDIO_DIR = ROOT / "audio"
-VOICE = "fr-FR-DeniseNeural"
-RATE = "-4%"
-PITCH = "+2Hz"
+
+# Edge Neural fallback defaults (used cleanly by CI when offline/no API key)
+EDGE_VOICE = "fr-FR-DeniseNeural"
+EDGE_RATE = "-4%"
+EDGE_PITCH = "+2Hz"
+
+# Gemini 3.8 TTS expressive French teacher defaults
+GEMINI_MODEL = "gemini-3.8-flash-tts"
+GEMINI_VOICE = "fr-fr-tutor-5"
+
+GEMINI_STYLES = {
+    "word": (
+        "Institutrice française de CM1 bienveillante et chaleureuse, diction très claire, "
+        "posée et naturelle pour une dictée scolaire, articulation soignée et ton rassurant."
+    ),
+    "tip": (
+        "Institutrice française chaleureuse, souriante et pédagogue qui explique une astuce "
+        "d'orthographe à un enfant de 9 ans, intonation vivante, expressive et encourageante."
+    ),
+    "rule": (
+        "Institutrice française claire, douce et expressive qui énonce une règle de français "
+        "avec des pauses naturelles entre la règle et l'exemple, ton bienveillant."
+    ),
+    "lesson": (
+        "Institutrice française passionnée, douce et expressive qui lit une leçon de grammaire "
+        "ou d'orthographe avec des pauses naturelles, un rythme fluide et une voix rassurante."
+    ),
+    "fx": (
+        "Institutrice française joyeuse, souriante et enthousiaste qui félicite chaleureusement un enfant."
+    ),
+}
 
 PED_PHONETIC_BRACKETS = {
     "é": "son hé",
@@ -77,7 +109,7 @@ PED_COMPOUND_HYPHEN_WORDS = {
     "peux-tu", "peut-on", "as-tu", "vas-tu", "ont-ils", "penses-tu", "pourrais-tu",
     "veux-tu", "préfères-tu", "pars-tu", "es-tu", "sommes-nous", "avez-vous",
     "fais-tu", "dort-il", "dorment-ils", "joue-t-il", "jouent-ils", "arrête-t-il",
-    "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds",
+    "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds", "chat-bus",
 }
 
 FX_CLIPS = {
@@ -85,7 +117,7 @@ FX_CLIPS = {
     "sans_faute": "Incroyable ! Carte validée sans aucune faute !",
     "ceinture": "Félicitations ! Tu viens de décrocher une nouvelle ceinture !",
     "essaie_encore": "Presque ! Regarde bien l'explication, tu vas y arriver.",
-    "bienvenue": "Bienvenue dans OrthoMonde ! Déplace-toi dans le village pour choisir ta quête.",
+    "bienvenue": "Bienvenue dans Azuria ! Déplace-toi sur le planisphère pour choisir ta quête.",
     "carte_validee": "Super ! Une carte d'entraînement sans faute réussie !",
     "defi_debloque": "Trois cartes sans faute ! Le défi pratique est maintenant débloqué !",
     "trophee": "Magnifique ! Un nouveau trophée t'attend dans ta salle des trophées !",
@@ -269,7 +301,85 @@ def safe_slug(val: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "_", val)
 
 
-async def synth_one(sem: asyncio.Semaphore, text: str, out_path: Path) -> bool:
+def load_gemini_api_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or ""
+    if not key.strip():
+        cfg = Path.home() / ".config" / "gemini-api" / "api_key"
+        if cfg.is_file():
+            key = cfg.read_text(encoding="utf-8")
+    key = key.strip()
+    if not key:
+        raise RuntimeError("Missing GEMINI_API_KEY in environment or ~/.config/gemini-api/api_key")
+    return key
+
+
+def wav_or_pcm_to_mp3(raw_bytes: bytes, bitrate: int = 48) -> bytes:
+    import lameenc  # Lazy import so CI edge-tts mode does not require lameenc
+
+    if raw_bytes[:4] == b"RIFF":
+        with wave.open(io.BytesIO(raw_bytes), "rb") as wf:
+            channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            rate = wf.getframerate()
+            pcm = wf.readframes(wf.getnframes())
+    else:
+        channels = 1
+        sampwidth = 2
+        rate = 24000
+        pcm = raw_bytes
+    if sampwidth != 2:
+        raise ValueError(f"Unsupported PCM sample width: {sampwidth}")
+    enc = lameenc.Encoder()
+    enc.set_bit_rate(bitrate)
+    enc.set_in_sample_rate(rate)
+    enc.set_channels(channels)
+    enc.set_quality(2)
+    return bytes(enc.encode(pcm) + enc.flush())
+
+
+def synth_one_gemini_sync(client, model: str, voice: str, kind: str, text: str, out_path: Path, force: bool = False) -> bool:
+    if not force and out_path.is_file() and out_path.stat().st_size > 512:
+        return False
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    style = GEMINI_STYLES.get(kind, GEMINI_STYLES["tip"])
+    last_err = None
+    for attempt in range(5):
+        try:
+            interaction = client.interactions.create(
+                model=model,
+                input=[{
+                    "type": "user_input",
+                    "content": [{
+                        "type": "text",
+                        "text": text,
+                        "annotations": [{
+                            "type": "speech_metadata",
+                            "style": style,
+                        }],
+                    }],
+                }],
+                response_format={"type": "audio"},
+                generation_config={"speech_config": [{"voice": voice}]},
+            )
+            audio_obj = getattr(interaction, "output_audio", None)
+            b64_data = getattr(audio_obj, "data", None) if audio_obj else None
+            if not b64_data:
+                raise RuntimeError("Empty output_audio.data from Gemini Interactions API")
+            raw_audio = base64.b64decode(b64_data)
+            mp3_bytes = wav_or_pcm_to_mp3(raw_audio, bitrate=48)
+            if len(mp3_bytes) <= 512:
+                raise RuntimeError(f"MP3 output too short ({len(mp3_bytes)} bytes)")
+            out_path.write_bytes(mp3_bytes)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            time.sleep(min(12.0, 1.4 * (2 ** attempt)))
+    raise RuntimeError(f"Failed Gemini TTS for {out_path.name}: {last_err}")
+
+
+async def synth_one_edge(sem: asyncio.Semaphore, text: str, out_path: Path) -> bool:
+    import edge_tts
+
     if out_path.is_file() and out_path.stat().st_size > 512:
         return False
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -277,20 +387,20 @@ async def synth_one(sem: asyncio.Semaphore, text: str, out_path: Path) -> bool:
         last_err = None
         for attempt in range(4):
             try:
-                comm = edge_tts.Communicate(text=text, voice=VOICE, rate=RATE, pitch=PITCH)
+                comm = edge_tts.Communicate(text=text, voice=EDGE_VOICE, rate=EDGE_RATE, pitch=EDGE_PITCH)
                 await comm.save(str(out_path))
                 if out_path.is_file() and out_path.stat().st_size > 512:
                     return True
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
                 await asyncio.sleep(0.8 * (attempt + 1))
-        raise RuntimeError(f"Failed TTS for {out_path.name}: {last_err}")
+        raise RuntimeError(f"Failed Edge TTS for {out_path.name}: {last_err}")
 
 
-async def main() -> None:
+def build_all_jobs() -> tuple[dict, list[tuple[str, str, Path]]]:
     words_data = json.loads((DATA_DIR / "words.json").read_text(encoding="utf-8"))
-    manifest = {"voice": VOICE, "words": {}, "tips": {}, "rules": {}, "fx": {}}
-    jobs: list[tuple[str, Path]] = []
+    manifest = {"voice": EDGE_VOICE, "words": {}, "tips": {}, "rules": {}, "lessons": {}, "fx": {}}
+    jobs: list[tuple[str, str, Path]] = []
 
     for lst in words_data["lists"]:
         for w in lst["words"]:
@@ -302,9 +412,11 @@ async def main() -> None:
             manifest["tips"][wid] = t_rel
 
             w_phrase = unicodedata.normalize("NFC", (w.get("det", "") + w["word"]) + (f", ou {w['fem']}" if w.get("fem") else ""))
+            if not w_phrase.endswith((".", "!", "?")):
+                w_phrase += "."
             tip_phrase = "Astuce : " + prepare_french_for_tts(w["tip"])
-            jobs.append((w_phrase, ROOT / w_rel))
-            jobs.append((tip_phrase, ROOT / t_rel))
+            jobs.append(("word", w_phrase, ROOT / w_rel))
+            jobs.append(("tip", tip_phrase, ROOT / t_rel))
 
     for pack_file in ["belts_homophones.json", "belts_conjugaison.json", "belts_grammaire.json"]:
         pack = json.loads((DATA_DIR / pack_file).read_text(encoding="utf-8"))
@@ -317,27 +429,146 @@ async def main() -> None:
             rule_text = f"{belt['label']}, {belt['shortTitle']}. {belt['rule']}"
             if examples:
                 rule_text += f" Par exemple : {examples}."
-            jobs.append((prepare_french_for_tts(rule_text), ROOT / r_rel))
+            jobs.append(("rule", prepare_french_for_tts(rule_text), ROOT / r_rel))
+
+    lessons_path = DATA_DIR / "lessons.json"
+    if lessons_path.is_file():
+        lessons_data = json.loads(lessons_path.read_text(encoding="utf-8"))
+        for les in lessons_data.get("lessons", []):
+            lid = les["id"]
+            slug = safe_slug(lid)
+            l_rel = f"audio/l/{slug}.mp3"
+            manifest["lessons"][lid] = l_rel
+            l_parts = [f"{les.get('code') or lid}. {les.get('title', '')}."]
+            if les.get("summary"):
+                l_parts.append(les["summary"])
+            l_parts.extend(les.get("points") or [])
+            if les.get("tip"):
+                l_parts.append(f"Astuce : {les['tip']}")
+            jobs.append(("lesson", prepare_french_for_tts(" ".join(p for p in l_parts if p)), ROOT / l_rel))
 
     for fx_id, fx_text in FX_CLIPS.items():
         fx_rel = f"audio/fx/{fx_id}.mp3"
         manifest["fx"][fx_id] = fx_rel
-        jobs.append((fx_text, ROOT / fx_rel))
+        jobs.append(("fx", fx_text, ROOT / fx_rel))
 
-    sem = asyncio.Semaphore(6)
+    return manifest, jobs
+
+
+def run_gemini_samples(model: str, voices: list[str], out_dir: Path) -> list[dict]:
+    from google import genai
+
+    words_data = json.loads((DATA_DIR / "words.json").read_text(encoding="utf-8"))
+    muraille_w = words_data["lists"][0]["words"][1]  # o1-muraille
+    lessons_data = json.loads((DATA_DIR / "lessons.json").read_text(encoding="utf-8"))
+    les_o1 = next(x for x in lessons_data["lessons"] if x["id"] == "O.1")
+
+    sample_defs = [
+        ("mot_muraille", "word", "1. Mot de dictée (O1)", "une muraille."),
+        ("astuce_muraille", "tip", "2. Astuce (O1)", "Astuce : " + prepare_french_for_tts(muraille_w["tip"])),
+        (
+            "regle_o1",
+            "lesson",
+            "3. Règle / Leçon (O.1)",
+            prepare_french_for_tts(
+                f"Leçon O.1, {les_o1['title']}. {les_o1['points'][0]} Par exemple : {les_o1['examples'][0]}"
+            ),
+        ),
+    ]
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta"})
+    results = []
+    for voice in voices:
+        for key, kind, label, spoken_text in sample_defs:
+            vslug = safe_slug(voice)
+            fpath = out_dir / f"{vslug}__{key}.mp3"
+            synth_one_gemini_sync(client, model, voice, kind, spoken_text, fpath, force=True)
+            size_kb = round(fpath.stat().st_size / 1024, 1)
+            results.append({
+                "voice": voice,
+                "key": key,
+                "label": label,
+                "text": spoken_text,
+                "path": str(fpath),
+                "size_kb": size_kb,
+            })
+            print(f"[SAMPLE] {voice} / {key} -> {fpath.name} ({size_kb} KB)", flush=True)
+    return results
+
+
+async def run_edge_all(manifest: dict, jobs: list[tuple[str, str, Path]], concurrency: int) -> None:
+    sem = asyncio.Semaphore(concurrency)
     created = 0
     for i in range(0, len(jobs), 40):
         batch = jobs[i:i + 40]
-        res = await asyncio.gather(*(synth_one(sem, txt, path) for txt, path in batch))
+        res = await asyncio.gather(*(synth_one_edge(sem, txt, path) for _kind, txt, path in batch))
         created += sum(1 for r in res if r)
-        print(f"[TTS] Progress: {min(i + 40, len(jobs))}/{len(jobs)} (created={created})", flush=True)
+        print(f"[TTS edge] Progress: {min(i + 40, len(jobs))}/{len(jobs)} (created={created})", flush=True)
+
+
+async def run_gemini_all(
+    model: str,
+    voice: str,
+    jobs: list[tuple[str, str, Path]],
+    concurrency: int,
+    force: bool = False,
+) -> None:
+    from google import genai
+
+    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta"})
+    sem = asyncio.Semaphore(concurrency)
+    created = 0
+
+    async def worker(kind: str, txt: str, path: Path) -> bool:
+        async with sem:
+            return await asyncio.to_thread(synth_one_gemini_sync, client, model, voice, kind, txt, path, force)
+
+    for i in range(0, len(jobs), 25):
+        batch = jobs[i:i + 25]
+        res = await asyncio.gather(*(worker(kind, txt, path) for kind, txt, path in batch))
+        created += sum(1 for r in res if r)
+        print(f"[TTS gemini:{voice}] Progress: {min(i + 25, len(jobs))}/{len(jobs)} (created={created})", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate Azuria French voice MP3 files")
+    parser.add_argument("--engine", choices=["edge", "gemini"], default="edge")
+    parser.add_argument("--model", default=GEMINI_MODEL)
+    parser.add_argument("--voice", default=GEMINI_VOICE)
+    parser.add_argument("--voices", nargs="+", default=None, help="Compare multiple voices in --sample mode")
+    parser.add_argument("--sample", action="store_true", help="Generate sample test clips without touching audio/")
+    parser.add_argument("--out-dir", default=None, help="Output folder when --sample is set")
+    parser.add_argument("--concurrency", type=int, default=0)
+    parser.add_argument("--force", action="store_true", help="Regenerate even if MP3 already exists")
+    args = parser.parse_args()
+
+    if args.sample:
+        out_dir = Path(args.out_dir) if args.out_dir else (ROOT / "audio_samples")
+        voices = args.voices or ["fr-fr-tutor-5", "fr-fr-assistant-1"]
+        run_gemini_samples(args.model, voices, out_dir)
+        return
+
+    manifest, jobs = build_all_jobs()
+    if args.engine == "gemini":
+        manifest["voice"] = f"{args.model}:{args.voice}"
+        conc = args.concurrency or 3
+        asyncio.run(run_gemini_all(args.model, args.voice, jobs, conc, force=args.force))
+    else:
+        manifest["voice"] = EDGE_VOICE
+        conc = args.concurrency or 6
+        asyncio.run(run_edge_all(manifest, jobs, conc))
 
     (DATA_DIR / "audio_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
-    print(f"[OK] Audio manifest generated: {len(manifest['words'])} words, {len(manifest['tips'])} tips, {len(manifest['rules'])} rules, {len(manifest['fx'])} fx")
+    print(
+        f"[OK] Audio manifest generated ({manifest['voice']}): "
+        f"{len(manifest['words'])} words, {len(manifest['tips'])} tips, "
+        f"{len(manifest['rules'])} rules, {len(manifest['lessons'])} lessons, {len(manifest['fx'])} fx"
+    )
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

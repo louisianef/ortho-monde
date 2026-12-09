@@ -354,8 +354,8 @@ def validate_words_data() -> set[str]:
     data = json.loads((ROOT / "data" / "words.json").read_text(encoding="utf-8"))
     assert data.get("appTitle") == "Azuria", f"Expected appTitle 'Azuria', got {data.get('appTitle')!r}"
     lists = data["lists"]
-    assert len(lists) == 5, f"Expected 5 lists, found {len(lists)}"
-    expected_counts = [43, 48, 44, 45, 40]
+    assert len(lists) == 10, f"Expected 10 lists, found {len(lists)}"
+    expected_counts = [42, 46, 44, 45, 48, 43, 48, 44, 45, 40]
     actual_counts = [len(lst["words"]) for lst in lists]
     assert actual_counts == expected_counts, f"Count mismatch: {actual_counts} != {expected_counts}"
     seen_ids: set[str] = set()
@@ -394,7 +394,7 @@ def validate_words_data() -> set[str]:
             assert not check_word_leak(w["sentence"], word), f"Sentence leaks '{word}' on {wid}"
     assert tier_checks.get("l4-legendaire") == 1, f"Expected l4-legendaire tier=1, got {tier_checks.get('l4-legendaire')}"
     assert tier_checks.get("l5-symboliser") == 2, f"Expected l5-symboliser tier=2, got {tier_checks.get('l5-symboliser')}"
-    print("[PASS] data/words.json (5 lists, 220 words, 5 artwork JPEGs + Atlas geo/lesson metadata)")
+    print(f"[PASS] data/words.json ({len(lists)} lists, {sum(actual_counts)} words, {len(lists)} artwork JPEGs + Atlas geo/lesson metadata)")
     return list_ids
 
 
@@ -622,9 +622,9 @@ def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]
     }
     assert expected_starters.issubset(starters_found), f"Missing house starters: {sorted(expected_starters - starters_found)}"
 
-    # Trophies (23 exclusive trophies)
+    # Trophies (28 exclusive trophies: 10 dictées + 18 belts)
     trophies = house.get("trophies", [])
-    assert len(trophies) == 23, f"Expected 23 trophies, got {len(trophies)}"
+    assert len(trophies) == 28, f"Expected 28 trophies, got {len(trophies)}"
     seen_trophies: set[str] = set()
     for tr in trophies:
         assert tr["id"] not in seen_trophies, f"Duplicate trophy id: {tr['id']}"
@@ -677,6 +677,10 @@ def validate_audio() -> None:
     mp3_checked = 0
     for cat in ("words", "tips", "rules", "fx"):
         assert cat in manifest and isinstance(manifest[cat], dict), f"audio_manifest.json missing '{cat}' object"
+    for cat in ("words", "tips", "rules", "lessons", "fx"):
+        if cat not in manifest:
+            continue
+        assert isinstance(manifest[cat], dict), f"audio_manifest.json '{cat}' must be an object"
         for key, rel in manifest[cat].items():
             if isinstance(rel, str) and rel.lower().endswith(".mp3"):
                 mp3_path = ROOT / rel
@@ -911,8 +915,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v9" in sw_txt, "sw.js cache version must be bumped to azuria-v9"
-    for stale in ("azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v10" in sw_txt, "sw.js cache version must be bumped to azuria-v10"
+    for stale in ("azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -930,7 +934,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v9 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v10 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 if __name__ == "__main__":

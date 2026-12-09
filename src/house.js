@@ -257,6 +257,11 @@ let activeParcoursTab = "todo";
 function getListShortLabel(l) {
   if (!l) return "";
   const map = {
+    "grande-muraille": "O1 Chine",
+    "princesse-grenouille": "O2 Russie",
+    "taj-mahal": "O3 Inde",
+    "wayang-kulit": "O4 Indonésie",
+    "voisin-totoro": "O5 Japon",
     "burj-khalifa": "O6 Dubaï",
     "masque-dogon": "O7 Mali",
     "palais-fes": "O8 Fès",
@@ -470,17 +475,18 @@ function getNextPedagogicalAction() {
     return bp && (bp.passed || bp.lessonDone || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
   }));
   if (!hasAnyDicteeActivity && !hasAnyBeltActivity) {
-    const firstList = lists.find((l) => l.id === "burj-khalifa") || lists[0] || null;
+    const firstList = lists.find((l) => l.id === "grande-muraille") || lists[0] || null;
+    const firstShort = firstList ? getListShortLabel(firstList) : "O1 Chine";
     return {
       landmarkId: "dictees",
       kind: "dictee",
-      title: firstList ? `${firstList.title} (O6 Dubaï)` : "Dictée O6 Dubaï",
-      message: "Commence ton 1er voyage : Dictée O6 Dubaï (Niveau 1) !",
-      ctaLabel: "▶ Commencer O6 Dubaï",
-      listId: firstList ? firstList.id : "burj-khalifa",
+      title: firstList ? `${firstList.title} (${firstShort})` : "Dictée O1 Chine",
+      message: `Commence ton 1er voyage : Dictée ${firstShort} (Niveau 1) !`,
+      ctaLabel: `▶ Commencer ${firstShort}`,
+      listId: firstList ? firstList.id : "grande-muraille",
       beltId: null,
       disc: null,
-      lessonId: firstList?.lessonId || "O.6"
+      lessonId: firstList?.lessonId || "O.1"
     };
   }
 
@@ -956,7 +962,7 @@ function renderParcoursModal() {
   // Tab 3: Badges & Trophies
   if (typeof checkBadges === "function") checkBadges();
   const trCount = Object.keys(state.unlockedTrophies || {}).length;
-  const totalTr = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 23;
+  const totalTr = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 28;
   const trSum = document.getElementById("parcours-trophies-summary");
   const badgesList = (typeof BADGES_DEF !== "undefined" && Array.isArray(BADGES_DEF)) ? BADGES_DEF : [];
   const unlockedBadgesCount = badgesList.filter((b) => Boolean(state.unlockedBadges?.[b.id])).length;
@@ -988,7 +994,7 @@ function renderWorldHudMeta() {
   const gBelts = typeof countEarnedBelts === "function" ? countEarnedBelts("grammaire") : 0;
   const totalBelts = hBelts + cBelts + gBelts;
   const trophyCount = Object.keys(state.unlockedTrophies || {}).length;
-  const totalTrophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 23;
+  const totalTrophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 28;
   const houseOwned = Object.keys(state.ownedHouseItems || {}).length;
 
   const act = typeof getNextPedagogicalAction === "function" ? getNextPedagogicalAction() : null;
@@ -1476,20 +1482,20 @@ function renderHouseTrophyWallAndPedestalsSvg() {
   let pedestalsHtml = "";
   trophies.forEach((tr, i) => {
     const unlocked = Boolean(st.unlockedTrophies?.[tr.id]);
-    const col = i % 6;
-    const row = Math.floor(i / 6);
-    const px = 408 + col * 68;
-    const py = 74 + row * 62;
+    const col = i % 7;
+    const row = Math.floor(i / 7);
+    const px = 408 + col * 58;
+    const py = 82 + row * 58;
     pedestalsHtml += `<g data-inspect-type="trophy" data-inspect-id="${escHtml(tr.id)}" data-unlocked="${unlocked ? "1" : "0"}" style="cursor:pointer;">
-      <rect x="${px - 24}" y="${py - 24}" width="48" height="48" rx="11" fill="${unlocked ? "#FBF2DA" : "#EFE9D6"}" stroke="${unlocked ? "#C89B3C" : "#C4B89B"}" stroke-width="${unlocked ? "2.4" : "1.5"}"/>
-      <text x="${px}" y="${py + 8}" text-anchor="middle" font-size="22" opacity="${unlocked ? "1" : "0.38"}">${unlocked ? escHtml(tr.emoji) : "🔒"}</text>
+      <rect x="${px - 21}" y="${py - 21}" width="42" height="42" rx="10" fill="${unlocked ? "#FBF2DA" : "#EFE9D6"}" stroke="${unlocked ? "#C89B3C" : "#C4B89B"}" stroke-width="${unlocked ? "2.2" : "1.4"}"/>
+      <text x="${px}" y="${py + 7}" text-anchor="middle" font-size="20" opacity="${unlocked ? "1" : "0.38"}">${unlocked ? escHtml(tr.emoji) : "🔒"}</text>
     </g>`;
   });
 
   return `${rackSvg}
     <rect x="370" y="34" width="430" height="270" rx="14" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="3.5" opacity="0.96"/>
     <rect x="374" y="38" width="422" height="262" rx="11" fill="none" stroke="#C89B3C" stroke-width="1.6"/>
-    <text x="585" y="52" text-anchor="middle" font-size="12.5" font-weight="900" fill="#4A3327">🏆 Vitrine d'Azuria — 23 Trophées</text>
+    <text x="585" y="52" text-anchor="middle" font-size="12.5" font-weight="900" fill="#4A3327">🏆 Vitrine d'Azuria — ${trophies.length} Trophées</text>
     ${pedestalsHtml}`;
 }
 
