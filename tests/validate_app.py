@@ -2,9 +2,12 @@
 """Comprehensive automated validation for Azuria 2.5D data, artworks, house/pets, 2.5D world/house modules, audio, DOM IDs, HTML bundles, PWA, workflows, and icons."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
+import shutil
 import struct
+import subprocess
 import textwrap
 from pathlib import Path
 
@@ -25,9 +28,10 @@ JS_MODULES = [
 REQUIRED_SCREENS = [
     "screen-map", "screen-avatar", "screen-dojo", "screen-belt-map",
     "screen-belt-play", "screen-dictees", "screen-list", "screen-learn", "screen-quiz",
-    "screen-scramble", "screen-dictation", "screen-results", "screen-lessons",
+    "screen-scramble", "screen-dictation", "screen-results", "screen-lessons", "screen-defis",
 ]
 REQUIRED_KEY_DOM_IDS = {
+    "top-loc-pill",
     "world-25d-stage",
     "house-25d-stage",
     "hud-house-bar",
@@ -51,6 +55,7 @@ REQUIRED_KEY_DOM_IDS = {
     "mbm-btn-lesson-done",
     "mbm-step-cta",
     "bm-current-banner",
+    "bm-disc-tabs",
     "bp-rule-speak",
     "btn-back",
     "btn-hud-settings",
@@ -60,6 +65,7 @@ REQUIRED_KEY_DOM_IDS = {
     "btn-download-update",
     "btn-toggle-fullscreen",
     "mobile-bottom-nav",
+    "mbn-quests-dot",
     "hud-coach-wrap",
     "hud-coach-go",
     "hud-coach-close",
@@ -67,7 +73,20 @@ REQUIRED_KEY_DOM_IDS = {
     "hud-geo-toast",
     "map-region-bar",
     "atlas-map-pane",
+    "atlas-sheet",
+    "atlas-sheet-handle",
+    "atlas-sheet-summary",
+    "atlas-sheet-snap-btn",
     "atlas-cards-pane",
+    "btn-atlas-back-map",
+    "screen-defis",
+    "defis-coach-card",
+    "defis-quests-list",
+    "defis-wishlist-wrap",
+    "defis-profile-strip",
+    "defis-profile-meta",
+    "defis-avatar-btn",
+    "defis-badges-btn",
     "welcome-guide-overlay",
     "btn-welcome-start",
     "btn-open-linked-lesson",
@@ -798,7 +817,7 @@ def validate_dom_cross_check() -> None:
     dynamic_ids = {
         "bp-blank-slot", "bp-conj-input", "dc-retype-input", "dc-skip-retype",
         "house-hearts-layer", "house-hero-sprite", "house-pet-sprite", "house-svg-el",
-        "w25-hero-group", "w25-pet-group", "w25-svg",
+        "house-tap-ring", "w25-hero-group", "w25-pet-group", "w25-svg",
     }
 
     referenced_ids: set[str] = set()
@@ -887,11 +906,23 @@ def validate_js_and_css_modules() -> None:
         assert heavy_tok not in world_src, f"Heavy animated SVG token '{heavy_tok}' must not exist in src/world25d.js"
     for atlas_tok in ("atlas-card", "focusRegion", "euraf", "asiaoceania", "americas", "recommended"):
         assert atlas_tok in world_src, f"Missing Option 1 Atlas token '{atlas_tok}' in src/world25d.js"
+    for med_tok in ("ARTWORKS_DATA", "<clipPath", "clip-path=", "<image "):
+        assert med_tok in world_src, f"Missing circular artwork medallion token '{med_tok}' in src/world25d.js"
+
+    house_src = (ROOT / "src" / "house.js").read_text(encoding="utf-8")
+    assert "minY" in house_src and "maxY" in house_src, "src/house.js must implement 2D vertical panning (minY/maxY)"
+    assert "targetZoom" in house_src and "data-house-zoom" in house_src, "src/house.js must implement zoom controls"
+    assert "<filter" not in house_src and "feGaussianBlur" not in house_src, (
+        "Heavy SVG <filter>/feGaussianBlur must not exist in src/house.js"
+    )
+
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
     ped_src = (ROOT / "src" / "pedagogy.js").read_text(encoding="utf-8")
     assert "PED_AUXILIARIES" in ped_src, "Missing PED_AUXILIARIES helper in src/pedagogy.js"
+    for tts_tok in ("prepareFrenchForTts", "_pedApplyOrderedPatterns", "comme dans fusée", "comme dans flèche"):
+        assert tts_tok in ped_src, f"Missing TTS normalization token '{tts_tok}' in src/pedagogy.js"
     belts_src = (ROOT / "src" / "belts_engine.js").read_text(encoding="utf-8")
     for tok in ("seenKeys", "missedKeys"):
         assert tok in app_src, f"Missing smart exam tracking '{tok}' in src/app.js"
@@ -999,8 +1030,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v11" in sw_txt, "sw.js cache version must be bumped to azuria-v11"
-    for stale in ("azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v12" in sw_txt, "sw.js cache version must be bumped to azuria-v12"
+    for stale in ("azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -1018,7 +1049,72 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v11 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v12 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+
+
+def validate_tts_tips_regression() -> None:
+    ga_path = ROOT / "scripts" / "generate_audio.py"
+    spec = importlib.util.spec_from_file_location("generate_audio", ga_path)
+    assert spec and spec.loader, f"Unable to load {ga_path}"
+    ga_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ga_mod)
+
+    words_data = json.loads((ROOT / "data" / "words.json").read_text(encoding="utf-8"))
+    tips: list[tuple[str, str]] = []
+    for lst in words_data["lists"]:
+        for w in lst["words"]:
+            tips.append((w["id"], w["tip"]))
+    assert len(tips) == 445, f"Expected 445 word tips, got {len(tips)}"
+
+    py_outputs: list[str] = []
+    fusee_count = 0
+    fleche_count = 0
+    for wid, tip in tips:
+        tts = ga_mod.prepare_french_for_tts(tip)
+        py_outputs.append(tts)
+        assert not re.search(r"\bmajuscule\b[^.!?]*\bmajuscule\b", tts, re.I), (
+            f"Doubled 'majuscule' in TTS for {wid}: {tts!r}"
+        )
+        if "« é »" in tip and "É" not in tip and "majuscule" not in tip.lower():
+            assert "majuscule" not in tts.lower(), f"Lowercase '« é »' triggered 'majuscule' on {wid}: {tts!r}"
+        if re.search(r"«\s*-?é\s*»|\[é\]|«\s*É\s*»|(^|[\s«(])-é(?=$|[\s»).,;!?])", tip):
+            assert "fusée" in tts.lower() and "comme dans été" not in tts.lower(), (
+                f"Expected 'fusée' (not 'été') for é tip on {wid}: {tts!r}"
+            )
+            fusee_count += 1
+        if re.search(r"«\s*è\s*»|\[[èê]\]", tip):
+            assert "flèche" in tts.lower(), f"Expected 'flèche' for è/ê tip on {wid}: {tts!r}"
+            fleche_count += 1
+
+    # Structural + optional Node runtime parity check against src/pedagogy.js prepareFrenchForTts
+    ped_src = (ROOT / "src" / "pedagogy.js").read_text(encoding="utf-8")
+    assert 'ctx.includes("majuscule")' in ped_src, "src/pedagogy.js missing majuscule context dedupe"
+    assert "comme dans fusée" in ped_src and "comme dans flèche" in ped_src, (
+        "src/pedagogy.js missing 'fusée'/'flèche' oral anchors"
+    )
+    node_bin = shutil.which("node")
+    parity_note = "structural parity"
+    if node_bin:
+        js_harness = (
+            ped_src
+            + "\nconst tips = "
+            + json.dumps([t for _wid, t in tips], ensure_ascii=False)
+            + ";\nprocess.stdout.write(JSON.stringify(tips.map((t) => prepareFrenchForTts(t))));\n"
+        )
+        res = subprocess.run([node_bin, "-e", js_harness], capture_output=True, text=True, encoding="utf-8", check=True)
+        js_outputs = json.loads(res.stdout)
+        diffs = [
+            (tips[i][0], py_outputs[i], js_outputs[i])
+            for i in range(len(tips))
+            if py_outputs[i] != js_outputs[i]
+        ]
+        assert not diffs, f"Python/JS TTS parity mismatch on {len(diffs)} tips, first={diffs[0]}"
+        parity_note = "full Node V8 445/445 parity"
+
+    print(
+        f"[PASS] TTS tip regression verified (445/445 tips, 0 majuscule doublings, "
+        f"{fusee_count} fusée / {fleche_count} flèche anchors, {parity_note})"
+    )
 
 
 if __name__ == "__main__":
@@ -1027,6 +1123,7 @@ if __name__ == "__main__":
     b_pairs = validate_belts_data()
     validate_house_data(w_list_ids, b_pairs)
     validate_audio()
+    validate_tts_tips_regression()
     validate_dom_cross_check()
     validate_js_and_css_modules()
     validate_html_outputs(w_list_ids)

@@ -23,16 +23,16 @@ let bpCardNum = 1;
 let bpTrainRetryShift = 0;
 
 const BELT_THEME_COLORS = {
-  "blanche": { bg: "#F3EFE6", border: "#CFC8BA", ink: "#1E293B", sub: "#475569", accent: "#64748B" },
-  "jaune": { bg: "#FACC15", border: "#CA8A04", ink: "#3B2700", sub: "#593B00", accent: "#D97706" },
-  "orange": { bg: "#EA580C", border: "#C2410C", ink: "#FFFFFF", sub: "#FFEDD5", accent: "#F97316" },
-  "rose": { bg: "#DB2777", border: "#BE185D", ink: "#FFFFFF", sub: "#FCE7F3", accent: "#EC4899" },
-  "vert-clair": { bg: "#16A34A", border: "#15803D", ink: "#FFFFFF", sub: "#DCFCE7", accent: "#22C55E" },
-  "vert-fonce": { bg: "#115E59", border: "#0F4C46", ink: "#FFFFFF", sub: "#CCFBF1", accent: "#0D9488" },
-  "bleu-clair": { bg: "#0284C7", border: "#0369A1", ink: "#FFFFFF", sub: "#E0F2FE", accent: "#0EA5E9" },
-  "bleu-fonce": { bg: "#1D4ED8", border: "#1E40AF", ink: "#FFFFFF", sub: "#DBEAFE", accent: "#3B82F6" },
-  "violette": { bg: "#7C3AED", border: "#6D28D9", ink: "#FFFFFF", sub: "#EDE9FE", accent: "#8B5CF6" },
-  "marron": { bg: "#78350F", border: "#5C280A", ink: "#FFFFFF", sub: "#FEF3C7", accent: "#B45309" },
+  "blanche": { bg: "#FFFFFF", border: "#CBD5E1", ink: "#1E293B", sub: "#475569", accent: "#1CB0F6" },
+  "jaune": { bg: "#FFC800", border: "#D9A400", ink: "#3B2700", sub: "#593B00", accent: "#E5A900" },
+  "orange": { bg: "#FF9600", border: "#CC7700", ink: "#FFFFFF", sub: "#FFF7ED", accent: "#FF9600" },
+  "rose": { bg: "#EC4899", border: "#BE185D", ink: "#FFFFFF", sub: "#FCE7F3", accent: "#EC4899" },
+  "vert-clair": { bg: "#58CC02", border: "#46A302", ink: "#FFFFFF", sub: "#F0FDF4", accent: "#58CC02" },
+  "vert-fonce": { bg: "#0D9488", border: "#0F766E", ink: "#FFFFFF", sub: "#CCFBF1", accent: "#0D9488" },
+  "bleu-clair": { bg: "#1CB0F6", border: "#1899D6", ink: "#FFFFFF", sub: "#F0F9FF", accent: "#1CB0F6" },
+  "bleu-fonce": { bg: "#2563EB", border: "#1D4ED8", ink: "#FFFFFF", sub: "#DBEAFE", accent: "#2563EB" },
+  "violette": { bg: "#8B5CF6", border: "#6D28D9", ink: "#FFFFFF", sub: "#F5F3FF", accent: "#8B5CF6" },
+  "marron": { bg: "#92400E", border: "#78350F", ink: "#FFFFFF", sub: "#FEF3C7", accent: "#B45309" },
   "noire": { bg: "#1E293B", border: "#0F172A", ink: "#FFFFFF", sub: "#CBD5E1", accent: "#475569" }
 };
 
@@ -391,13 +391,38 @@ function buildCardsRingSvg(perfectCount, isBeltEarned, accentColor) {
 }
 
 function openBeltMap(disc) {
-  activeDiscipline = disc;
+  const validDiscs = ["homophones", "conjugaison", "grammaire"];
+  const cleanDisc = validDiscs.includes(disc) ? disc : "grammaire";
+  activeDiscipline = cleanDisc;
+  disc = cleanDisc;
   const pack = getDisciplinePack(disc);
   if (!pack) return;
+  const DISC_THEME = {
+    homophones: { color: "#FF9600", dark: "#CC7700", soft: "#FFF5E5" },
+    conjugaison: { color: "#8B5CF6", dark: "#6D28D9", soft: "#F3E8FF" },
+    grammaire: { color: "#58CC02", dark: "#46A302", soft: "#ECFAE1" }
+  };
+  const dTheme = DISC_THEME[disc] || DISC_THEME.grammaire;
+  const beltScreenEl = document.getElementById("screen-belt-map");
+  if (beltScreenEl) {
+    beltScreenEl.dataset.disc = disc;
+    beltScreenEl.style.setProperty("--disc-color", dTheme.color);
+    beltScreenEl.style.setProperty("--disc-dark", dTheme.dark);
+    beltScreenEl.style.setProperty("--disc-soft", dTheme.soft);
+  }
+  document.querySelectorAll("#bm-disc-tabs [data-bm-disc]").forEach((btn) => {
+    const isAct = btn.dataset.bmDisc === disc;
+    btn.classList.toggle("active", isAct);
+    btn.setAttribute("aria-selected", isAct ? "true" : "false");
+  });
+
   const earnedCount = countEarnedBelts(disc);
   const total = pack.belts.length;
 
-  document.getElementById("bm-badge").textContent = disc === "homophones" ? "🎯" : disc === "conjugaison" ? "⚡" : "🔍";
+  const bmBadgeEl = document.getElementById("bm-badge");
+  bmBadgeEl.textContent = disc === "homophones" ? "🎯" : disc === "conjugaison" ? "⚡" : "🔍";
+  bmBadgeEl.style.background = dTheme.soft;
+  bmBadgeEl.style.borderColor = dTheme.color;
   document.getElementById("bm-title").textContent = pack.title;
   document.getElementById("bm-subtitle").textContent = pack.subtitle;
   document.getElementById("bm-count").textContent = `${earnedCount} / ${total} ceintures obtenues`;
@@ -614,7 +639,7 @@ function openBeltMap(disc) {
       btn.className = `duo-node ${stateCls} ${step.hasRing ? "has-ring" : ""}`.trim();
       btn.setAttribute("aria-label", `${b.label} — ${step.label}`);
       btn.innerHTML = `
-        ${step.hasRing ? buildCardsRingSvg(perf, isPassed, theme.accent) : ""}
+        ${step.hasRing ? buildCardsRingSvg(perf, isPassed, isCurrentUnit ? dTheme.color : theme.accent) : ""}
         <span class="duo-node-core">
           <span class="duo-node-icon">${step.done ? (step.key === "pass" ? "🥋" : step.icon) : (!step.available ? "🔒" : step.icon)}</span>
         </span>
@@ -1728,6 +1753,14 @@ function finishBeltSession() {
 }
 
 function initBeltsModule() {
+  document.querySelectorAll("#bm-disc-tabs [data-bm-disc]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (typeof sfx !== "undefined") sfx.tap();
+      const targetDisc = btn.dataset.bmDisc;
+      if (targetDisc) openBeltMap(targetDisc);
+    });
+  });
+
   const lessonDoneBtn = document.getElementById("mbm-btn-lesson-done");
   if (lessonDoneBtn) {
     lessonDoneBtn.addEventListener("click", () => {

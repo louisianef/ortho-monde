@@ -33,6 +33,7 @@
             <div class="top-xp-bar"><div id="top-xp-fill" class="top-xp-fill" style="width:0%"></div></div>
           </div>
         </div>
+        <span id="top-loc-pill" class="top-loc-pill">🌍 Planisphère</span>
       </div>
 
       <div class="topbar-right">
@@ -54,15 +55,21 @@
     <section id="screen-map" class="screen active">
       <div id="world-25d-stage" class="world-25d-stage atlas-shell" aria-label="Atlas d'Azuria">
         <div id="atlas-map-pane" class="atlas-map-pane"></div>
-        <div class="atlas-right-col">
-          <div id="map-region-bar" class="map-region-bar" role="tablist" aria-label="Continents de l'Atlas">
-            <button type="button" class="map-region-chip active" data-region="recommended" role="tab">🎯 Conseillé</button>
-            <button type="button" class="map-region-chip" data-region="euraf" role="tab">🌍 Europe &amp; Afrique</button>
-            <button type="button" class="map-region-chip" data-region="asiaoceania" role="tab">🏯 Asie &amp; Océanie</button>
-            <button type="button" class="map-region-chip" data-region="americas" role="tab">🗽 Amériques</button>
+        <div id="atlas-sheet" class="atlas-sheet">
+          <div id="atlas-sheet-handle" class="atlas-sheet-handle">
+            <div id="atlas-sheet-summary" class="atlas-sheet-summary">🌍 10 voyages · Glisse ↑</div>
+            <button id="atlas-sheet-snap-btn" type="button" class="atlas-sheet-snap-btn" aria-label="Agrandir ou réduire la liste">▲</button>
+          </div>
+          <div id="map-region-bar" class="map-region-bar" role="tablist" aria-label="Régions de l'Atlas">
+            <button type="button" class="map-region-chip active" data-region="all" role="tab" aria-selected="true">🌍 Tout</button>
+            <button type="button" class="map-region-chip" data-region="active" role="tab" aria-selected="false">⏳ En cours</button>
+            <button type="button" class="map-region-chip" data-region="asiaoceania" role="tab" aria-selected="false">🏯 Asie</button>
+            <button type="button" class="map-region-chip" data-region="euraf" role="tab" aria-selected="false">🌍 Afrique</button>
+            <button type="button" class="map-region-chip" data-region="americas" role="tab" aria-selected="false">🗽 Amériques</button>
           </div>
           <div id="atlas-cards-pane" class="atlas-cards-pane"></div>
         </div>
+        <button id="btn-atlas-back-map" type="button" class="btn-atlas-back-map hidden">🗺️ Carte</button>
       </div>
 
       <div id="welcome-guide-overlay" class="welcome-guide-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-guide-title">
@@ -243,6 +250,12 @@
     <!-- OVERLAY SCREEN: BELT QUEST MAP (11 BELTS) -->
     <section id="screen-belt-map" class="screen overlay-screen">
       <div class="overlay-window">
+        <div id="bm-disc-tabs" class="bm-disc-tabs" role="tablist" aria-label="Disciplines des ceintures">
+          <button type="button" class="bm-disc-tab" data-bm-disc="homophones" role="tab">🎯 Homophones</button>
+          <button type="button" class="bm-disc-tab" data-bm-disc="conjugaison" role="tab">⚡ Conjugaison</button>
+          <button type="button" class="bm-disc-tab" data-bm-disc="grammaire" role="tab">🔍 Grammaire</button>
+        </div>
+
         <div class="overlay-window-head">
           <div class="hub-left">
             <div id="bm-badge" class="kingdom-badge" style="background:#EEF2FF;">🎯</div>
@@ -256,7 +269,7 @@
           </div>
         </div>
 
-        <div class="card">
+        <div class="card" style="padding:10px 14px;">
           <div class="progress-bar">
             <div id="bm-progress-fill" class="progress-fill" style="width:0%"></div>
           </div>
@@ -791,18 +804,48 @@
       </div>
     </section>
 
+    <!-- OVERLAY SCREEN: DÉFIS, COACH, QUÊTES & WISHLIST -->
+    <section id="screen-defis" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="overlay-window-head">
+          <h2>🎯 Mes Défis &amp; Objectifs</h2>
+        </div>
+
+        <div id="defis-coach-card" class="card defis-coach-card"></div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+          <h3 style="margin:0; font-size:1.08rem; font-weight:900;">⚡ Quêtes &amp; Coffres au trésor</h3>
+          <div id="defis-quests-list" class="quests-grid"></div>
+        </div>
+
+        <div id="defis-wishlist-wrap"></div>
+
+        <div id="defis-profile-strip" class="card defis-profile-strip">
+          <div id="defis-profile-meta" class="defis-profile-meta"></div>
+          <div class="defis-profile-actions">
+            <button id="defis-avatar-btn" type="button" class="btn btn-primary btn-sm">🦸‍♀️ Avatar &amp; Familiers</button>
+            <button id="defis-badges-btn" type="button" class="btn btn-warn btn-sm">🏆 Badges &amp; 33 Ceintures</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navigation principale">
       <button type="button" class="mbn-item active" data-mbn="map">
-        <span class="mbn-ico" aria-hidden="true">🗺️</span>
-        <span class="mbn-lbl">Carte</span>
+        <span class="mbn-ico" aria-hidden="true">🌍</span>
+        <span class="mbn-lbl">Voyages</span>
       </button>
-      <button type="button" class="mbn-item" data-mbn="parcours">
+      <button type="button" class="mbn-item" data-mbn="belts">
+        <span class="mbn-ico" aria-hidden="true">🥋</span>
+        <span class="mbn-lbl">Ceintures</span>
+      </button>
+      <button type="button" class="mbn-item" data-mbn="defis">
         <span class="mbn-ico" aria-hidden="true">🎯</span>
-        <span class="mbn-lbl">Parcours</span>
+        <span class="mbn-lbl">Défis</span>
         <span id="mbn-quests-dot" class="hud-dot hidden"></span>
       </button>
       <button type="button" class="mbn-item" data-mbn="lessons">
-        <span class="mbn-ico" aria-hidden="true">📜</span>
+        <span class="mbn-ico" aria-hidden="true">📖</span>
         <span class="mbn-lbl">Leçons</span>
       </button>
       <button type="button" class="mbn-item" data-mbn="house">
@@ -1095,7 +1138,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.6</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.7</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>

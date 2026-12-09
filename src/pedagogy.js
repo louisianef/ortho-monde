@@ -18,10 +18,10 @@ let pedSpeechMicroTimer = null;
 const pedFailedAudioPaths = new Set();
 
 const PED_PHONETIC_BRACKETS = {
-  "é": "son hé",
+  "é": "son é",
   "ié": "son yé",
-  "è": "son hè",
-  "ê": "son hè",
+  "è": "son è",
+  "ê": "son è",
   "s": "son sse",
   "z": "son zze",
   "f": "son ffe",
@@ -77,7 +77,7 @@ const PED_COMPOUND_HYPHEN_WORDS = new Set([
   "peux-tu", "peut-on", "as-tu", "vas-tu", "ont-ils", "penses-tu", "pourrais-tu",
   "veux-tu", "préfères-tu", "pars-tu", "es-tu", "sommes-nous", "avez-vous",
   "fais-tu", "dort-il", "dorment-ils", "joue-t-il", "jouent-ils", "arrête-t-il",
-  "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds"
+  "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds", "chat-bus"
 ]);
 
 function _pedNormSpaces(s) {
@@ -224,7 +224,41 @@ function _pedSpellSingleToken(seg, allShort) {
   if (allShort && seg.length <= 2) {
     return Array.from(low).map((ch) => PED_LETTER_SPOKEN[ch] || ch).join(", ");
   }
-  return seg.replace(/é/g, "e accent aigu").replace(/É/g, "E accent aigu");
+  return seg;
+}
+
+function _pedApplyOrderedPatterns(s, handlers) {
+  const out = [];
+  let pos = 0;
+  const n = s.length;
+  while (pos < n) {
+    let bestIdx = -1;
+    let bestMatch = null;
+    let bestEnd = -1;
+    let bestFn = null;
+    for (let idx = 0; idx < handlers.length; idx++) {
+      const rx = handlers[idx][0];
+      const fn = handlers[idx][1];
+      rx.lastIndex = pos;
+      const m = rx.exec(s);
+      if (m !== null) {
+        if (bestMatch === null || m.index < bestMatch.index || (m.index === bestMatch.index && idx < bestIdx)) {
+          bestIdx = idx;
+          bestMatch = m;
+          bestEnd = rx.lastIndex;
+          bestFn = fn;
+        }
+      }
+    }
+    if (bestMatch === null) {
+      out.push(s.slice(pos));
+      break;
+    }
+    out.push(s.slice(pos, bestMatch.index));
+    out.push(bestFn(bestMatch, out.join("")));
+    pos = bestEnd;
+  }
+  return out.join("");
 }
 
 function _pedConvertHyphenSpelling(match) {
@@ -261,47 +295,187 @@ function prepareFrenchForTts(text, opts = {}) {
   s = s.replace(/[✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]/g, " ");
   s = s.replace(/•••/g, "quelque chose");
 
-  // Convert phonetic brackets [é], [sion], etc. without duplicating "son"
-  s = s.replace(/(?:le\s+)?son\s+\[([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/gi, (_, p) => {
+  // Convert non-é/è/ê phonetic brackets without duplicating "son"
+  s = s.replace(/\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g, (_, rawDet, p) => {
+    const det = String(rawDet || "").trim().toLowerCase();
     const key = p.toLowerCase();
-    const mapped = PED_PHONETIC_BRACKETS[key];
-    return mapped ? `le ${mapped}` : `le son ${p}`;
+    const spoken = PED_PHONETIC_BRACKETS[key] || `son ${p}`;
+    if (det === "un" || det === "du" || det === "ce" || det === "au") {
+      return `${det} ${spoken}`;
+    }
+    return `le ${spoken}`;
   });
-  s = s.replace(/\[([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g, (_, p) => {
+  s = s.replace(/\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g, (_, p) => {
     const key = p.toLowerCase();
     return PED_PHONETIC_BRACKETS[key] || `son ${p}`;
   });
 
-  // Handle explicit accent descriptions + quoted character together (no stuttering)
-  let explainedAiguOnce = opts.skipExample ? true : false;
-  const aiguPhrase = () => {
-    if (!explainedAiguOnce) {
-      explainedAiguOnce = true;
-      return "e accent aigu, comme dans été";
+  let explainedAiguOnce = Boolean(opts && opts.skipExample);
+  let explainedGraveOnce = Boolean(opts && opts.skipExample);
+
+  const extractKeepPrefix = (accPre) => {
+    if (!accPre) return "";
+    let keep = "";
+    if (accPre.startsWith("un ")) keep += "un ";
+    const mPos = accPre.match(/sur\s+((?:(?:le|la|l')\s+)?(?:premier|second|deuxième|dernier)\s+)/);
+    if (mPos) {
+      keep += /^[Ll]'/.test(accPre) ? mPos[1] : ("sur " + mPos[1]);
     }
-    return "e accent aigu";
+    return keep;
   };
 
-  s = s.replace(/(?:un\s+|l')?accent\s+aigu\s+(?:sur\s+)?(?:le\s+)?«\s*É\s*»/gi, () => {
-    explainedAiguOnce = true;
-    return "E majuscule accent aigu, comme dans été";
-  });
-  s = s.replace(/(?:un\s+|l')?accent\s+aigu\s+(?:sur\s+)?(?:le\s+)?«\s*é\s*»/gi, () => aiguPhrase());
-  s = s.replace(/«\s*É\s*»\s*avec\s+accent\s+aigu/gi, () => {
-    explainedAiguOnce = true;
-    return "E majuscule accent aigu, comme dans été";
-  });
-  s = s.replace(/«\s*é\s*»\s*avec\s+accent\s+aigu/gi, () => aiguPhrase());
+  const extractKeepObligatoire = (accPre) => {
+    return (accPre && /obligatoire/i.test(accPre)) ? " obligatoire" : "";
+  };
 
-  s = s.replace(/(?:un\s+|l')?accent\s+grave\s+(?:sur\s+)?(?:le\s+)?«\s*è\s*»/gi, "e accent grave");
-  s = s.replace(/(?:un\s+|l')?accent\s+grave\s+(?:sur\s+)?(?:le\s+)?«\s*à\s*»/gi, "a accent grave");
-  s = s.replace(/(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*ê\s*»/gi, "e accent circonflexe");
-  s = s.replace(/(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*ô\s*»/gi, "o accent circonflexe");
-  s = s.replace(/(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*î\s*»/gi, "i accent circonflexe");
-  s = s.replace(/(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*û\s*»/gi, "u accent circonflexe");
-  s = s.replace(/(?:un\s+|le\s+)?tréma\s+(?:sur\s+)?(?:le\s+)?«\s*ï\s*»/gi, "i tréma");
-  s = s.replace(/(?:un\s+|le\s+)?tréma\s+(?:sur\s+)?(?:le\s+)?«\s*ë\s*»/gi, "e tréma");
-  s = s.replace(/(?:une\s+|la\s+)?cédille\s+(?:sous\s+)?(?:le\s+)?«\s*ç\s*»/gi, "c cédille");
+  // Left-to-right pass for É, é, [é], -é (strictly case-sensitive on É vs é)
+  const rxEQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*É\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
+  const rxEBare = /(^|[\s:(])É(?=$|[\s.,;:!?)])(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
+  const rxDeuxAigu = /([Dd](?:eux|EUX))\s+accents\s+aigus(?:\s+sur\s+(?:les\s+)?deux)?(?:\s*«\s*é\s*»)?(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu)?/g;
+  const rxLowerEQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*-?é\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
+  const rxEBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[é\]/g;
+  const rxESuffix = /(^|[\s«(])-é(?=$|[\s»).,;!?])/g;
+
+  const onEQuoted = (m, built) => {
+    const ctxParts = built.slice(-100).toLowerCase().split(/[.!?]/);
+    const ctx = ctxParts[ctxParts.length - 1] || "";
+    const base = ctx.includes("majuscule") ? "E accent aigu" : "E majuscule accent aigu";
+    const accPre = m[1] || "";
+    const keep = extractKeepPrefix(accPre);
+    const ob = extractKeepObligatoire(accPre);
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${keep}${base}${ob}, son é, comme dans fusée,`;
+    }
+    return `${keep}${base}${ob}`;
+  };
+
+  const onEBare = (m, built) => {
+    const pre = m[1] || "";
+    const ctxParts = (built + pre).slice(-100).toLowerCase().split(/[.!?]/);
+    const ctx = ctxParts[ctxParts.length - 1] || "";
+    const base = ctx.includes("majuscule") ? "E accent aigu" : "E majuscule accent aigu";
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${pre}${base}, son é, comme dans fusée,`;
+    }
+    return `${pre}${base}`;
+  };
+
+  const onDeuxAigu = (m) => {
+    const word = m[1] || "deux";
+    const head = word[0] === "D" ? "Deux accents aigus" : "deux accents aigus";
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${head}, son é, comme dans fusée,`;
+    }
+    return head;
+  };
+
+  const onLowerEQuoted = (m) => {
+    const accPre = m[1] || "";
+    const keep = extractKeepPrefix(accPre);
+    const ob = extractKeepObligatoire(accPre);
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${keep}e accent aigu${ob}, son é, comme dans fusée,`;
+    }
+    return `${keep}e accent aigu${ob}`;
+  };
+
+  const onEBracket = (m) => {
+    const full = m[0] || "";
+    const det = String(m[1] || "").trim().toLowerCase();
+    let prefix = "son ";
+    if (/son/i.test(full)) {
+      prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+    }
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${prefix}é, comme dans fusée,`;
+    }
+    return `${prefix}é`;
+  };
+
+  const onESuffix = (m) => {
+    const pre = m[1] || "";
+    if (!explainedAiguOnce) {
+      explainedAiguOnce = true;
+      return `${pre}e accent aigu, son é, comme dans fusée,`;
+    }
+    return `${pre}e accent aigu`;
+  };
+
+  s = _pedApplyOrderedPatterns(s, [
+    [rxEQuoted, onEQuoted],
+    [rxEBare, onEBare],
+    [rxDeuxAigu, onDeuxAigu],
+    [rxLowerEQuoted, onLowerEQuoted],
+    [rxEBracket, onEBracket],
+    [rxESuffix, onESuffix]
+  ]);
+
+  // Left-to-right pass for è, [è], [ê]
+  const rxEGraveQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Gg]rave(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*è\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Gg]rave|\s+[Aa]ccent\s+[Gg]rave)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+è(?:\s*,)?\s+comme\s+dans\s+flèche\s*\))?/g;
+  const rxEGraveBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[[èê]\]/g;
+
+  const onEGraveQuoted = (m) => {
+    const accPre = m[1] || "";
+    const keep = extractKeepPrefix(accPre);
+    const ob = extractKeepObligatoire(accPre);
+    if (!explainedGraveOnce) {
+      explainedGraveOnce = true;
+      return `${keep}e accent grave${ob}, son è, comme dans flèche,`;
+    }
+    return `${keep}e accent grave${ob}`;
+  };
+
+  const onEGraveBracket = (m) => {
+    const full = m[0] || "";
+    const det = String(m[1] || "").trim().toLowerCase();
+    let prefix = "son ";
+    if (/son/i.test(full)) {
+      prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+    }
+    if (!explainedGraveOnce) {
+      explainedGraveOnce = true;
+      return `${prefix}è, comme dans flèche,`;
+    }
+    return `${prefix}è`;
+  };
+
+  s = _pedApplyOrderedPatterns(s, [
+    [rxEGraveQuoted, onEGraveQuoted],
+    [rxEGraveBracket, onEGraveBracket]
+  ]);
+
+  // Remaining non-é/è accent descriptions (avoiding "accent ... accent ...")
+  const simpleAccRules = [
+    ["à", "(?:[Aa]ccent\\s+)?[Gg]rave", "a accent grave"],
+    ["ê", "[Aa]ccent\\s+[Cc]irconflexe", "e accent circonflexe"],
+    ["â", "[Aa]ccent\\s+[Cc]irconflexe", "a accent circonflexe"],
+    ["ô", "[Aa]ccent\\s+[Cc]irconflexe", "o accent circonflexe"],
+    ["î", "[Aa]ccent\\s+[Cc]irconflexe", "i accent circonflexe"],
+    ["û", "[Aa]ccent\\s+[Cc]irconflexe", "u accent circonflexe"],
+    ["ï", "[Tt]réma", "i tréma"],
+    ["ë", "[Tt]réma", "e tréma"],
+    ["ç", "[Cc]édille", "c cédille"]
+  ];
+  for (let idx = 0; idx < simpleAccRules.length; idx++) {
+    const ch = simpleAccRules[idx][0];
+    const label = simpleAccRules[idx][1];
+    const spoken = simpleAccRules[idx][2];
+    const rx = new RegExp(
+      `((?:[Uu]ne?\\s+|[Ll]a\\s+|[Ll]')?${label}(?:\\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\\s+(?:[Ss]ur|[Ss]ous)(?:\\s+(?:le|la|l'))?(?:\\s+(?:premier|second|deuxième|dernier))?)?\\s+)?«\\s*${ch}\\s*»(?:\\s+avec\\s+(?:une?\\s+|la\\s+|le\\s+|l')?${label}|\\s+${label})?`,
+      "g"
+    );
+    s = s.replace(rx, (_, accPre) => {
+      const keep = extractKeepPrefix(accPre || "");
+      const ob = extractKeepObligatoire(accPre || "");
+      return `${keep}${spoken}${ob}`;
+    });
+  }
+
   s = s.replace(/«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ-]+)\s*»/g, (m) => _pedConvertHyphenSpelling(m));
   s = s.replace(/«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)-\s*»/g, "$1");
 
@@ -309,25 +483,6 @@ function prepareFrenchForTts(text, opts = {}) {
   s = s.replace(/«\s*ées\s*»/g, "e accent aigu, e, s");
   s = s.replace(/«\s*ée\s*»/g, "e accent aigu, e");
   s = s.replace(/«\s*és\s*»/g, "e accent aigu, s");
-  s = s.replace(/«\s*-?é\s*»/g, () => aiguPhrase());
-  s = s.replace(/«\s*É\s*»/g, () => {
-    if (!explainedAiguOnce) {
-      explainedAiguOnce = true;
-      return "E majuscule accent aigu, comme dans été";
-    }
-    return "E majuscule accent aigu";
-  });
-  s = s.replace(/«\s*è\s*»/g, "e accent grave");
-  s = s.replace(/«\s*ê\s*»/g, "e accent circonflexe");
-  s = s.replace(/«\s*ë\s*»/g, "e tréma");
-  s = s.replace(/«\s*ï\s*»/g, "i tréma");
-  s = s.replace(/«\s*î\s*»/g, "i accent circonflexe");
-  s = s.replace(/«\s*ô\s*»/g, "o accent circonflexe");
-  s = s.replace(/«\s*à\s*»/g, "a accent grave");
-  s = s.replace(/«\s*â\s*»/g, "a accent circonflexe");
-  s = s.replace(/«\s*ù\s*»/g, "u accent grave");
-  s = s.replace(/«\s*û\s*»/g, "u accent circonflexe");
-  s = s.replace(/«\s*ç\s*»/g, "c cédille");
   s = s.replace(/«\s*œ\s*»/g, "o et e collés");
   s = s.replace(/«\s*-([aei])\s*»/gi, "$1");
 
@@ -344,11 +499,10 @@ function prepareFrenchForTts(text, opts = {}) {
   // Hyphenated letter-by-letter or chunk spellings outside quotes (Unicode boundaries)
   s = s.replace(/(^|[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,6}(?:-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,8}){1,12})(?=[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]|$)/g, (_, pre, tok) => pre + _pedConvertHyphenSpelling(tok));
 
-  // Grammatical/conjugation suffix markers (-er, -é, -ait, -aient, -ent, -ons, -ez, etc.)
+  // Grammatical/conjugation suffix markers (-er, -ait, -aient, -ent, -ons, -ez, etc.)
   s = s.replace(/(^|[\s«(])-ées(?=$|[\s»).,;!?])/g, "$1e accent aigu, e, s");
   s = s.replace(/(^|[\s«(])-ée(?=$|[\s»).,;!?])/g, "$1e accent aigu, e");
   s = s.replace(/(^|[\s«(])-és(?=$|[\s»).,;!?])/g, "$1e accent aigu, s");
-  s = s.replace(/(^|[\s«(])-é(?=$|[\s»).,;!?])/g, (_, pre) => pre + aiguPhrase());
   s = s.replace(/(^|[\s«(])-er(?=$|[\s»).,;!?])/g, "$1e r");
   s = s.replace(/(^|[\s«(])-ir(?=$|[\s»).,;!?])/g, "$1i r");
   s = s.replace(/(^|[\s«(])-re(?=$|[\s»).,;!?])/g, "$1r e");
@@ -380,6 +534,7 @@ function prepareFrenchForTts(text, opts = {}) {
 
   // Quoted multi-letter spellings & single quoted letters
   s = s.replace(/en\s+3\s+lettres\s+«\s*eau\s*»/gi, "en 3 lettres e, a, u");
+  s = s.replace(/«\s*y\s*»\s+[Gg]rec/g, "i grec");
   s = s.replace(/«\s*([a-zA-Z])\s*»/g, (_, ch) => {
     const low = ch.toLowerCase();
     if (low === "y") return "i grec";
@@ -416,11 +571,13 @@ function prepareFrenchForTts(text, opts = {}) {
   s = s.replace(/\s*\)/g, ", ");
   s = s.replace(/\s*:\s*/g, " : ");
   s = s.replace(/\s*,\s*,+/g, ",");
-  s = s.replace(/([.!?:])\s*,+\s*/g, "$1 ");
+  s = s.replace(/([.!?:;])\s*,+\s*/g, "$1 ");
   s = s.replace(/^\s*,\s*/, "");
   s = s.replace(/\s+([,.;:!?])/g, "$1");
+  s = s.replace(/\bson\s+son\b/gi, "son");
+  s = s.replace(/\bi\s+grec\s+grec\b/gi, "i grec");
   s = s.replace(/\s{2,}/g, " ").trim();
-  s = s.replace(/,+\s*([.!?]|$)/g, "$1");
+  s = s.replace(/,+\s*([.!?;:]|$)/g, "$1");
   return s;
 }
 

@@ -29,7 +29,7 @@
             "C",
             "ch"
           ],
-          "tip": "Nom de pays : majuscule obligatoire « C », puis « ch » et « ine » sans double n.",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « C », puis « ch » et « ine » avec un seul « n ».",
           "clue": "Grand pays d'Asie où se trouve la plus longue muraille du monde.",
           "sentence": "Les anciens empereurs ont bâti cette immense fortification en ___.",
           "distractors": [
@@ -565,7 +565,7 @@
             "N",
             "d"
           ],
-          "tip": "Point cardinal employé seul : majuscule « N » et « d » muet à la fin (comme « nordique »).",
+          "tip": "C'est un point cardinal employé seul, il prend donc une majuscule avec un « N », et un « d » muet à la fin comme dans « nordique ».",
           "clue": "Point cardinal situé vers le haut des cartes géographiques, à l'opposé du sud.",
           "sentence": "Le monument protégeait les provinces situées dans le ___ du territoire.",
           "distractors": [
@@ -1307,7 +1307,7 @@
             "ss",
             "ie"
           ],
-          "tip": "Nom de pays : majuscule « R », double « ss » entre les voyelles et « ie » final.",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « R », puis deux « ss » entre les voyelles et « ie » à la fin.",
           "clue": "Immense pays d'Europe et du nord de l'Asie d'où vient ce conte traditionnel.",
           "sentence": "Les contes de fées et de tsars sont très populaires en ___.",
           "distractors": [
@@ -2718,7 +2718,7 @@
             "I",
             "in"
           ],
-          "tip": "Nom de pays : majuscule obligatoire « I » et son [in] écrit « In » sans « h » ni « e » final double.",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « I », et le son [in] s'écrit « I-n » sans « h », suivi de « d-e ».",
           "clue": "Grand pays d'Asie du Sud célèbre pour le Gange et ses palais de marbre.",
           "sentence": "Ce mausolée blanc attire des voyageurs du monde entier en ___.",
           "distractors": [
@@ -2750,7 +2750,7 @@
             "s",
             "ie"
           ],
-          "tip": "Nom de continent : majuscule « A », un SEUL « s » (son [z]) et « ie » final.",
+          "tip": "C'est un nom de continent, il commence donc par une majuscule avec un « A », suivi d'un seul « s » pour faire le son [z], et « ie » à la fin.",
           "clue": "Le plus vaste et le plus peuplé de tous les continents de la planète.",
           "sentence": "Situé au sud de l'___, ce jardin impérial rayonne au soleil.",
           "distractors": [
@@ -4061,7 +4061,7 @@
             "s",
             "ie"
           ],
-          "tip": "Nom de pays : majuscule « I », accent aigu « é », un SEUL « s » (son [z]) et « ie » final.",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « I », puis un « é » avec l'accent aigu, un seul « s » pour faire le son [z], et « ie » à la fin.",
           "clue": "Grand archipel d'îles d'Asie du Sud-Est réputé pour son théâtre d'ombres.",
           "sentence": "Ce spectacle ancestral illumine les villages d'___ depuis des siècles.",
           "distractors": [
@@ -5429,7 +5429,7 @@
             "J",
             "on"
           ],
-          "tip": "Nom de pays : majuscule « J » et « on » à la fin sans « s » ni « d ».",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « J », et il se termine par « on » sans « s » ni « d » à la fin.",
           "clue": "Pays insulaire d'Asie de l'Est surnommé l'empire du Soleil-Levant.",
           "sentence": "Ce film d'animation merveilleux se déroule dans la campagne du ___.",
           "distractors": [
@@ -5458,7 +5458,7 @@
           "traps": [
             "ill"
           ],
-          "tip": "Son [y] écrit « ill » entre « i » et « e » : « fi-lle » (attention : pas de accent) !",
+          "tip": "Son [y] écrit « ill » entre « i » et « e » : « fi-lle » (attention : pas d'accent) !",
           "clue": "Enfant de sexe féminin (et grand sœur dans le conte).",
           "sentence": "La jeune ___ découvre d'étranges créatures minuscules dans la maison.",
           "distractors": [
@@ -6889,7 +6889,7 @@
             "D",
             "ï"
           ],
-          "tip": "Nom propre : commence par une majuscule « D » et porte un tréma sur le « ï » pour bien séparer le a du i.",
+          "tip": "C'est un nom de ville, il commence donc par une majuscule avec un « D », et il prend un « ï » avec un tréma pour bien séparer le « a » du « i ».",
           "clue": "Grande ville célèbre des Émirats arabes unis.",
           "sentence": "La plus haute tour du monde se dresse à ___.",
           "distractors": [
@@ -8182,7 +8182,7 @@
           "traps": [
             "M"
           ],
-          "tip": "Nom de pays : majuscule obligatoire au « M » et « i » simple à la fin.",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « M », et il se termine simplement par un « i ».",
           "clue": "Pays d'Afrique de l'Ouest où vivent les Dogons.",
           "sentence": "Ce masque traditionnel provient du ___.",
           "distractors": [
@@ -9627,7 +9627,7 @@
             "M",
             "c"
           ],
-          "tip": "Nom de pays : majuscule « M » et se termine par un « c » (comme « marocain »).",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « M », et il se termine par la lettre « c » comme dans « marocain ».",
           "clue": "Pays d'Afrique du Nord où se trouve la ville de Fès.",
           "sentence": "Ce magnifique palais est situé au ___.",
           "distractors": [
@@ -10947,7 +10947,7 @@
             "S",
             "é"
           ],
-          "tip": "Nom de pays : majuscule « S » et DEUX accents aigus sur les deux « é » (« S-é-n-é-gal ») !",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule avec un « S », et il prend deux fois le « é » avec l'accent aigu : « S-é-n-é-gal » !",
           "clue": "Pays d'Afrique de l'Ouest dont la capitale est Dakar.",
           "sentence": "La tradition des griots est très vivante au ___.",
           "distractors": [
@@ -10978,7 +10978,7 @@
             "A",
             "qu"
           ],
-          "tip": "Nom de continent : majuscule « A » et « qu » devant le « e » final.",
+          "tip": "C'est un nom de continent, il commence donc par une majuscule avec un « A », et le son [k] s'écrit « qu » devant le « e » final.",
           "clue": "Grand continent où se trouvent le Sénégal, le Mali, le Maroc et l'Égypte.",
           "sentence": "Les conteurs voyagent à travers toute l'___ de l'Ouest.",
           "distractors": [
@@ -12318,7 +12318,7 @@
             "y",
             "pt"
           ],
-          "tip": "Nom de pays : majuscule « É » avec accent aigu, un « y » au milieu et « pt » avant le « e » final !",
+          "tip": "C'est un nom de pays, il commence donc par une majuscule : un « É » avec l'accent aigu (le son é comme dans fusée), puis un « y » au milieu et « pt » avant le « e » final !",
           "clue": "Ancien pays des pharaons et du Nil en Afrique du Nord.",
           "sentence": "Les grandes pyramides se trouvent en ___.",
           "distractors": [

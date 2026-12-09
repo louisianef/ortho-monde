@@ -51,10 +51,10 @@ GEMINI_STYLES = {
 }
 
 PED_PHONETIC_BRACKETS = {
-    "é": "son hé",
+    "é": "son é",
     "ié": "son yé",
-    "è": "son hè",
-    "ê": "son hè",
+    "è": "son è",
+    "ê": "son è",
     "s": "son sse",
     "z": "son zze",
     "f": "son ffe",
@@ -137,7 +137,31 @@ def _spell_single_token(seg: str, all_short: bool) -> str:
         return f"{PED_LETTER_SPOKEN.get(low[0], seg[0])}, {PED_LETTER_SPOKEN.get(low[1], seg[1])}"
     if all_short and len(seg) <= 2:
         return ", ".join(PED_LETTER_SPOKEN.get(ch, ch) for ch in low)
-    return seg.replace("é", "e accent aigu").replace("É", "E accent aigu")
+    return seg
+
+
+def _apply_ordered_patterns(s: str, handlers: list[tuple[re.Pattern[str], object]]) -> str:
+    out: list[str] = []
+    pos = 0
+    n = len(s)
+    while pos < n:
+        best_idx = -1
+        best_m = None
+        best_fn = None
+        for idx, (rx, fn) in enumerate(handlers):
+            m = rx.search(s, pos)
+            if m is not None:
+                if best_m is None or m.start() < best_m.start() or (m.start() == best_m.start() and idx < best_idx):
+                    best_idx = idx
+                    best_m = m
+                    best_fn = fn
+        if best_m is None:
+            out.append(s[pos:])
+            break
+        out.append(s[pos:best_m.start()])
+        out.append(best_fn(best_m, "".join(out)))
+        pos = best_m.end()
+    return "".join(out)
 
 
 def _convert_hyphen_spelling(raw_match: str) -> str:
@@ -169,41 +193,205 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]", " ", s)
     s = s.replace("•••", "quelque chose")
 
-    def repl_son_bracket(m: re.Match[str]) -> str:
-        key = m.group(1).lower()
-        return f"le {PED_PHONETIC_BRACKETS[key]}" if key in PED_PHONETIC_BRACKETS else f"le son {m.group(1)}"
+    def repl_other_son_bracket(m: re.Match[str]) -> str:
+        det = (m.group(1) or "").strip().lower()
+        raw = m.group(2)
+        key = raw.lower()
+        spoken = PED_PHONETIC_BRACKETS.get(key, f"son {raw}")
+        if det in ("un", "du", "ce", "au"):
+            return f"{det} {spoken}"
+        return f"le {spoken}"
 
-    s = re.sub(r"(?:le\s+)?son\s+\[([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]", repl_son_bracket, s, flags=re.I)
-    s = re.sub(r"\[([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]", lambda m: PED_PHONETIC_BRACKETS.get(m.group(1).lower(), f"son {m.group(1)}"), s)
+    s = re.sub(
+        r"\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
+        repl_other_son_bracket,
+        s,
+    )
+    s = re.sub(
+        r"\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
+        lambda m: PED_PHONETIC_BRACKETS.get(m.group(1).lower(), f"son {m.group(1)}"),
+        s,
+    )
 
-    explained = skip_example
+    explained_aigu = skip_example
+    explained_grave = skip_example
 
-    def aigu_phrase() -> str:
-        nonlocal explained
-        if not explained:
-            explained = True
-            return "e accent aigu, comme dans été"
-        return "e accent aigu"
+    def extract_keep_prefix(acc_pre: str) -> str:
+        if not acc_pre:
+            return ""
+        keep = ""
+        if acc_pre.startswith("un "):
+            keep += "un "
+        m_pos = re.search(r"sur\s+((?:(?:le|la|l')\s+)?(?:premier|second|deuxième|dernier)\s+)", acc_pre)
+        if m_pos:
+            if re.match(r"^[Ll]'", acc_pre):
+                keep += m_pos.group(1)
+            else:
+                keep += "sur " + m_pos.group(1)
+        return keep
 
-    def maj_aigu(_m: re.Match[str]) -> str:
-        nonlocal explained
-        explained = True
-        return "E majuscule accent aigu, comme dans été"
+    def extract_keep_obligatoire(acc_pre: str) -> str:
+        if acc_pre and re.search(r"obligatoire", acc_pre, re.I):
+            return " obligatoire"
+        return ""
 
-    s = re.sub(r"(?:un\s+|l')?accent\s+aigu\s+(?:sur\s+)?(?:le\s+)?«\s*É\s*»", maj_aigu, s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+aigu\s+(?:sur\s+)?(?:le\s+)?«\s*é\s*»", lambda _m: aigu_phrase(), s, flags=re.I)
-    s = re.sub(r"«\s*É\s*»\s*avec\s+accent\s+aigu", maj_aigu, s, flags=re.I)
-    s = re.sub(r"«\s*é\s*»\s*avec\s+accent\s+aigu", lambda _m: aigu_phrase(), s, flags=re.I)
+    # Left-to-right pass for É, é, [é], -é (strictly case-sensitive on É vs é)
+    rx_E_quoted = re.compile(
+        r"((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?"
+        r"«\s*É\s*»"
+        r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?"
+        r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?"
+    )
+    rx_E_bare = re.compile(
+        r"(^|[\s:(])É(?=$|[\s.,;:!?)])"
+        r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?"
+        r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?"
+    )
+    rx_deux_aigu = re.compile(
+        r"([Dd](?:eux|EUX))\s+accents\s+aigus(?:\s+sur\s+(?:les\s+)?deux)?(?:\s*«\s*é\s*»)?(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu)?"
+    )
+    rx_e_quoted = re.compile(
+        r"((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?"
+        r"«\s*-?é\s*»"
+        r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?"
+        r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?"
+    )
+    rx_e_bracket = re.compile(r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[é\]")
+    rx_e_suffix = re.compile(r"(^|[\s«(])-é(?=$|[\s»).,;!?])")
 
-    s = re.sub(r"(?:un\s+|l')?accent\s+grave\s+(?:sur\s+)?(?:le\s+)?«\s*è\s*»", "e accent grave", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+grave\s+(?:sur\s+)?(?:le\s+)?«\s*à\s*»", "a accent grave", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*ê\s*»", "e accent circonflexe", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*ô\s*»", "o accent circonflexe", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*î\s*»", "i accent circonflexe", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|l')?accent\s+circonflexe\s+(?:sur\s+)?(?:le\s+)?«\s*û\s*»", "u accent circonflexe", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|le\s+)?tréma\s+(?:sur\s+)?(?:le\s+)?«\s*ï\s*»", "i tréma", s, flags=re.I)
-    s = re.sub(r"(?:un\s+|le\s+)?tréma\s+(?:sur\s+)?(?:le\s+)?«\s*ë\s*»", "e tréma", s, flags=re.I)
-    s = re.sub(r"(?:une\s+|la\s+)?cédille\s+(?:sous\s+)?(?:le\s+)?«\s*ç\s*»", "c cédille", s, flags=re.I)
+    def on_E_quoted(m: re.Match[str], built: str) -> str:
+        nonlocal explained_aigu
+        ctx = re.split(r"[.!?]", built[-100:].lower())[-1]
+        base = "E accent aigu" if "majuscule" in ctx else "E majuscule accent aigu"
+        acc_pre = m.group(1) or ""
+        keep = extract_keep_prefix(acc_pre)
+        ob = extract_keep_obligatoire(acc_pre)
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{keep}{base}{ob}, son é, comme dans fusée,"
+        return f"{keep}{base}{ob}"
+
+    def on_E_bare(m: re.Match[str], built: str) -> str:
+        nonlocal explained_aigu
+        pre = m.group(1)
+        ctx = re.split(r"[.!?]", (built + pre)[-100:].lower())[-1]
+        base = "E accent aigu" if "majuscule" in ctx else "E majuscule accent aigu"
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{pre}{base}, son é, comme dans fusée,"
+        return f"{pre}{base}"
+
+    def on_deux_aigu(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_aigu
+        word = m.group(1)
+        head = "Deux accents aigus" if word[0] == "D" else "deux accents aigus"
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{head}, son é, comme dans fusée,"
+        return head
+
+    def on_e_quoted(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_aigu
+        acc_pre = m.group(1) or ""
+        keep = extract_keep_prefix(acc_pre)
+        ob = extract_keep_obligatoire(acc_pre)
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{keep}e accent aigu{ob}, son é, comme dans fusée,"
+        return f"{keep}e accent aigu{ob}"
+
+    def on_e_bracket(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_aigu
+        full = m.group(0)
+        det = (m.group(1) or "").strip().lower()
+        if "son" in full.lower():
+            prefix = f"{det} son " if det in ("un", "du", "ce", "au") else "le son "
+        else:
+            prefix = "son "
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{prefix}é, comme dans fusée,"
+        return f"{prefix}é"
+
+    def on_e_suffix(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_aigu
+        pre = m.group(1)
+        if not explained_aigu:
+            explained_aigu = True
+            return f"{pre}e accent aigu, son é, comme dans fusée,"
+        return f"{pre}e accent aigu"
+
+    s = _apply_ordered_patterns(s, [
+        (rx_E_quoted, on_E_quoted),
+        (rx_E_bare, on_E_bare),
+        (rx_deux_aigu, on_deux_aigu),
+        (rx_e_quoted, on_e_quoted),
+        (rx_e_bracket, on_e_bracket),
+        (rx_e_suffix, on_e_suffix),
+    ])
+
+    # Left-to-right pass for è, [è], [ê]
+    rx_egrave_quoted = re.compile(
+        r"((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Gg]rave(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?"
+        r"«\s*è\s*»"
+        r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Gg]rave|\s+[Aa]ccent\s+[Gg]rave)?"
+        r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+è(?:\s*,)?\s+comme\s+dans\s+flèche\s*\))?"
+    )
+    rx_egrave_bracket = re.compile(r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[[èê]\]")
+
+    def on_egrave_quoted(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_grave
+        acc_pre = m.group(1) or ""
+        keep = extract_keep_prefix(acc_pre)
+        ob = extract_keep_obligatoire(acc_pre)
+        if not explained_grave:
+            explained_grave = True
+            return f"{keep}e accent grave{ob}, son è, comme dans flèche,"
+        return f"{keep}e accent grave{ob}"
+
+    def on_egrave_bracket(m: re.Match[str], _built: str) -> str:
+        nonlocal explained_grave
+        full = m.group(0)
+        det = (m.group(1) or "").strip().lower()
+        if "son" in full.lower():
+            prefix = f"{det} son " if det in ("un", "du", "ce", "au") else "le son "
+        else:
+            prefix = "son "
+        if not explained_grave:
+            explained_grave = True
+            return f"{prefix}è, comme dans flèche,"
+        return f"{prefix}è"
+
+    s = _apply_ordered_patterns(s, [
+        (rx_egrave_quoted, on_egrave_quoted),
+        (rx_egrave_bracket, on_egrave_bracket),
+    ])
+
+    def make_simple_acc_repl(spoken: str):
+        def _repl(m: re.Match[str]) -> str:
+            acc_pre = m.group(1) or ""
+            keep = extract_keep_prefix(acc_pre)
+            ob = extract_keep_obligatoire(acc_pre)
+            return f"{keep}{spoken}{ob}"
+        return _repl
+
+    for ch, label, spoken in [
+        ("à", r"(?:[Aa]ccent\s+)?[Gg]rave", "a accent grave"),
+        ("ê", r"[Aa]ccent\s+[Cc]irconflexe", "e accent circonflexe"),
+        ("â", r"[Aa]ccent\s+[Cc]irconflexe", "a accent circonflexe"),
+        ("ô", r"[Aa]ccent\s+[Cc]irconflexe", "o accent circonflexe"),
+        ("î", r"[Aa]ccent\s+[Cc]irconflexe", "i accent circonflexe"),
+        ("û", r"[Aa]ccent\s+[Cc]irconflexe", "u accent circonflexe"),
+        ("ï", r"[Tt]réma", "i tréma"),
+        ("ë", r"[Tt]réma", "e tréma"),
+        ("ç", r"[Cc]édille", "c cédille"),
+    ]:
+        pat = (
+            rf"((?:[Uu]ne?\s+|[Ll]a\s+|[Ll]')?{label}(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+(?:[Ss]ur|[Ss]ous)(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?"
+            rf"«\s*{ch}\s*»"
+            rf"(?:\s+avec\s+(?:une?\s+|la\s+|le\s+|l')?{label}|\s+{label})?"
+        )
+        s = re.sub(pat, make_simple_acc_repl(spoken), s)
 
     s = re.sub(r"«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ-]+)\s*»", lambda m: _convert_hyphen_spelling(m.group(0)), s)
     s = re.sub(r"«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)-\s*»", r"\1", s)
@@ -211,10 +399,7 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"«\s*ées\s*»", "e accent aigu, e, s", s)
     s = re.sub(r"«\s*ée\s*»", "e accent aigu, e", s)
     s = re.sub(r"«\s*és\s*»", "e accent aigu, s", s)
-    s = re.sub(r"«\s*-?é\s*»", lambda _m: aigu_phrase(), s)
-    s = re.sub(r"«\s*É\s*»", maj_aigu, s)
-    for k, spoken in [("è", "e accent grave"), ("ê", "e accent circonflexe"), ("ë", "e tréma"), ("ï", "i tréma"), ("î", "i accent circonflexe"), ("ô", "o accent circonflexe"), ("à", "a accent grave"), ("â", "a accent circonflexe"), ("ù", "u accent grave"), ("û", "u accent circonflexe"), ("ç", "c cédille"), ("œ", "o et e collés")]:
-        s = re.sub(rf"«\s*{k}\s*»", spoken, s)
+    s = re.sub(r"«\s*œ\s*»", "o et e collés", s)
 
     def repl_double(m: re.Match[str]) -> str:
         low = m.group(1).lower()
@@ -232,7 +417,6 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"(^|[\s«(])-ées(?=$|[\s»).,;!?])", r"\1e accent aigu, e, s", s)
     s = re.sub(r"(^|[\s«(])-ée(?=$|[\s»).,;!?])", r"\1e accent aigu, e", s)
     s = re.sub(r"(^|[\s«(])-és(?=$|[\s»).,;!?])", r"\1e accent aigu, s", s)
-    s = re.sub(r"(^|[\s«(])-é(?=$|[\s»).,;!?])", lambda m: m.group(1) + aigu_phrase(), s)
     for suf, rep in [
         ("-er", "e r"), ("-ir", "i r"), ("-re", "r e"), ("-ger", "g e r"), ("-cer", "c e r"),
         ("-ier", "i e r"), ("-dre", "d r e"), ("-aient", "a i e n t"), ("-ait", "a i t"),
@@ -247,6 +431,7 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"(^|[\s«(])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{2,})-(?=$|[\s»),.;!?])", r"\1\2", s)
 
     s = re.sub(r"en\s+3\s+lettres\s+«\s*eau\s*»", "en 3 lettres e, a, u", s, flags=re.I)
+    s = re.sub(r"«\s*y\s*»\s+[Gg]rec", "i grec", s)
 
     def repl_quoted_letter(m: re.Match[str]) -> str:
         low = m.group(1).lower()
@@ -290,11 +475,13 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"\s*\)", ", ", s)
     s = re.sub(r"\s*:\s*", " : ", s)
     s = re.sub(r"\s*,\s*,+", ",", s)
-    s = re.sub(r"([.!?:])\s*,+\s*", r"\1 ", s)
+    s = re.sub(r"([.!?:;])\s*,+\s*", r"\1 ", s)
     s = re.sub(r"^\s*,\s*", "", s)
     s = re.sub(r"\s+([,.;:!?])", r"\1", s)
+    s = re.sub(r"\bson\s+son\b", "son", s, flags=re.I)
+    s = re.sub(r"\bi\s+grec\s+grec\b", "i grec", s, flags=re.I)
     s = re.sub(r"\s{2,}", " ", s).strip()
-    s = re.sub(r",+\s*([.!?]|$)", r"\1", s)
+    s = re.sub(r",+\s*([.!?;:]|$)", r"\1", s)
     return s
 
 

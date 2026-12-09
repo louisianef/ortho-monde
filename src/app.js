@@ -514,6 +514,17 @@ function recordDailyActivity() {
   saveState();
 }
 
+function syncQuestsDot() {
+  const dq = state.dailyQuest || { target: 10, progress: 0, claimed: false };
+  const wq = state.weeklyQuest || { target: 5, progress: 0, claimed: false };
+  const canClaim = (!dq.claimed && (dq.progress || 0) >= (dq.target || 10)) ||
+    (!wq.claimed && (wq.progress || 0) >= (wq.target || 5));
+  const mbnDot = document.getElementById("mbn-quests-dot");
+  if (mbnDot) mbnDot.classList.toggle("hidden", !canClaim);
+  const hudDot = document.getElementById("hud-quests-dot");
+  if (hudDot) hudDot.classList.toggle("hidden", !canClaim);
+}
+
 function addQuestProgress(n = 1) {
   if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
     state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
@@ -523,6 +534,7 @@ function addQuestProgress(n = 1) {
   }
   recordDailyActivity();
   saveState();
+  syncQuestsDot();
 }
 
 function addWeeklySessionProgress(n = 1) {
@@ -535,12 +547,39 @@ function addWeeklySessionProgress(n = 1) {
   }
   recordDailyActivity();
   saveState();
+  syncQuestsDot();
 }
 
 let pendingChestReward = { coins: 50, gems: 1, trophyObj: null };
 let chestOpened = false;
 
 function openTreasureChest(title, desc, coins = 50, gems = 1, trophyObj = null) {
+  if (title === "daily") {
+    if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
+      state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
+    }
+    if (state.dailyQuest.claimed || (state.dailyQuest.progress || 0) < (state.dailyQuest.target || 10)) return;
+    state.dailyQuest.claimed = true;
+    addXp(25);
+    saveState();
+    title = "Quête du jour réussie ! 🎁";
+    desc = "Tu as rempli ton objectif quotidien ! Clique sur le coffre :";
+    coins = 60;
+    gems = 1;
+    trophyObj = null;
+  } else if (title === "weekly") {
+    const wk = currentWeekIso();
+    if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) return;
+    if (state.weeklyQuest.claimed || (state.weeklyQuest.progress || 0) < (state.weeklyQuest.target || 5)) return;
+    state.weeklyQuest.claimed = true;
+    addXp(50);
+    saveState();
+    title = "Défi de la semaine réussi ! 🏆";
+    desc = "5 sessions cette semaine, quelle régularité ! Clique sur le coffre :";
+    coins = 90;
+    gems = 2;
+    trophyObj = null;
+  }
   pendingChestReward = { coins, gems, trophyObj };
   chestOpened = false;
   document.getElementById("chest-title").textContent = title;
@@ -550,6 +589,8 @@ function openTreasureChest(title, desc, coins = 50, gems = 1, trophyObj = null) 
   document.getElementById("chest-rewards").classList.add("hidden");
   document.getElementById("chest-rewards").innerHTML = "";
   document.getElementById("chest-close-btn").classList.add("hidden");
+  syncQuestsDot();
+  if (currentScreen === "screen-defis") renderDefisScreen();
   openModal("modal-chest");
 }
 
@@ -652,6 +693,7 @@ let currentScreen = "screen-map";
 let activeListId = null;
 let activeCat = "all";
 let isGlobalReviewMode = false;
+let subScreenOrigin = "screen-map";
 
 function updateBackButtonLabel() {
   const backBtn = document.getElementById("btn-back");
@@ -669,6 +711,8 @@ function updateBackButtonLabel() {
   } else if (currentScreen === "screen-lessons") {
     const detailPane = document.getElementById("lesson-detail-pane");
     backBtn.textContent = (detailPane && !detailPane.classList.contains("hidden")) ? "← Leçons" : "← Carte";
+  } else if ((currentScreen === "screen-dojo" || currentScreen === "screen-avatar") && subScreenOrigin === "screen-defis") {
+    backBtn.textContent = "← Défis";
   } else {
     backBtn.textContent = "← Carte";
   }
@@ -732,6 +776,57 @@ function scheduleExerciseAutoAdvance(screenId, toastText, delayMs, advanceFn, ca
   exerciseAutoAdvanceTimer = setTimeout(runOnce, Math.max(200, Number(delayMs) || 900));
 }
 
+function updateTopLocationPill(inHouse, questsOpen) {
+  const locPill = document.getElementById("top-loc-pill");
+  if (!locPill) return;
+  let txt = "🌍 Planisphère";
+
+  if (inHouse) {
+    txt = "🏡 Ma Maison";
+  } else if (currentScreen === "screen-defis" || questsOpen) {
+    txt = "🎯 Défis";
+  } else if (currentScreen === "screen-belt-map" || currentScreen === "screen-belt-play") {
+    const disc = typeof activeDiscipline !== "undefined" ? activeDiscipline : "grammaire";
+    const discName = disc === "homophones" ? "Homophones" : disc === "conjugaison" ? "Conjugaison" : "Grammaire";
+    txt = `🥋 ${discName}`;
+  } else if (currentScreen === "screen-lessons") {
+    const detailPane = document.getElementById("lesson-detail-pane");
+    const les = activeLessonId && detailPane && !detailPane.classList.contains("hidden") ? getLessonById(activeLessonId) : null;
+    txt = les ? `📖 ${les.code || les.id}` : "📖 Leçons";
+  } else if (currentScreen === "screen-avatar") {
+    txt = "🦸‍♀️ Avatar";
+  } else if (currentScreen === "screen-dojo") {
+    txt = "🏆 Badges";
+  } else if (currentScreen === "screen-dictees") {
+    txt = "📖 Dictées";
+  } else if (["screen-list", "screen-learn", "screen-quiz", "screen-scramble", "screen-dictation", "screen-results"].includes(currentScreen)) {
+    if (isGlobalReviewMode) {
+      txt = "🔁 Révision";
+    } else {
+      const l = activeListId ? getListById(activeListId) : null;
+      txt = l ? `📍 ${l.country || l.title}` : "📖 Dictée";
+    }
+  } else if (currentScreen === "screen-map") {
+    const selId = (typeof World25D !== "undefined" && typeof World25D.getSelectedDicteeId === "function")
+      ? World25D.getSelectedDicteeId()
+      : null;
+    if (selId) {
+      const l = getListById(selId);
+      txt = l ? `📍 ${l.country || l.title}` : "🌍 Planisphère";
+    } else {
+      const reg = (typeof World25D !== "undefined" && typeof World25D.getActiveRegion === "function")
+        ? World25D.getActiveRegion()
+        : "all";
+      if (reg === "asiaoceania") txt = "🏯 Asie & Océanie";
+      else if (reg === "euraf") txt = "🌍 Europe & Afrique";
+      else if (reg === "americas") txt = "🗽 Amériques";
+      else if (reg === "active") txt = "⏳ En cours";
+      else txt = "🌍 Planisphère";
+    }
+  }
+  locPill.textContent = txt;
+}
+
 function syncMobileNavState() {
   const questsOpen = Boolean(document.getElementById("modal-quests")?.classList.contains("open"));
   const inHouse = currentScreen === "screen-map" &&
@@ -743,13 +838,20 @@ function syncMobileNavState() {
   document.body.classList.toggle("is-in-house", inHouse);
   document.body.classList.toggle("has-back-btn", currentScreen !== "screen-map");
 
+  updateTopLocationPill(inHouse, questsOpen);
+  syncQuestsDot();
+
   const nav = document.getElementById("mobile-bottom-nav");
   if (!nav) return;
   let activeKey = "";
-  if (questsOpen) activeKey = "parcours";
-  else if (inHouse) activeKey = "house";
+  if (inHouse) activeKey = "house";
+  else if (currentScreen === "screen-defis" || questsOpen) activeKey = "defis";
+  else if (currentScreen === "screen-belt-map" || currentScreen === "screen-belt-play") activeKey = "belts";
   else if (currentScreen === "screen-lessons") activeKey = "lessons";
-  else if (currentScreen === "screen-map") activeKey = "map";
+  else if ([
+    "screen-map", "screen-dictees", "screen-list", "screen-learn",
+    "screen-quiz", "screen-scramble", "screen-dictation", "screen-results"
+  ].includes(currentScreen)) activeKey = "map";
 
   nav.querySelectorAll("[data-mbn]").forEach((btn) => {
     btn.classList.toggle("active", Boolean(activeKey && btn.dataset.mbn === activeKey));
@@ -809,18 +911,25 @@ function enterLandmark(id) {
     syncMobileNavState();
     return;
   }
-  if (typeof World25D !== "undefined" && typeof World25D.setPaused === "function") {
-    World25D.setPaused(true);
+  if (typeof World25D !== "undefined") {
+    if (typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house" && typeof World25D.setSceneMode === "function") {
+      World25D.setSceneMode("world");
+    }
+    if (typeof World25D.setPaused === "function") World25D.setPaused(true);
   }
-  if (id === "dictees") {
+  if (id === "defis") {
+    openDefisScreen();
+  } else if (id === "dictees") {
     renderDicteesHome();
     showScreen("screen-dictees");
   } else if (id === "homophones" || id === "conjugaison" || id === "grammaire") {
     openBeltMap(id);
   } else if (id === "avatar") {
+    if (currentScreen !== "screen-defis") subScreenOrigin = "screen-map";
     renderAvatarScreen();
     showScreen("screen-avatar");
   } else if (id === "dojo") {
+    if (currentScreen !== "screen-defis") subScreenOrigin = "screen-map";
     renderDojoScreen();
     showScreen("screen-dojo");
   } else if (id === "lessons") {
@@ -838,7 +947,10 @@ function handleBack() {
     } else {
       closeOverlayToWorld();
     }
-  } else if (["screen-belt-map", "screen-dictees", "screen-avatar", "screen-dojo"].includes(currentScreen)) {
+  } else if ((currentScreen === "screen-avatar" || currentScreen === "screen-dojo") && subScreenOrigin === "screen-defis") {
+    subScreenOrigin = "screen-map";
+    openDefisScreen();
+  } else if (["screen-belt-map", "screen-dictees", "screen-avatar", "screen-dojo", "screen-defis"].includes(currentScreen)) {
     closeOverlayToWorld();
   } else if (currentScreen === "screen-list") {
     renderDicteesHome();
@@ -1027,6 +1139,7 @@ function updateTopbar() {
   document.getElementById("top-av-mini").innerHTML = renderAvatarSvg(state.avatar, 36);
 
   updateSettingsTilesUI();
+  syncQuestsDot();
 }
 
 /* QUEST MAP HOME */
@@ -1034,6 +1147,191 @@ function renderQuestMap() {
   updateTopbar();
   if (typeof renderWorldMapHeroAndMap === "function") {
     renderWorldMapHeroAndMap();
+  }
+  syncQuestsDot();
+  if (currentScreen === "screen-defis") {
+    renderDefisScreen();
+  }
+}
+
+/* DEDICATED DÉFIS SCREEN (COACH + QUÊTES + WISHLIST + PROFIL) */
+function openDefisScreen() {
+  if (typeof stopSpeech === "function") stopSpeech();
+  if (typeof closeModal === "function") {
+    closeModal("modal-compass");
+    closeModal("modal-quests");
+  }
+  if (typeof World25D !== "undefined") {
+    if (typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house" && typeof World25D.setSceneMode === "function") {
+      World25D.setSceneMode("world");
+    }
+    if (typeof World25D.setPaused === "function") World25D.setPaused(true);
+  }
+  showScreen("screen-defis");
+  renderDefisScreen();
+}
+
+function renderDefisScreen() {
+  updateTopbar();
+  checkBadges();
+  syncQuestsDot();
+
+  const coachCard = document.getElementById("defis-coach-card");
+  if (coachCard) {
+    const act = typeof getNextPedagogicalAction === "function" ? getNextPedagogicalAction() : null;
+    const msg = (act && act.message) ? act.message : "Explore une dictée, une leçon ou une ceinture pour progresser !";
+    const subTitle = (act && act.title) ? act.title : "Ton objectif du moment";
+    coachCard.innerHTML = `
+      <div class="defis-coach-inner">
+        <div class="defis-coach-owl" aria-hidden="true">🦉</div>
+        <div class="defis-coach-body">
+          <div class="defis-coach-kicker">Conseil du Coach · ${escHtml(subTitle)}</div>
+          <div class="defis-coach-msg">${escHtml(msg)}</div>
+        </div>
+        <button type="button" class="btn btn-good js-defis-coach-go">▶ Y aller</button>
+      </div>
+    `;
+    const goBtn = coachCard.querySelector(".js-defis-coach-go");
+    if (goBtn) {
+      goBtn.addEventListener("click", () => {
+        sfx.tap();
+        if (typeof runNextPedagogicalAction === "function") {
+          runNextPedagogicalAction();
+        } else {
+          enterLandmark("dictees");
+        }
+      });
+    }
+  }
+
+  if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
+    state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
+  }
+  const wk = currentWeekIso();
+  if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) {
+    state.weeklyQuest = { weekKey: wk, target: 5, progress: 0, claimed: false };
+  }
+  const dq = state.dailyQuest;
+  const wq = state.weeklyQuest;
+  const dqTarget = Math.max(1, Number(dq.target || 10));
+  const wqTarget = Math.max(1, Number(wq.target || 5));
+  const dqProg = Math.min(dqTarget, Number(dq.progress || 0));
+  const wqProg = Math.min(wqTarget, Number(wq.progress || 0));
+  const dqPct = Math.round((dqProg / dqTarget) * 100);
+  const wqPct = Math.round((wqProg / wqTarget) * 100);
+  const dqReady = !dq.claimed && dqProg >= dqTarget;
+  const wqReady = !wq.claimed && wqProg >= wqTarget;
+
+  const questsBox = document.getElementById("defis-quests-list");
+  if (questsBox) {
+    questsBox.innerHTML = `
+      <div class="daily-quest-box defis-quest-card ${dqReady ? "is-claimable" : ""}">
+        <div class="defis-quest-head">
+          <div>
+            <strong style="font-size:0.98rem; color:#92400E;">⚡ Quête du jour</strong>
+            <div class="subtle-note">${dq.claimed ? "Coffre du jour récupéré ✅" : `${dqProg} / ${dqTarget} bonnes réponses`}</div>
+          </div>
+          ${dqReady
+            ? '<button type="button" class="btn btn-warn btn-sm js-defis-claim-daily">🎁 Ouvrir le coffre !</button>'
+            : (!dq.claimed ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${dqPct}%"></div></div>
+      </div>
+
+      <div class="weekly-quest-box defis-quest-card ${wqReady ? "is-claimable" : ""}">
+        <div class="defis-quest-head">
+          <div>
+            <strong style="font-size:0.98rem; color:#0369A1;">🗓️ Défi de la semaine</strong>
+            <div class="subtle-note">${wq.claimed ? "Grand coffre de la semaine ouvert ✅" : `${wqProg} / ${wqTarget} sessions terminées`}</div>
+          </div>
+          ${wqReady
+            ? '<button type="button" class="btn btn-warn btn-sm js-defis-claim-weekly">🎁 Ouvrir le coffre !</button>'
+            : (!wq.claimed ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
+        </div>
+        <div class="progress-bar"><div class="progress-fill weekly-fill" style="width:${wqPct}%"></div></div>
+      </div>
+    `;
+    const claimDailyBtn = questsBox.querySelector(".js-defis-claim-daily");
+    if (claimDailyBtn) {
+      claimDailyBtn.addEventListener("click", () => {
+        sfx.tap();
+        openTreasureChest("daily");
+      });
+    }
+    const claimWeeklyBtn = questsBox.querySelector(".js-defis-claim-weekly");
+    if (claimWeeklyBtn) {
+      claimWeeklyBtn.addEventListener("click", () => {
+        sfx.tap();
+        openTreasureChest("weekly");
+      });
+    }
+    questsBox.querySelectorAll(".js-defis-quest-go").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.tap();
+        if (typeof runNextPedagogicalAction === "function") {
+          runNextPedagogicalAction();
+        } else {
+          enterLandmark("dictees");
+        }
+      });
+    });
+  }
+
+  if (typeof renderWishlistBanner === "function") {
+    renderWishlistBanner("defis-wishlist-wrap");
+  }
+  const wishWrap = document.getElementById("defis-wishlist-wrap");
+  if (wishWrap && (!state.wishlistItemId || wishWrap.classList.contains("hidden"))) {
+    wishWrap.classList.remove("hidden");
+    wishWrap.innerHTML = `
+      <div class="wishlist-banner is-empty">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0; flex: 1 1 220px;">
+          <span style="font-size:1.65rem; line-height:1;">🏡</span>
+          <div style="min-width:0; flex:1;">
+            <strong style="display:block; font-size:0.95rem; color:var(--ink);">Objectif Ma Maison</strong>
+            <span class="subtle-note">Épingle un meuble ou une tenue en objectif ⭐ pour suivre tes économies !</span>
+          </div>
+        </div>
+        <div class="chips-row">
+          <button type="button" class="btn btn-soft btn-sm js-defis-wish-house">🏡 Ma Maison</button>
+          <button type="button" class="btn btn-soft btn-sm js-defis-wish-shop">🛍️ Boutique</button>
+        </div>
+      </div>
+    `;
+    const houseBtn = wishWrap.querySelector(".js-defis-wish-house");
+    if (houseBtn) houseBtn.addEventListener("click", () => { sfx.tap(); enterLandmark("house"); });
+    const shopBtn = wishWrap.querySelector(".js-defis-wish-shop");
+    if (shopBtn) shopBtn.addEventListener("click", () => {
+      sfx.tap();
+      subScreenOrigin = "screen-defis";
+      enterLandmark("avatar");
+    });
+  }
+
+  const profileMeta = document.getElementById("defis-profile-meta");
+  if (profileMeta) {
+    const lvlInfo = getHeroLevelInfo();
+    const earnedBelts = countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire");
+    const masteredWords = Object.keys(state.mastered || {}).length;
+    const dayStreak = (state.streakDays && state.streakDays.count) ? state.streakDays.count : 0;
+    profileMeta.innerHTML = `
+      <div class="defis-av-mini">${renderAvatarSvg(state.avatar, 64)}</div>
+      <div style="flex:1; min-width:190px; display:flex; flex-direction:column; gap:5px;">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <strong style="font-size:1.05rem; color:var(--ink);">${escHtml(state.heroName || "Exploratrice")}</strong>
+          <span class="rank-chip">${escHtml(getExplorerRank())}</span>
+        </div>
+        <div class="chips-row">
+          <span class="rank-chip level-chip">⭐ Niveau ${lvlInfo.level}</span>
+          <span class="rank-chip streak-chip">${dayStreak > 0 ? `🔥 ${dayStreak} jour${dayStreak > 1 ? "s" : ""}` : "🌱 1re journée"}</span>
+          <span class="subtle-note">⚡ Record : ${state.bestStreak || 0} • 🥋 ${earnedBelts}/33 • 📖 ${masteredWords} mots</span>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-meta"><span>Expérience</span><span>${lvlInfo.xpInLevel} / ${lvlInfo.xpForNext} XP</span></div>
+          <div class="progress-bar" style="height:9px;"><div class="progress-fill xp-fill" style="width:${lvlInfo.pct}%"></div></div>
+        </div>
+      </div>
+    `;
   }
 }
 
@@ -1110,19 +1408,23 @@ function openLessonsScreen(lessonId = null, domainFilter = null) {
     closeModal("modal-compass");
     closeModal("modal-quests");
   }
+  if (typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house" && typeof World25D.setSceneMode === "function") {
+    World25D.setSceneMode("world");
+  }
   if (domainFilter && ["all", "grammaire", "orthographe"].includes(domainFilter)) {
     activeLessonDomain = domainFilter;
   }
+  if (!lessonId) activeLessonId = null;
   showScreen("screen-lessons");
   if (lessonId) {
     openLessonDetail(lessonId);
   } else {
-    activeLessonId = null;
     const listPane = document.getElementById("lessons-list-pane");
     const detailPane = document.getElementById("lesson-detail-pane");
     if (listPane) listPane.classList.remove("hidden");
     if (detailPane) detailPane.classList.add("hidden");
     updateBackButtonLabel();
+    syncMobileNavState();
     renderLessonsScreen();
   }
 }
@@ -1388,6 +1690,7 @@ function openLessonDetail(lessonId) {
   if (listPane) listPane.classList.add("hidden");
   if (detailPane) detailPane.classList.remove("hidden");
   updateBackButtonLabel();
+  syncMobileNavState();
   const screenEl = document.getElementById("screen-lessons");
   if (screenEl) screenEl.scrollTop = 0;
 
@@ -1514,6 +1817,8 @@ function renderDicteesHome() {
       ? `🎉 Liste 100 % maîtrisée !`
       : `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep.label)}`;
 
+    const hasArt = Boolean(typeof ARTWORKS_DATA !== "undefined" && ARTWORKS_DATA && ARTWORKS_DATA[l.id]);
+    const countryPrefix = hasArt ? "" : `${escHtml(l.emoji || "🌍")} `;
     const card = document.createElement("div");
     card.className = `list-card theme-${l.theme || "custom"}`;
     card.innerHTML = `
@@ -1521,7 +1826,7 @@ function renderDicteesHome() {
       <div class="list-card-head" style="justify-content:space-between; align-items:flex-start;">
         <div style="min-width:0; flex:1;">
           <h3>${escHtml(l.title)}</h3>
-          <div class="list-country">${escHtml(l.emoji || "🌍")} ${escHtml(l.country || "Ma liste")} • ${meta.total} mots</div>
+          <div class="list-country">${countryPrefix}${escHtml(l.country || "Ma liste")} • ${meta.total} mots</div>
         </div>
         ${statusPill}
       </div>
@@ -2724,6 +3029,7 @@ function initApp() {
       if (typeof World25D !== "undefined" && typeof World25D.focusRegion === "function") {
         World25D.focusRegion(btn.dataset.region);
       }
+      syncMobileNavState();
     });
   });
   document.querySelectorAll("#mobile-bottom-nav [data-mbn]").forEach((btn) => {
@@ -2731,15 +3037,16 @@ function initApp() {
       sfx.tap();
       const target = btn.dataset.mbn;
       document.querySelectorAll(".modal-backdrop.open").forEach((m) => closeModal(m.id));
+      if (target !== "house" && typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house" && typeof World25D.setSceneMode === "function") {
+        World25D.setSceneMode("world");
+      }
       if (target === "map") {
-        if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
-          World25D.setSceneMode("world");
-        }
         closeOverlayToWorld();
-      } else if (target === "parcours") {
-        if (typeof switchParcoursTab === "function") switchParcoursTab("todo");
-        renderQuestMap();
-        openModal("modal-quests");
+      } else if (target === "belts") {
+        const disc = (typeof activeDiscipline !== "undefined" && activeDiscipline) ? activeDiscipline : "grammaire";
+        openBeltMap(disc);
+      } else if (target === "defis") {
+        openDefisScreen();
       } else if (target === "lessons") {
         openLessonsScreen();
       } else if (target === "house") {
@@ -2747,6 +3054,22 @@ function initApp() {
       }
     });
   });
+  const defisAvBtn = document.getElementById("defis-avatar-btn");
+  if (defisAvBtn) {
+    defisAvBtn.addEventListener("click", () => {
+      sfx.tap();
+      subScreenOrigin = "screen-defis";
+      enterLandmark("avatar");
+    });
+  }
+  const defisBadgesBtn = document.getElementById("defis-badges-btn");
+  if (defisBadgesBtn) {
+    defisBadgesBtn.addEventListener("click", () => {
+      sfx.tap();
+      subScreenOrigin = "screen-defis";
+      enterLandmark("dojo");
+    });
+  }
   const welcomeOverlay = document.getElementById("welcome-guide-overlay");
   const welcomeStartBtn = document.getElementById("btn-welcome-start");
   if (welcomeStartBtn) {
@@ -2829,20 +3152,10 @@ function initApp() {
 
   // Daily & Weekly Quest Claims
   document.getElementById("dq-claim-btn").addEventListener("click", () => {
-    if (state.dailyQuest.claimed || state.dailyQuest.progress < state.dailyQuest.target) return;
-    state.dailyQuest.claimed = true;
-    addXp(25);
-    saveState();
-    openTreasureChest("Quête du jour réussie ! 🎁", "Tu as rempli ton objectif quotidien ! Clique sur le coffre :", 60, 1);
+    openTreasureChest("daily");
   });
   document.getElementById("wq-claim-btn").addEventListener("click", () => {
-    const wk = currentWeekIso();
-    if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) return;
-    if (state.weeklyQuest.claimed || state.weeklyQuest.progress < state.weeklyQuest.target) return;
-    state.weeklyQuest.claimed = true;
-    addXp(50);
-    saveState();
-    openTreasureChest("Défi de la semaine réussi ! 🏆", "5 sessions cette semaine, quelle régularité ! Clique sur le coffre :", 90, 2);
+    openTreasureChest("weekly");
   });
 
   // Treasure Chest Modal
@@ -2874,12 +3187,17 @@ function initApp() {
       if (typeof renderHouseScreen === "function" && typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house") {
         renderHouseScreen();
       }
+    } else if (currentScreen === "screen-defis") {
+      renderDefisScreen();
+    } else if (currentScreen === "screen-dojo") {
+      renderDojoScreen();
     }
-    else if (currentScreen === "screen-dojo") renderDojoScreen();
   });
   document.getElementById("chest-close-btn").addEventListener("click", () => {
     closeModal("modal-chest");
+    syncQuestsDot();
     if (currentScreen === "screen-map") renderQuestMap();
+    else if (currentScreen === "screen-defis") renderDefisScreen();
     else if (currentScreen === "screen-dojo") renderDojoScreen();
   });
 
@@ -3129,7 +3447,7 @@ function initApp() {
   const getCurrentAppVersion = () => (
     typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
       ? APP_VERSION.trim()
-      : "1.0.6"
+      : "1.0.7"
   );
   const compareVersions = (a, b) => {
     const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
