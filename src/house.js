@@ -58,7 +58,7 @@ const ROOM_SLOT_ANCHORS = {
 };
 
 let activeHouseCat = "furniture";
-let houseUiMode = "visit"; // "visit" | "decorate" | "contemplate"
+let houseUiMode = "visit"; // "visit" | "decorate"
 let activeHouseSlotKey = null;
 let lastPlacedHouseSlot = null;
 
@@ -404,13 +404,16 @@ function getNextPedagogicalAction() {
     for (const b of (d.pack?.belts || [])) {
       const bp = st.beltsProgress?.[b.id];
       const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
-      if (bp && !bp.passed && (bp.trained || perf > 0 || bp.practiced)) {
+      if (bp && !bp.passed && (bp.lessonDone || bp.trained || perf > 0 || bp.practiced)) {
         const left = Math.max(1, 3 - perf);
+        const message = (bp.lessonDone && perf === 0 && !bp.trained)
+          ? `${d.label} • ${b.label} : leçon lue — place aux 3 cartes !`
+          : `${d.label} • ${b.label} : encore ${left} carte${left > 1 ? "s" : ""} sans faute !`;
         return {
           landmarkId: d.key,
           kind: "belt",
           title: `${d.label} • ${b.label}`,
-          message: `${d.label} • ${b.label} : encore ${left} carte${left > 1 ? "s" : ""} sans faute !`,
+          message,
           ctaLabel: "▶ Continuer",
           listId: null,
           beltId: b.id,
@@ -464,7 +467,7 @@ function getNextPedagogicalAction() {
   });
   const hasAnyBeltActivity = discs.some((d) => (d.pack?.belts || []).some((b) => {
     const bp = st.beltsProgress?.[b.id];
-    return bp && (bp.passed || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
+    return bp && (bp.passed || bp.lessonDone || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
   }));
   if (!hasAnyDicteeActivity && !hasAnyBeltActivity) {
     const firstList = lists.find((l) => l.id === "burj-khalifa") || lists[0] || null;
@@ -736,26 +739,31 @@ function renderParcoursModal() {
       const bp = state.beltsProgress?.[b.id];
       const perf = Math.min(3, bp?.perfectCards || (bp?.trainedPassed ? 3 : 0));
       const isPassed = Boolean(bp?.passed);
-      const isStarted = !isPassed && Boolean(bp && (bp.trained || perf > 0 || bp.practiced || bp.trainedPassed || bp.practicePassed));
+      const isStarted = !isPassed && Boolean(bp && (bp.lessonDone || bp.trained || perf > 0 || bp.practiced || bp.trainedPassed || bp.practicePassed));
       if (isStarted) {
         let sub = "";
         let pct = 15;
         let pillCls = "is-progress";
         let pillTxt = `⏳ En cours (${perf}/3)`;
         if (bp.practicePassed) {
-          sub = "Défi Pratique validé ! Il ne reste plus que l'Examen de ceinture 🥋.";
-          pct = 85;
+          sub = "Étape 4/4 • Défi Pratique validé ! Il ne reste plus que l'Examen de ceinture 🥋.";
+          pct = 88;
           pillCls = "is-ready";
           pillTxt = "🥋 Examen prêt !";
         } else if (perf >= 3 || bp.trainedPassed) {
-          sub = "Tes 3 cartes sont validées ! Réussis le Défi Pratique (8/10) pour ouvrir l'examen.";
-          pct = 60;
+          sub = "Étape 3/4 • 3 cartes validées ! Réussis le Défi Pratique (8/10) pour ouvrir l'examen.";
+          pct = 64;
           pillCls = "is-ready";
           pillTxt = "⚡ Défi prêt !";
+        } else if (bp.lessonDone && perf === 0 && !bp.trained) {
+          sub = "Étape 2/4 • Leçon lue ! Valide maintenant 3 cartes sans faute (5/5).";
+          pct = 20;
+          pillCls = "is-progress";
+          pillTxt = "🃏 3 cartes";
         } else {
           const left = Math.max(1, 3 - perf);
-          sub = `Étape 1/3 • Encore ${left} carte${left > 1 ? "s" : ""} sans faute (5/5), puis Défi et Examen.`;
-          pct = Math.max(12, Math.round((perf / 3) * 50));
+          sub = `Étape 2/4 • Encore ${left} carte${left > 1 ? "s" : ""} sans faute (5/5), puis Défi et Examen.`;
+          pct = Math.max(22, 18 + Math.round((perf / 3) * 40));
         }
         inProgressItems.push({
           title: `${d.short} • ${b.label}`,
@@ -772,9 +780,10 @@ function renderParcoursModal() {
         });
       } else if (!isPassed && !addedNextTodo) {
         addedNextTodo = true;
+        const objText = typeof getBeltObjectiveText === "function" ? getBeltObjectiveText(b) : (b.shortTitle || "Nouvelle ceinture");
         todoItems.push({
           title: `${d.short} • ${b.label}`,
-          sub: `${b.shortTitle || "Nouvelle ceinture"} — 3 cartes sans faute → Défi → Examen.`,
+          sub: `${objText} (Leçon → 3 cartes → Défi → Examen).`,
           pct: 0,
           pillCls: "is-new",
           pillTxt: "🆕 À commencer",
@@ -982,9 +991,13 @@ function renderWorldHudMeta() {
   const totalTrophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies.length : 23;
   const houseOwned = Object.keys(state.ownedHouseItems || {}).length;
 
-  const coachText = buildCoachAdviceText();
-  const hudCoach = document.getElementById("hud-coach-pill");
-  if (hudCoach) hudCoach.innerHTML = `<span>${escHtml(coachText)}</span> <span class="hud-coach-go">Y aller →</span>`;
+  const act = typeof getNextPedagogicalAction === "function" ? getNextPedagogicalAction() : null;
+  const petId = state.avatar?.pet;
+  const hasPet = petId && petId !== "pet-none";
+  const coachIconEl = document.getElementById("hud-coach-icon");
+  const coachTextEl = document.getElementById("hud-coach-text");
+  if (coachIconEl) coachIconEl.textContent = hasPet ? "🐾" : "🦉";
+  if (coachTextEl) coachTextEl.textContent = act ? act.message : buildCoachAdviceText();
 
   const wishMini = document.getElementById("hud-wishlist-mini");
   if (wishMini) {
@@ -1019,6 +1032,10 @@ function renderWorldHudMeta() {
   const canClaimQuest = (!dq.claimed && dq.progress >= dq.target) || (!wq.claimed && wq.progress >= wq.target);
   const qDot = document.getElementById("hud-quests-dot");
   if (qDot) qDot.classList.toggle("hidden", !canClaimQuest);
+  const mbnDot = document.getElementById("mbn-quests-dot");
+  if (mbnDot) mbnDot.classList.toggle("hidden", !canClaimQuest);
+
+  const coachText = buildCoachAdviceText();
 
   // Quests Modal content
   const avEl = document.getElementById("map-hero-avatar");
@@ -1868,12 +1885,12 @@ function bindHouseStageEvents(stageEl) {
 }
 
 function setHouseModeUi(mode) {
-  houseUiMode = ["visit", "decorate", "contemplate"].includes(mode) ? mode : "visit";
+  houseUiMode = mode === "decorate" ? "decorate" : "visit";
   const bar = document.getElementById("house-inspect-bar");
-  if (bar && houseUiMode === "contemplate") {
-    bar.innerHTML = "🌸 <strong>Mode Contemplation</strong> : admire ta maison et clique sur tes objets ou ton familier !";
-  } else if (bar && houseUiMode === "decorate") {
-    bar.innerHTML = "🛠️ <strong>Mode Décoration</strong> : clique sur une pastille bleue/verte ou choisis un meuble à droite !";
+  if (bar && houseUiMode === "decorate") {
+    bar.innerHTML = "<span>🛠️ <strong>Mode Décoration :</strong> touche une pastille ou choisis un meuble dans le catalogue.</span>";
+  } else if (bar) {
+    bar.innerHTML = "<span>🏡 <strong>Visite de ta Maison :</strong> touche un meuble, une porte ou ton familier pour interagir !</span>";
   }
   renderHouseScreen();
 }
@@ -1885,20 +1902,13 @@ function renderHouseScreen() {
 
   const btnVisit = document.getElementById("btn-house-mode-visit");
   const btnDeco = document.getElementById("btn-house-mode-decorate");
-  const btnCont = document.getElementById("btn-house-mode-contemplate");
   const drawerEl = document.getElementById("house-editor-drawer");
   const layoutBody = document.getElementById("house-layout-body");
 
   if (btnVisit) btnVisit.classList.toggle("active", houseUiMode === "visit");
   if (btnDeco) btnDeco.classList.toggle("active", houseUiMode === "decorate");
-  if (btnCont) btnCont.classList.toggle("active", houseUiMode === "contemplate");
   if (drawerEl) drawerEl.classList.toggle("hidden", houseUiMode !== "decorate");
   if (layoutBody) layoutBody.classList.toggle("is-decorating", houseUiMode === "decorate");
-
-  const barTop = document.querySelector(".house-bar-top");
-  const inspectBar = document.getElementById("house-inspect-bar");
-  if (inspectBar) inspectBar.classList.toggle("is-contemplate", houseUiMode === "contemplate");
-  if (barTop) barTop.classList.toggle("is-contemplate", houseUiMode === "contemplate");
 
   const stageEl = document.getElementById("house-25d-stage");
   if (stageEl) {
@@ -2167,7 +2177,7 @@ function rotateActiveHouseSlot() {
   const item = getHouseItem(roomSlots[targetSlot]);
   const bar = document.getElementById("house-inspect-bar");
   if (bar) {
-    bar.innerHTML = `🔄 <strong>${escHtml(item?.name || HOUSE_SLOT_LABELS[targetSlot] || targetSlot)}</strong> retourné(e) !`;
+    bar.innerHTML = `<span>🔄 <strong>${escHtml(item?.name || HOUSE_SLOT_LABELS[targetSlot] || targetSlot)}</strong> retourné(e) !</span>`;
   }
   renderHouseScreen();
 }
@@ -2184,6 +2194,7 @@ function initHouseModule() {
       }
       renderHouseBarVisibility();
       renderWorldHudMeta();
+      if (typeof syncMobileNavState === "function") syncMobileNavState();
     });
   }
 
@@ -2192,14 +2203,6 @@ function initHouseModule() {
 
   const decoBtn = document.getElementById("btn-house-mode-decorate");
   if (decoBtn) decoBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("decorate"); });
-
-  const contBtn = document.getElementById("btn-house-mode-contemplate");
-  if (contBtn) {
-    contBtn.addEventListener("click", () => {
-      sfx.tap();
-      setHouseModeUi(houseUiMode === "contemplate" ? "visit" : "contemplate");
-    });
-  }
 
   const rotateBtn = document.getElementById("btn-house-rotate");
   if (rotateBtn) rotateBtn.addEventListener("click", rotateActiveHouseSlot);

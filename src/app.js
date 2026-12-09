@@ -140,7 +140,8 @@ function defaultState() {
     completedLessons: {},
     openedLessons: {},
     unlockedBadges: {},
-    customLists: []
+    customLists: [],
+    coachCollapsed: false
   };
 }
 
@@ -170,6 +171,7 @@ function normalizeLoadedState(parsed) {
   const def = defaultState();
   const src = parsed && typeof parsed === "object" ? parsed : {};
   const merged = Object.assign({}, def, src);
+  merged.coachCollapsed = Boolean(src.coachCollapsed);
   merged.avatar = Object.assign({}, def.avatar, src.avatar || {});
 
   const mergedPets = {};
@@ -223,6 +225,7 @@ function normalizeLoadedState(parsed) {
     const bp = merged.beltsProgress[bid];
     if (!bp || typeof bp !== "object") return;
     if (bp.passed) {
+      bp.lessonDone = true;
       bp.trained = true;
       bp.trainedPassed = true;
       bp.practiced = true;
@@ -242,6 +245,10 @@ function normalizeLoadedState(parsed) {
     if (bp.practiceBestPct === undefined) bp.practiceBestPct = bp.passed ? (bp.bestPct || 80) : 0;
     if (bp.passed === undefined) bp.passed = false;
     if (bp.bestPct === undefined) bp.bestPct = 0;
+    if (bp.lessonDone === undefined) {
+      bp.lessonDone = Boolean(bp.passed || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
+    }
+    if (bp.manualUnlocked === undefined) bp.manualUnlocked = false;
   });
 
   if (!merged.dailyQuest || merged.dailyQuest.date !== todayIso()) {
@@ -660,6 +667,33 @@ function updateBackButtonLabel() {
   }
 }
 
+const EXERCISE_SCREENS = new Set([
+  "screen-learn", "screen-quiz", "screen-scramble", "screen-dictation", "screen-belt-play"
+]);
+
+function syncMobileNavState() {
+  const questsOpen = Boolean(document.getElementById("modal-quests")?.classList.contains("open"));
+  const inHouse = currentScreen === "screen-map" &&
+    typeof World25D !== "undefined" &&
+    typeof World25D.getSceneMode === "function" &&
+    World25D.getSceneMode() === "house";
+
+  document.body.classList.toggle("is-in-exercise", EXERCISE_SCREENS.has(currentScreen));
+  document.body.classList.toggle("has-back-btn", currentScreen !== "screen-map");
+
+  const nav = document.getElementById("mobile-bottom-nav");
+  if (!nav) return;
+  let activeKey = "";
+  if (questsOpen) activeKey = "parcours";
+  else if (inHouse) activeKey = "house";
+  else if (currentScreen === "screen-lessons") activeKey = "lessons";
+  else if (currentScreen === "screen-map") activeKey = "map";
+
+  nav.querySelectorAll("[data-mbn]").forEach((btn) => {
+    btn.classList.toggle("active", Boolean(activeKey && btn.dataset.mbn === activeKey));
+  });
+}
+
 function showScreen(id) {
   if (currentScreen !== id && typeof stopSpeech === "function") {
     stopSpeech();
@@ -678,19 +712,23 @@ function showScreen(id) {
   }
 
   updateBackButtonLabel();
+  syncMobileNavState();
 
   if (!isMap && el) el.scrollTop = 0;
 }
 
 function closeOverlayToWorld() {
   if (typeof stopSpeech === "function") stopSpeech();
-  renderQuestMap();
-  showScreen("screen-map");
   if (typeof World25D !== "undefined") {
+    if (typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house" && typeof World25D.setSceneMode === "function") {
+      World25D.setSceneMode("world");
+    }
     if (typeof World25D.refreshAvatarAndPet === "function") World25D.refreshAvatarAndPet();
     if (typeof World25D.refreshWorldState === "function") World25D.refreshWorldState();
     if (typeof World25D.setPaused === "function") World25D.setPaused(false);
   }
+  renderQuestMap();
+  showScreen("screen-map");
 }
 
 function enterLandmark(id) {
@@ -705,6 +743,7 @@ function enterLandmark(id) {
     if (typeof setHouseModeUi === "function") setHouseModeUi("visit");
     if (typeof renderHouseScreen === "function") renderHouseScreen();
     showScreen("screen-map");
+    syncMobileNavState();
     return;
   }
   if (typeof World25D !== "undefined" && typeof World25D.setPaused === "function") {
@@ -892,7 +931,7 @@ function updateSettingsTilesUI() {
     isFs,
     isFs ? "🗗" : "⛶",
     isFs ? "Quitter" : "Ouvrir",
-    isFs ? "Quitter le plein écran" : "Mode plein écran paysage"
+    isFs ? "Quitter le plein écran" : "Mode plein écran"
   );
   updateVoiceToggleUI();
 }
@@ -2403,8 +2442,14 @@ function finishSession(mode, score, total, maxCombo, recap) {
 }
 
 /* MODALS & BOOTSTRAP */
-function openModal(id) { document.getElementById(id).classList.add("open"); }
-function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+function openModal(id) {
+  document.getElementById(id).classList.add("open");
+  syncMobileNavState();
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+  syncMobileNavState();
+}
 
 function populateVoiceSelector() {
   const sel = document.getElementById("voice-select");
@@ -2458,16 +2503,45 @@ function initApp() {
     renderQuestMap();
     openModal("modal-quests");
   });
-  document.getElementById("hud-coach-pill").addEventListener("click", () => {
-    sfx.tap();
-    if (typeof runNextPedagogicalAction === "function") {
-      runNextPedagogicalAction();
-    } else if (typeof World25D !== "undefined" && typeof World25D.getRecommendedLandmarkId === "function" && typeof World25D.walkToLandmark === "function") {
-      World25D.walkToLandmark(World25D.getRecommendedLandmarkId());
-    } else {
-      renderQuestMap(); openModal("modal-quests");
-    }
-  });
+  const syncCoachCollapsedUI = () => {
+    const collapsed = Boolean(state.coachCollapsed);
+    const pill = document.getElementById("hud-coach-pill");
+    const fab = document.getElementById("hud-coach-toggle");
+    if (pill) pill.classList.toggle("hidden", collapsed);
+    if (fab) fab.classList.toggle("hidden", !collapsed);
+  };
+  const coachGoBtn = document.getElementById("hud-coach-go");
+  if (coachGoBtn) {
+    coachGoBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof runNextPedagogicalAction === "function") {
+        runNextPedagogicalAction();
+      } else if (typeof World25D !== "undefined" && typeof World25D.getRecommendedLandmarkId === "function" && typeof World25D.walkToLandmark === "function") {
+        World25D.walkToLandmark(World25D.getRecommendedLandmarkId());
+      } else {
+        renderQuestMap(); openModal("modal-quests");
+      }
+    });
+  }
+  const coachCloseBtn = document.getElementById("hud-coach-close");
+  if (coachCloseBtn) {
+    coachCloseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      sfx.tap();
+      state.coachCollapsed = true;
+      saveState();
+      syncCoachCollapsedUI();
+    });
+  }
+  const coachToggleBtn = document.getElementById("hud-coach-toggle");
+  if (coachToggleBtn) {
+    coachToggleBtn.addEventListener("click", () => {
+      sfx.tap();
+      state.coachCollapsed = false;
+      saveState();
+      syncCoachCollapsedUI();
+    });
+  }
   document.getElementById("hud-wishlist-mini").addEventListener("click", () => {
     sfx.tap();
     const wishIt = state.wishlistItemId && typeof getAnyCatalogItem === "function" ? getAnyCatalogItem(state.wishlistItemId) : null;
@@ -2481,13 +2555,56 @@ function initApp() {
   document.getElementById("btn-hud-compass").addEventListener("click", () => {
     sfx.tap(); renderQuestMap(); openModal("modal-compass");
   });
-  const dismissPortraitBtn = document.getElementById("btn-dismiss-portrait");
-  if (dismissPortraitBtn) {
-    dismissPortraitBtn.addEventListener("click", () => {
-      const overlay = document.getElementById("portrait-lock-overlay");
-      if (overlay) overlay.classList.add("dismissed");
+  const mapZoomInBtn = document.getElementById("map-zoom-in");
+  if (mapZoomInBtn) {
+    mapZoomInBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof World25D !== "undefined" && typeof World25D.zoomBy === "function") World25D.zoomBy(1.3);
     });
   }
+  const mapZoomOutBtn = document.getElementById("map-zoom-out");
+  if (mapZoomOutBtn) {
+    mapZoomOutBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof World25D !== "undefined" && typeof World25D.zoomBy === "function") World25D.zoomBy(1 / 1.3);
+    });
+  }
+  const mapZoomResetBtn = document.getElementById("map-zoom-reset");
+  if (mapZoomResetBtn) {
+    mapZoomResetBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof World25D !== "undefined" && typeof World25D.resetView === "function") World25D.resetView();
+    });
+  }
+  document.querySelectorAll("#map-region-bar [data-region]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof World25D !== "undefined" && typeof World25D.focusRegion === "function") {
+        World25D.focusRegion(btn.dataset.region);
+      }
+    });
+  });
+  document.querySelectorAll("#mobile-bottom-nav [data-mbn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.tap();
+      const target = btn.dataset.mbn;
+      document.querySelectorAll(".modal-backdrop.open").forEach((m) => closeModal(m.id));
+      if (target === "map") {
+        if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
+          World25D.setSceneMode("world");
+        }
+        closeOverlayToWorld();
+      } else if (target === "parcours") {
+        if (typeof switchParcoursTab === "function") switchParcoursTab("todo");
+        renderQuestMap();
+        openModal("modal-quests");
+      } else if (target === "lessons") {
+        openLessonsScreen();
+      } else if (target === "house") {
+        enterLandmark("house");
+      }
+    });
+  });
   const welcomeOverlay = document.getElementById("welcome-guide-overlay");
   const welcomeStartBtn = document.getElementById("btn-welcome-start");
   if (welcomeStartBtn) {
@@ -2509,11 +2626,7 @@ function initApp() {
         const req = document.documentElement.requestFullscreen
           ? document.documentElement.requestFullscreen()
           : Promise.reject();
-        Promise.resolve(req).then(() => {
-          if (screen.orientation && typeof screen.orientation.lock === "function") {
-            screen.orientation.lock("landscape").catch(() => {});
-          }
-        }).catch(() => {});
+        Promise.resolve(req).catch(() => {});
       } else if (typeof document.exitFullscreen === "function") {
         document.exitFullscreen().catch(() => {});
       }
@@ -2556,50 +2669,6 @@ function initApp() {
       sfx.tap();
       openLessonsScreen(lid);
     });
-  }
-
-  // 2.5D Virtual Joystick + Interact button
-  const joyBase = document.getElementById("hud-joystick-base");
-  const joyKnob = document.getElementById("hud-joystick-knob");
-  if (joyBase && joyKnob) {
-    let joyPointerId = null;
-    const updateJoy = (clientX, clientY) => {
-      const rect = joyBase.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const maxR = Math.max(24, rect.width * 0.36);
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const dist = Math.hypot(dx, dy);
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
-      }
-      joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
-      if (typeof World25D !== "undefined" && typeof World25D.setJoystick === "function") {
-        World25D.setJoystick(dx / maxR, dy / maxR);
-      }
-    };
-    const resetJoy = () => {
-      joyPointerId = null;
-      joyKnob.style.transform = "translate(0px, 0px)";
-      if (typeof World25D !== "undefined" && typeof World25D.setJoystick === "function") {
-        World25D.setJoystick(0, 0);
-      }
-    };
-    joyBase.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      joyPointerId = e.pointerId;
-      try { joyBase.setPointerCapture(e.pointerId); } catch (err) {}
-      updateJoy(e.clientX, e.clientY);
-    });
-    joyBase.addEventListener("pointermove", (e) => {
-      if (joyPointerId === null || e.pointerId !== joyPointerId) return;
-      e.preventDefault();
-      updateJoy(e.clientX, e.clientY);
-    });
-    joyBase.addEventListener("pointerup", (e) => { if (e.pointerId === joyPointerId) resetJoy(); });
-    joyBase.addEventListener("pointercancel", (e) => { if (e.pointerId === joyPointerId) resetJoy(); });
   }
 
   const interactBtn = document.getElementById("hud-interact-btn");
@@ -2903,12 +2972,105 @@ function initApp() {
     saveState(); e.target.reset(); closeModal("modal-custom"); renderDicteesHome();
   });
 
+  const getCurrentAppVersion = () => (
+    typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
+      ? APP_VERSION.trim()
+      : "1.0.3"
+  );
+  const compareVersions = (a, b) => {
+    const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i += 1) {
+      const va = pa[i] || 0;
+      const vb = pb[i] || 0;
+      if (va > vb) return 1;
+      if (va < vb) return -1;
+    }
+    return 0;
+  };
+  let latestUpdateInfo = null;
+  const syncUpdateUI = (manualStatus = "") => {
+    const verLabel = document.getElementById("settings-version-label");
+    const statusEl = document.getElementById("settings-update-status");
+    const dlBtn = document.getElementById("btn-download-update");
+    const hudDot = document.getElementById("hud-settings-dot");
+    const currentVer = getCurrentAppVersion();
+    if (verLabel) verLabel.textContent = `📱 Version installée : v${currentVer}`;
+    if (latestUpdateInfo && latestUpdateInfo.hasUpdate) {
+      if (hudDot) {
+        hudDot.hidden = false;
+        hudDot.classList.remove("hidden");
+      }
+      if (statusEl) statusEl.textContent = `🆕 Version v${latestUpdateInfo.version} disponible !`;
+      if (dlBtn) {
+        dlBtn.hidden = false;
+        dlBtn.classList.remove("hidden");
+        dlBtn.setAttribute("href", latestUpdateInfo.url);
+        dlBtn.dataset.url = latestUpdateInfo.url;
+      }
+    } else {
+      if (hudDot) {
+        hudDot.hidden = true;
+        hudDot.classList.add("hidden");
+      }
+      if (dlBtn) {
+        dlBtn.hidden = true;
+        dlBtn.classList.add("hidden");
+      }
+      if (manualStatus && statusEl) statusEl.textContent = manualStatus;
+    }
+  };
+  const checkForAppUpdate = async (manual = false) => {
+    const statusEl = document.getElementById("settings-update-status");
+    const checkBtn = document.getElementById("btn-check-update");
+    const currentVer = getCurrentAppVersion();
+    if (manual) {
+      if (statusEl) statusEl.textContent = "🔍 Vérification en cours...";
+      if (checkBtn) checkBtn.disabled = true;
+    }
+    try {
+      const resp = await window.fetch("https://api.github.com/repos/louisianef/ortho-monde/releases/latest", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const remoteVer = String(data?.tag_name || "").replace(/^v/i, "").trim();
+      const assets = Array.isArray(data?.assets) ? data.assets : [];
+      const apkAsset = assets.find((a) => String(a?.name || "").toLowerCase().endsWith(".apk"));
+      const downloadUrl = apkAsset?.browser_download_url || data?.html_url || "https://github.com/louisianef/ortho-monde/releases/latest";
+      const hasUpdate = Boolean(remoteVer) && compareVersions(remoteVer, currentVer) > 0;
+      latestUpdateInfo = { hasUpdate, version: remoteVer || currentVer, url: downloadUrl };
+      syncUpdateUI(manual && !hasUpdate ? `✅ Azuria est déjà à jour (v${currentVer}).` : "");
+    } catch (err) {
+      if (manual) {
+        syncUpdateUI("🌐 Impossible de vérifier (hors ligne ou réseau indisponible).");
+      }
+    } finally {
+      if (checkBtn) checkBtn.disabled = false;
+    }
+  };
+
   const openBackup = () => {
     document.getElementById("backup-msg").textContent = "";
     populateVoiceSelector();
     updateSettingsTilesUI();
+    syncUpdateUI();
     openModal("modal-settings");
   };
+  const checkUpdateBtn = document.getElementById("btn-check-update");
+  if (checkUpdateBtn) {
+    checkUpdateBtn.addEventListener("click", () => { sfx.tap(); checkForAppUpdate(true); });
+  }
+  const downloadUpdateBtn = document.getElementById("btn-download-update");
+  if (downloadUpdateBtn) {
+    downloadUpdateBtn.addEventListener("click", (e) => {
+      const url = downloadUpdateBtn.dataset.url || downloadUpdateBtn.getAttribute("href");
+      if (url && downloadUpdateBtn.tagName !== "A") {
+        e.preventDefault();
+        window.open(url, "_blank", "noopener");
+      }
+    });
+  }
+  syncUpdateUI();
   document.getElementById("btn-open-backup").addEventListener("click", () => { sfx.tap(); openBackup(); });
   const hudSettingsBtn = document.getElementById("btn-hud-settings");
   if (hudSettingsBtn) {
@@ -2980,12 +3142,15 @@ function initApp() {
     World25D.init("world-25d-stage");
   }
   renderQuestMap();
+  syncCoachCollapsedUI();
   if (typeof renderHouseBarVisibility === "function") renderHouseBarVisibility();
   showScreen("screen-map");
+  syncMobileNavState();
   if (welcomeOverlay) {
     const shouldShowWelcome = !state.seenWelcome && (state.xp || 0) === 0 && currentScreen === "screen-map";
     welcomeOverlay.classList.toggle("hidden", !shouldShowWelcome);
   }
+  setTimeout(() => { checkForAppUpdate(false); }, 3500);
 }
 
 initApp();

@@ -8,6 +8,7 @@
 let activeDiscipline = "homophones";
 let activeBeltObj = null;
 let activeBeltMode = "train"; // "train" | "practice" | "pass"
+let activeModalStep = "lesson"; // "lesson" | "train" | "practice" | "pass"
 let bpQuestions = [];
 let bpIdx = 0;
 let bpScore = 0;
@@ -20,6 +21,105 @@ let bpRecap = [];
 let bpSelectedChunks = new Set();
 let bpCardNum = 1;
 let bpTrainRetryShift = 0;
+
+const BELT_THEME_COLORS = {
+  "blanche": { bg: "#F3EFE6", border: "#CFC8BA", ink: "#1E293B", sub: "#475569", accent: "#64748B" },
+  "jaune": { bg: "#FACC15", border: "#CA8A04", ink: "#3B2700", sub: "#593B00", accent: "#D97706" },
+  "orange": { bg: "#EA580C", border: "#C2410C", ink: "#FFFFFF", sub: "#FFEDD5", accent: "#F97316" },
+  "rose": { bg: "#DB2777", border: "#BE185D", ink: "#FFFFFF", sub: "#FCE7F3", accent: "#EC4899" },
+  "vert-clair": { bg: "#16A34A", border: "#15803D", ink: "#FFFFFF", sub: "#DCFCE7", accent: "#22C55E" },
+  "vert-fonce": { bg: "#115E59", border: "#0F4C46", ink: "#FFFFFF", sub: "#CCFBF1", accent: "#0D9488" },
+  "bleu-clair": { bg: "#0284C7", border: "#0369A1", ink: "#FFFFFF", sub: "#E0F2FE", accent: "#0EA5E9" },
+  "bleu-fonce": { bg: "#1D4ED8", border: "#1E40AF", ink: "#FFFFFF", sub: "#DBEAFE", accent: "#3B82F6" },
+  "violette": { bg: "#7C3AED", border: "#6D28D9", ink: "#FFFFFF", sub: "#EDE9FE", accent: "#8B5CF6" },
+  "marron": { bg: "#78350F", border: "#5C280A", ink: "#FFFFFF", sub: "#FEF3C7", accent: "#B45309" },
+  "noire": { bg: "#1E293B", border: "#0F172A", ink: "#FFFFFF", sub: "#CBD5E1", accent: "#475569" }
+};
+
+const BELT_OBJECTIVES = {
+  "homo-blanche": "Choisir sans hésiter entre et (et puis) et est (verbe être).",
+  "homo-jaune": "Distinguer son (déterminant) de sont (verbe être au pluriel).",
+  "homo-orange": "Différencier a (verbe avoir) de à (mot invariable).",
+  "homo-rose": "Distinguer on, on n' (négation) et ont (verbe avoir).",
+  "homo-vert-clair": "Choisir entre mes / mais / met et ou / où dans la phrase.",
+  "homo-vert-fonce": "Maîtriser ces / ses, ce / se et c'est / s'est.",
+  "homo-bleu-clair": "Savoir quand écrire -é (vendu), -er (vendre) ou -ait (imparfait).",
+  "homo-bleu-fonce": "Distinguer la / là / l'a et dont / donc / d'on selon le sens.",
+  "homo-violette": "Choisir correctement entre si / s'y et sans / s'en.",
+  "homo-marron": "Différencier peu / peut / peux et quel / qu'elle en contexte.",
+  "homo-noire": "Accorder leur / leurs et tout / tous sans tomber dans les pièges.",
+  "conj-blanche": "Conjuguer les verbes en -er, être et avoir au présent.",
+  "conj-jaune": "Maîtriser l'imparfait régulier (-ais, -ait, -ions, -iez, -aient).",
+  "conj-orange": "Conjuguer au futur les verbes réguliers et les verbes clés.",
+  "conj-rose": "Distinguer les terminaisons du présent en -er, -ir et -re.",
+  "conj-vert-clair": "Former le passé composé avec avoir et l'impératif.",
+  "conj-vert-fonce": "Éviter les pièges (-ger, -cer, -ier) à l'imparfait et au futur.",
+  "conj-bleu-clair": "Reconnaître et écrire les verbes du récit au passé simple.",
+  "conj-bleu-fonce": "Conjuguer les verbes irréguliers courants au présent.",
+  "conj-violette": "Exprimer la condition ou le souhait avec le conditionnel présent.",
+  "conj-marron": "Maîtriser deux temps composés : futur antérieur et plus-que-parfait.",
+  "conj-noire": "Accorder sans erreur le participe passé avec être et avoir.",
+  "gram-blanche": "Repérer le verbe conjugué et trouver son infinitif.",
+  "gram-jaune": "Identifier le sujet et le remplacer par un pronom personnel.",
+  "gram-orange": "Distinguer noms propres / communs et choisir le bon déterminant.",
+  "gram-rose": "Repérer l'adjectif qualificatif et l'accorder avec le nom.",
+  "gram-vert-clair": "Identifier les compléments circonstanciels (lieu, temps, manière).",
+  "gram-vert-fonce": "Différencier le COD du COI selon la question posée après le verbe.",
+  "gram-bleu-clair": "Repérer le complément du nom qui précise un nom.",
+  "gram-bleu-fonce": "Reconnaître l'attribut du sujet après un verbe d'état.",
+  "gram-violette": "Identifier les adverbes invariables qui précisent le sens.",
+  "gram-marron": "Retrouver le COD ou le COI même remplacé par un pronom.",
+  "gram-noire": "Distinguer prépositions et conjonctions de coordination invariables."
+};
+
+function getBeltObjectiveText(beltObj) {
+  if (!beltObj) return "";
+  return BELT_OBJECTIVES[beltObj.id] || beltObj.shortTitle || beltObj.label || "";
+}
+
+function getBeltThemeColors(beltSlug) {
+  return BELT_THEME_COLORS[beltSlug] || BELT_THEME_COLORS.blanche;
+}
+
+function splitRuleIntoBullets(ruleText) {
+  const raw = String(ruleText || "").trim();
+  if (!raw) return [];
+  let parts = [];
+  if (raw.includes("•")) {
+    parts = raw.split("•").map((s) => s.trim()).filter(Boolean);
+  } else {
+    parts = raw.replace(/([.!?])\s+/g, "$1\n").split(/\n|;\s*/).map((s) => s.trim()).filter((s) => s.length > 4);
+  }
+  if (!parts.length) return [raw];
+  if (parts.length > 3) {
+    parts = [parts[0], parts[1], parts.slice(2).join(" ")];
+  }
+  return parts;
+}
+
+function isBeltUnitUnlocked(disc, idx) {
+  if (idx <= 0) return true;
+  const pack = getDisciplinePack(disc);
+  const belts = pack?.belts || [];
+  const b = belts[idx];
+  if (!b) return false;
+  const bp = ensureBeltProgress(b.id);
+  if (bp.passed || bp.manualUnlocked || bp.lessonDone || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced) {
+    return true;
+  }
+  const prev = belts[idx - 1];
+  return Boolean(prev && state?.beltsProgress?.[prev.id]?.passed);
+}
+
+function getBeltNextStep(beltId) {
+  const bp = ensureBeltProgress(beltId);
+  const perf = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
+  if (bp.passed) return "pass";
+  if (!bp.lessonDone && perf === 0 && !bp.trained && !bp.practiced) return "lesson";
+  if (perf < 3 && !bp.trainedPassed) return "train";
+  if (!bp.practicePassed) return "practice";
+  return "pass";
+}
 
 function getDisciplinePack(disc) {
   if (disc === "homophones") return HOMOPHONES_DATA;
@@ -36,6 +136,8 @@ function getBeltPassRuleText(disc) {
 function ensureBeltProgress(beltId) {
   if (typeof state === "undefined" || !state) {
     return {
+      lessonDone: false,
+      manualUnlocked: false,
       perfectCards: 0,
       completedCardNums: [],
       trained: false,
@@ -63,8 +165,11 @@ function ensureBeltProgress(beltId) {
   bp.practiceBestPct = Math.max(0, Number(bp.practiceBestPct || 0) || 0);
   bp.passed = Boolean(bp.passed);
   bp.bestPct = Math.max(0, Number(bp.bestPct || 0) || 0);
+  bp.lessonDone = Boolean(bp.lessonDone || bp.passed || bp.trained || bp.perfectCards > 0 || bp.practiced);
+  bp.manualUnlocked = Boolean(bp.manualUnlocked);
 
   if (bp.passed) {
+    bp.lessonDone = true;
     bp.trained = true;
     bp.trainedPassed = true;
     bp.practiced = true;
@@ -114,6 +219,24 @@ function pickBeltTrainCardSlice(exercises, cardNum, retryShift = 0) {
   return shuffleArr(picked);
 }
 
+function buildCardsRingSvg(perfectCount, isBeltEarned, accentColor) {
+  const perf = Math.max(0, Math.min(3, perfectCount));
+  const r = 34;
+  const cx = 40;
+  const cy = 40;
+  const C = 2 * Math.PI * r; // ~213.63
+  const segLen = 58;
+  const gapLen = C - segLen;
+  const activeStroke = isBeltEarned ? "#F59E0B" : (accentColor || "#22C55E");
+  const arcs = [0, 1, 2].map((i) => {
+    const lit = isBeltEarned || perf > i;
+    const rot = -84 + i * 120;
+    const stroke = lit ? activeStroke : "rgba(15, 23, 42, 0.14)";
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${stroke}" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="${segLen.toFixed(1)} ${gapLen.toFixed(1)}" transform="rotate(${rot} ${cx} ${cy})" />`;
+  }).join("");
+  return `<svg class="duo-cards-ring" viewBox="0 0 80 80" aria-hidden="true">${arcs}</svg>`;
+}
+
 function openBeltMap(disc) {
   activeDiscipline = disc;
   const pack = getDisciplinePack(disc);
@@ -129,55 +252,58 @@ function openBeltMap(disc) {
 
   const trail = document.getElementById("bm-trail-wrap");
   trail.innerHTML = "";
+  trail.classList.add("duo-trail-container");
 
-  // Determine first non-passed belt for Hero Avatar pin
   const firstPendingIdx = pack.belts.findIndex((b) => !state.beltsProgress?.[b.id]?.passed);
   const targetIdx = firstPendingIdx === -1 ? pack.belts.length - 1 : firstPendingIdx;
+  const allPassed = firstPendingIdx === -1;
+  const inProgressBelt = (pack.belts || []).find((b) => {
+    const bProg = ensureBeltProgress(b.id);
+    return !bProg.passed && Boolean(bProg.lessonDone || bProg.trained || (bProg.perfectCards || 0) > 0 || bProg.practiced);
+  });
+  const targetBelt = inProgressBelt || (allPassed ? null : pack.belts[targetIdx]);
+  const targetBeltIdx = targetBelt ? pack.belts.findIndex((b) => b.id === targetBelt.id) : targetIdx;
 
-  // Current belt priority banner ("Ta ceinture en cours")
+  // Compact current-belt priority banner
   const bannerEl = document.getElementById("bm-current-banner");
   if (bannerEl) {
-    const allPassed = firstPendingIdx === -1;
-    const inProgressBelt = (pack.belts || []).find((b) => {
-      const bProg = ensureBeltProgress(b.id);
-      return !bProg.passed && Boolean(bProg.trained || (bProg.perfectCards || 0) > 0 || bProg.practiced);
-    });
-    const targetBelt = inProgressBelt || (allPassed ? null : pack.belts[targetIdx]);
-
-    bannerEl.className = "next-action-banner";
+    bannerEl.className = "next-action-banner duo-priority-banner";
     if (allPassed || !targetBelt) {
       bannerEl.innerHTML = `
-        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:220px;">
-          <strong style="color:var(--primary-dark);">🏆 Bravo ! Toutes les 11 ceintures sont validées — tu peux rejouer n'importe laquelle pour t'entraîner !</strong>
+        <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:220px;">
+          <strong style="color:var(--primary-dark);">🏆 Bravo ! Les 11 ceintures sont gagnées — rejoue n'importe quel chapitre !</strong>
         </div>
       `;
     } else {
       const tbProg = ensureBeltProgress(targetBelt.id);
       const tbPerfect = Math.min(3, tbProg.perfectCards || (tbProg.trainedPassed ? 3 : 0));
-      const tbStarted = Boolean(tbProg.trained || tbPerfect > 0 || tbProg.practiced || tbProg.practicePassed);
-      const pillHtml = tbStarted
-        ? `<span class="state-pill is-progress">⏳ En cours</span>`
-        : `<span class="state-pill is-new">🆕 À commencer</span>`;
-      let stepMsg = "";
-      if (tbPerfect < 3) {
-        stepMsg = `Étape 1/3 • Réussis encore ${3 - tbPerfect} carte(s) sans faute (5/5), puis le Défi Pratique et l'Examen.`;
-      } else if (!tbProg.practicePassed) {
-        stepMsg = "Étape 2/3 • Tes 3 cartes sont validées ! Réussis maintenant le Défi Pratique (8/10).";
-      } else {
-        stepMsg = "Étape 3/3 • Défi Pratique réussi ! Tu peux passer l'Examen de ceinture 🥋 !";
+      const nextStep = getBeltNextStep(targetBelt.id);
+      let stepPill = "📜 1/4 Leçon";
+      let stepSub = getBeltObjectiveText(targetBelt);
+      let ctaLabel = "▶ Lire la leçon";
+      if (nextStep === "train") {
+        stepPill = `🃏 2/4 Cartes (${tbPerfect}/3)`;
+        stepSub = `Carte ${tbPerfect + 1} sur 3 sans faute (5/5) • ${getBeltObjectiveText(targetBelt)}`;
+        ctaLabel = `▶ Carte N°${tbPerfect + 1}`;
+      } else if (nextStep === "practice") {
+        stepPill = "⚡ 3/4 Défi Pratique";
+        stepSub = `3 cartes OK ! Réussis 8/10 • ${getBeltObjectiveText(targetBelt)}`;
+        ctaLabel = "▶ Défi Pratique";
+      } else if (nextStep === "pass") {
+        stepPill = "🥋 4/4 Examen";
+        stepSub = `Prêt pour gagner la ${targetBelt.label} !`;
+        ctaLabel = "▶ Examen 🥋";
       }
-      const ctaLabel = tbStarted ? "▶ Continuer cette ceinture" : "▶ Commencer";
 
       bannerEl.innerHTML = `
-        <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:220px;">
-          <div class="belt-svg-wrap" style="width:56px; height:36px;">${renderBeltSvg(targetBelt.belt, false)}</div>
+        <div class="duo-banner-left">
+          <div class="belt-svg-wrap" style="width:48px; height:32px; flex-shrink:0;">${renderBeltSvg(targetBelt.belt, false)}</div>
           <div style="min-width:0; flex:1;">
-            <div style="font-size:0.74rem; font-weight:850; text-transform:uppercase; letter-spacing:0.04em; color:var(--primary-dark); margin-bottom:2px;">🎯 Ta ceinture en cours</div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:3px;">
-              <strong style="font-size:0.98rem; color:var(--ink);">${escHtml(targetBelt.label)} — ${escHtml(targetBelt.shortTitle)}</strong>
-              ${pillHtml}
+            <div class="duo-banner-top">
+              <span class="state-pill is-progress">${stepPill}</span>
+              <strong class="duo-banner-name">${escHtml(targetBelt.label)} — ${escHtml(targetBelt.shortTitle)}</strong>
             </div>
-            <div class="subtle-note" style="color:var(--ink);">${escHtml(stepMsg)}</div>
+            <div class="subtle-note duo-banner-obj">${escHtml(stepSub)}</div>
           </div>
         </div>
         <button type="button" class="btn btn-primary btn-sm js-bm-continue-btn">${ctaLabel}</button>
@@ -186,81 +312,226 @@ function openBeltMap(disc) {
       if (contBtn) {
         contBtn.addEventListener("click", () => {
           sfx.tap();
-          openBeltMissionModal(disc, targetBelt);
+          openBeltMissionModal(disc, targetBelt, nextStep);
         });
       }
     }
   }
 
-  // Sinuous decorative SVG path behind nodes
-  const svgBg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svgBg.setAttribute("class", "trail-svg-bg");
-  svgBg.setAttribute("viewBox", "0 0 600 1100");
-  svgBg.setAttribute("preserveAspectRatio", "none");
-  const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  pathEl.setAttribute("d", "M 180 45 C 460 120, 460 220, 300 265 C 140 310, 140 420, 300 470 C 460 520, 460 630, 300 680 C 140 730, 140 840, 300 895 C 460 950, 420 1030, 300 1065");
-  pathEl.setAttribute("fill", "none");
-  pathEl.setAttribute("stroke", "#A5B4FC");
-  pathEl.setAttribute("stroke-width", "10");
-  pathEl.setAttribute("stroke-dasharray", "16 14");
-  pathEl.setAttribute("stroke-linecap", "round");
-  svgBg.appendChild(pathEl);
-  trail.appendChild(svgBg);
+  // Duolingo Chapter Units (11 units, 4 round zigzag medallions each)
+  const zigOffsets = ["offset-left", "offset-center", "offset-right", "offset-center"];
+  let currentUnitEl = null;
 
-  const positions = ["pos-left", "pos-center", "pos-right", "pos-center"];
   pack.belts.forEach((b, idx) => {
     const bp = ensureBeltProgress(b.id);
-    const isTarget = idx === targetIdx;
+    const unlocked = isBeltUnitUnlocked(disc, idx);
     const isPassed = Boolean(bp.passed);
-    const perfectCards = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
-    const step1Done = Boolean(perfectCards >= 3 || bp.trainedPassed || isPassed);
-    const step2Done = Boolean(bp.practicePassed || isPassed);
-    const isInProgress = !isPassed && Boolean(bp.trained || perfectCards > 0 || bp.practiced);
+    const isCurrentUnit = Boolean(targetBelt && targetBelt.id === b.id);
+    const perf = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
+    const lessonDone = Boolean(bp.lessonDone || bp.trained || perf > 0 || bp.practiced || isPassed);
+    const trainDone = Boolean(perf >= 3 || bp.trainedPassed || isPassed);
+    const practiceDone = Boolean(bp.practicePassed || isPassed);
+    const nextStep = getBeltNextStep(b.id);
+    const theme = getBeltThemeColors(b.belt);
 
-    const row = document.createElement("div");
-    row.className = `trail-node-row ${positions[idx % positions.length]}`;
+    const unitEl = document.createElement("section");
+    unitEl.className = `duo-unit ${isPassed ? "is-passed" : ""} ${isCurrentUnit ? "is-current" : ""} ${!unlocked ? "is-locked" : ""}`.replace(/\s+/g, " ").trim();
+    unitEl.dataset.beltId = b.id;
+    unitEl.style.setProperty("--unit-bg", theme.bg);
+    unitEl.style.setProperty("--unit-border", theme.border);
+    unitEl.style.setProperty("--unit-ink", theme.ink);
+    unitEl.style.setProperty("--unit-sub", theme.sub);
+    unitEl.style.setProperty("--unit-accent", theme.accent);
 
-    const node = document.createElement("div");
-    node.className = `belt-node-card ${isPassed ? "earned" : ""} ${isInProgress ? "in-progress" : ""} ${isTarget ? "current-target" : ""}`.replace(/\s+/g, " ").trim();
+    if (isCurrentUnit) currentUnitEl = unitEl;
 
-    let statusHtml = "";
+    let statusRightHtml = "";
     if (isPassed) {
-      statusHtml = `<span class="state-pill is-done">✅ Ceinture obtenue</span> <span class="subtle-note">Score : ${bp.bestPct || 100} %</span>`;
-    } else if (step2Done) {
-      statusHtml = `<span class="state-pill is-ready">🥋 Examen prêt !</span> <span class="subtle-note">Il te reste l'examen du Maître</span>`;
-    } else if (step1Done) {
-      statusHtml = `<span class="state-pill is-ready">⚡ Défi Pratique prêt !</span> <span class="subtle-note">Objectif : 8 / 10 pour ouvrir l'examen</span>`;
-    } else if (isInProgress) {
-      statusHtml = `<span class="state-pill is-progress">⏳ En cours (${perfectCards}/3 cartes)</span> <span class="subtle-note">Encore ${3 - perfectCards} carte(s) sans faute</span>`;
+      statusRightHtml = `<span class="duo-unit-badge done">✅ ${bp.bestPct || 100}%</span>`;
+    } else if (!unlocked) {
+      statusRightHtml = `<button type="button" class="duo-jump-btn" title="Débloquer ce chapitre tout de suite">🔓 Sauter ici</button>`;
+    } else if (isCurrentUnit) {
+      statusRightHtml = `<span class="duo-unit-badge active">⭐ En cours</span>`;
     } else {
-      statusHtml = `<span class="state-pill is-new">🆕 Pas commencée</span> <span class="subtle-note">3 cartes → Défi → Examen</span>`;
+      statusRightHtml = `<span class="duo-unit-badge open">🔓 Ouvert</span>`;
     }
 
-    const hasChest = b.milestone || b.belt === "noire";
-
-    node.innerHTML = `
-      <div class="belt-svg-wrap">${renderBeltSvg(b.belt, isPassed)}</div>
-      <div style="min-width:0; flex:1;">
-        ${b.milestone ? `<span class="milestone-tag">🎯 ${escHtml(b.milestone)}</span>` : ""}
-        <div style="font-weight:900; font-size:1.02rem; color:var(--ink);">${escHtml(b.label)}</div>
-        <div class="subtle-note" style="margin-bottom:5px;">${escHtml(b.shortTitle)}</div>
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">${statusHtml}</div>
+    const headerEl = document.createElement("div");
+    headerEl.className = "duo-unit-header";
+    headerEl.innerHTML = `
+      <div class="duo-unit-title-row">
+        <div class="duo-unit-belt-pill">
+          <span class="duo-unit-mini-belt">${renderBeltSvg(b.belt, isPassed)}</span>
+          <span class="duo-unit-num">Chapitre ${idx + 1} • ${escHtml(b.label)}</span>
+          ${b.milestone ? `<span class="duo-milestone-pill">🎯 ${escHtml(b.milestone)}</span>` : ""}
+        </div>
+        ${statusRightHtml}
       </div>
-      ${isTarget ? `<div class="node-avatar-pin">${renderAvatarSvg(state.avatar, 36, null)}</div>` : ""}
-      ${hasChest && !isPassed ? `<div class="chest-badge-pin" title="Coffre bonus">🎁</div>` : ""}
+      <div class="duo-unit-theme">${escHtml(b.shortTitle)}</div>
+      <div class="duo-unit-obj">🎯 ${escHtml(getBeltObjectiveText(b))}</div>
     `;
-    node.addEventListener("click", () => {
-      sfx.tap();
-      openBeltMissionModal(disc, b);
+    const jumpBtn = headerEl.querySelector(".duo-jump-btn");
+    if (jumpBtn) {
+      jumpBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        sfx.tap();
+        bp.manualUnlocked = true;
+        saveState();
+        openBeltMap(disc);
+      });
+    }
+    unitEl.appendChild(headerEl);
+
+    const stepsDef = [
+      {
+        key: "lesson",
+        icon: "📜",
+        label: "Leçon",
+        sub: lessonDone ? "Relire" : "15 sec",
+        done: lessonDone,
+        available: unlocked,
+        isCurrent: unlocked && !isPassed && nextStep === "lesson"
+      },
+      {
+        key: "train",
+        icon: "🃏",
+        label: "Cartes",
+        sub: trainDone ? "3 / 3 ✅" : `${perf} / 3`,
+        done: trainDone,
+        available: unlocked,
+        requiresLessonFirst: unlocked && !lessonDone && !trainDone,
+        hasRing: true,
+        isCurrent: unlocked && !isPassed && nextStep === "train"
+      },
+      {
+        key: "practice",
+        icon: "⚡",
+        label: "Défi",
+        sub: practiceDone ? `${bp.practiceBestPct || 80}%` : "8 / 10",
+        done: practiceDone,
+        available: unlocked && trainDone,
+        isCurrent: unlocked && !isPassed && nextStep === "practice"
+      },
+      {
+        key: "pass",
+        icon: "🥋",
+        label: "Ceinture",
+        sub: isPassed ? "Gagnée !" : "Examen",
+        done: isPassed,
+        available: unlocked && practiceDone,
+        hasChest: true,
+        isCurrent: unlocked && !isPassed && nextStep === "pass"
+      }
+    ];
+
+    const pathEl = document.createElement("div");
+    pathEl.className = "duo-nodes-path";
+
+    stepsDef.forEach((step, sIdx) => {
+      if (sIdx > 0) {
+        const conn = document.createElement("div");
+        const prevDone = stepsDef[sIdx - 1].done;
+        conn.className = `duo-connector ${prevDone ? "is-lit" : ""}`;
+        pathEl.appendChild(conn);
+      }
+
+      const slot = document.createElement("div");
+      slot.className = `duo-node-slot ${zigOffsets[sIdx]}`;
+
+      const stateCls = step.done
+        ? "is-done"
+        : step.isCurrent
+          ? "is-current"
+          : (step.available && !step.requiresLessonFirst)
+            ? "is-ready"
+            : "is-locked";
+
+      const nodeWrap = document.createElement("div");
+      nodeWrap.className = "duo-node-wrap";
+
+      if (isCurrentUnit && step.isCurrent) {
+        const pin = document.createElement("div");
+        pin.className = "duo-avatar-pin";
+        pin.innerHTML = `<span class="duo-here-pill">▶ ICI</span>${renderAvatarSvg(state.avatar, 34, null)}`;
+        nodeWrap.appendChild(pin);
+      }
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `duo-node ${stateCls} ${step.hasRing ? "has-ring" : ""}`.trim();
+      btn.setAttribute("aria-label", `${b.label} — ${step.label}`);
+      btn.innerHTML = `
+        ${step.hasRing ? buildCardsRingSvg(perf, isPassed, theme.accent) : ""}
+        <span class="duo-node-core">
+          <span class="duo-node-icon">${step.done ? (step.key === "pass" ? "🥋" : step.icon) : (!step.available ? "🔒" : step.icon)}</span>
+        </span>
+        ${step.done ? `<span class="duo-node-check" aria-hidden="true">✓</span>` : ""}
+      `;
+
+      btn.addEventListener("click", () => {
+        if (!unlocked) {
+          sfx.ko();
+          btn.classList.remove("is-shake");
+          void btn.offsetWidth;
+          btn.classList.add("is-shake");
+          return;
+        }
+        if (step.requiresLessonFirst) {
+          sfx.tap();
+          openBeltMissionModal(disc, b, "lesson");
+          return;
+        }
+        if (!step.available) {
+          sfx.ko();
+          btn.classList.remove("is-shake");
+          void btn.offsetWidth;
+          btn.classList.add("is-shake");
+          return;
+        }
+        sfx.tap();
+        openBeltMissionModal(disc, b, step.key);
+      });
+
+      nodeWrap.appendChild(btn);
+
+      if (step.hasChest) {
+        const chestBadge = document.createElement("div");
+        chestBadge.className = `duo-chest-badge ${isPassed ? "is-opened" : ""}`;
+        chestBadge.title = isPassed ? "Coffre du Maître ouvert !" : "Coffre bonus à gagner";
+        chestBadge.textContent = isPassed ? "🏆" : "🎁";
+        nodeWrap.appendChild(chestBadge);
+      }
+
+      const labelBlock = document.createElement("div");
+      labelBlock.className = "duo-node-labels";
+      labelBlock.innerHTML = `
+        <span class="duo-node-name">${step.label}</span>
+        <span class="duo-node-sub">${escHtml(step.sub)}</span>
+      `;
+
+      slot.appendChild(nodeWrap);
+      slot.appendChild(labelBlock);
+      pathEl.appendChild(slot);
     });
-    row.appendChild(node);
-    trail.appendChild(row);
+
+    unitEl.appendChild(pathEl);
+    trail.appendChild(unitEl);
   });
 
   showScreen("screen-belt-map");
+
+  if (currentUnitEl && targetBeltIdx > 0) {
+    requestAnimationFrame(() => {
+      try {
+        currentUnitEl.scrollIntoView({ behavior: "auto", block: "center" });
+      } catch (err) {
+        // ignore in older engines
+      }
+    });
+  }
 }
 
-function openBeltMissionModal(disc, beltObj) {
+function openBeltMissionModal(disc, beltObj, stepOverride = null) {
   if (!beltObj) return;
   if (activeBeltObj?.id !== beltObj.id) {
     bpTrainRetryShift = 0;
@@ -271,6 +542,9 @@ function openBeltMissionModal(disc, beltObj) {
   const pack = getDisciplinePack(disc);
   const rankIdx = Math.max(0, (pack?.belts || []).findIndex((b) => b.id === beltObj.id));
   const chestCoins = 60 + rankIdx * 8;
+  const trophyObj = typeof getBeltMilestoneTrophy === "function" ? getBeltMilestoneTrophy(disc, beltObj.belt) : null;
+
+  activeModalStep = stepOverride || getBeltNextStep(beltObj.id);
 
   const beltSvgEl = document.getElementById("mbm-belt-svg");
   if (beltSvgEl) beltSvgEl.innerHTML = renderBeltSvg(beltObj.belt, Boolean(bp.passed));
@@ -278,6 +552,8 @@ function openBeltMissionModal(disc, beltObj) {
   if (titleEl) titleEl.textContent = beltObj.label;
   const shortEl = document.getElementById("mbm-short");
   if (shortEl) shortEl.textContent = beltObj.shortTitle;
+  const goalLineEl = document.getElementById("mbm-goal-line");
+  if (goalLineEl) goalLineEl.textContent = `🎯 ${getBeltObjectiveText(beltObj)}`;
 
   const exList = beltObj.exercises || [];
   const charivariCount = exList.filter((ex) => getExerciseSourceType(ex) === "charivari").length;
@@ -285,149 +561,130 @@ function openBeltMissionModal(disc, beltObj) {
   const sourceSumEl = document.getElementById("mbm-source-summary");
   if (sourceSumEl) {
     sourceSumEl.textContent =
-      `📘 ${charivariCount} question${charivariCount > 1 ? "s" : ""} du support Charivari • ✨ ${generatedCount} exercice${generatedCount > 1 ? "s" : ""} créé${generatedCount > 1 ? "s" : ""}`;
+      `📘 ${charivariCount} question${charivariCount > 1 ? "s" : ""} Charivari • ✨ ${generatedCount} exercice${generatedCount > 1 ? "s" : ""}`;
     sourceSumEl.classList.add("hidden");
   }
 
-  const ruleEl = document.getElementById("mbm-rule");
-  if (ruleEl) ruleEl.textContent = beltObj.rule;
-
-  const exListEl = document.getElementById("mbm-examples");
-  if (exListEl) {
-    exListEl.innerHTML = "";
-    (beltObj.examples || []).forEach((ex) => {
-      const li = document.createElement("li");
-      li.textContent = ex;
-      exListEl.appendChild(li);
-    });
-  }
-
-  const lessonLinkBtn = document.getElementById("mbm-lesson-link");
-  if (lessonLinkBtn) {
-    const discLabel = disc === "homophones"
-      ? "Orthographe"
-      : disc === "conjugaison"
-        ? "Conjugaison / Verbes"
-        : "Grammaire";
-    lessonLinkBtn.textContent = `📜 Revoir les leçons (${discLabel})`;
-    lessonLinkBtn.classList.remove("hidden");
-  }
-
+  const lessonView = document.getElementById("mbm-lesson-view");
+  const stepView = document.getElementById("mbm-step-view");
   const perfectCards = Math.min(3, bp.perfectCards || (bp.trainedPassed ? 3 : 0));
-  const isPracticeUnlocked = Boolean(perfectCards >= 3 || bp.trainedPassed || bp.passed);
-  const isPracticePassed = Boolean(bp.practicePassed || bp.passed);
-  const isPassUnlocked = isPracticePassed;
 
-  // Stage 1: 3 perfect training cards (5/5 = 0 error each)
-  const trainStatusEl = document.getElementById("mbm-train-status");
-  if (trainStatusEl) {
-    if (bp.passed) {
-      trainStatusEl.className = "train-status-pill unlocked";
-      trainStatusEl.textContent = `🥋 Ceinture déjà obtenue (meilleur score : ${bp.bestPct || 100} %)`;
-    } else if (isPracticeUnlocked) {
-      trainStatusEl.className = "train-status-pill unlocked";
-      trainStatusEl.textContent = "✅ Étape 1 terminée : 3 / 3 cartes sans faute validées !";
-    } else if (perfectCards > 0 || bp.trained) {
-      trainStatusEl.className = "train-status-pill progress";
-      trainStatusEl.textContent = `⏳ ${perfectCards} / 3 carte(s) sans faute réussie(s) (meilleur : ${bp.trainBestPct || 0} %)`;
-    } else {
-      trainStatusEl.className = "train-status-pill progress";
-      trainStatusEl.textContent = "⏳ Étape 1 : réussis 3 cartes complètes sans faute (5 / 5 chacune).";
+  if (activeModalStep === "lesson") {
+    if (lessonView) lessonView.classList.remove("hidden");
+    if (stepView) stepView.classList.add("hidden");
+
+    const ruleEl = document.getElementById("mbm-rule");
+    if (ruleEl) ruleEl.textContent = beltObj.rule;
+
+    const pointsEl = document.getElementById("mbm-rule-points");
+    if (pointsEl) {
+      pointsEl.innerHTML = "";
+      splitRuleIntoBullets(beltObj.rule).forEach((pt) => {
+        const li = document.createElement("li");
+        li.textContent = pt;
+        pointsEl.appendChild(li);
+      });
     }
-  }
 
-  const trackerEl = document.getElementById("mbm-cards-tracker");
-  if (trackerEl) {
-    const cardsHtml = [1, 2, 3].map((num) => {
-      const done = perfectCards >= num || Boolean(bp.passed);
-      const isCurrent = !done && num === (perfectCards + 1);
-      return `<span class="card-step-pill ${done ? "done" : isCurrent ? "current" : ""}">Carte ${num} ${done ? "✅" : "☆"}</span>`;
-    }).join(" • ");
-    trackerEl.innerHTML = `${cardsHtml} <span class="subtle-note">(${perfectCards} / 3)</span>`;
-  }
-
-  const trainBtn = document.getElementById("mbm-btn-train");
-  if (trainBtn) {
-    if (isPracticeUnlocked) {
-      trainBtn.className = "btn btn-soft";
-      trainBtn.textContent = "🔁 Rejouer une carte";
-    } else {
-      trainBtn.className = "btn btn-primary";
-      trainBtn.textContent = `▶ Carte N°${perfectCards + 1} (5/5 sans faute)`;
+    const exListEl = document.getElementById("mbm-examples");
+    if (exListEl) {
+      exListEl.innerHTML = "";
+      (beltObj.examples || []).slice(0, 3).forEach((ex) => {
+        const li = document.createElement("li");
+        li.textContent = ex;
+        exListEl.appendChild(li);
+      });
     }
-  }
 
-  // Stage 2: Practice Challenge (locked until 3 perfect cards or already passed)
-  const pracStatusEl = document.getElementById("mbm-practice-status");
-  if (pracStatusEl) {
-    if (isPracticePassed) {
-      pracStatusEl.className = "train-status-pill unlocked";
-      pracStatusEl.textContent = `✅ Étape 2 validée : Défi Pratique réussi (${bp.practiceBestPct || bp.bestPct || 80} %) !`;
-    } else if (isPracticeUnlocked && bp.practiced) {
-      pracStatusEl.className = "train-status-pill progress";
-      pracStatusEl.textContent = `⚡ Défi Pratique en cours (meilleur : ${bp.practiceBestPct || 0} %) — Objectif : 8 / 10 (80 %).`;
-    } else if (isPracticeUnlocked) {
-      pracStatusEl.className = "train-status-pill progress";
-      pracStatusEl.textContent = "⚡ Étape 2 débloquée ! Réussis 8 / 10 (80 %) pour ouvrir l'examen.";
-    } else {
-      pracStatusEl.className = "train-status-pill locked";
-      pracStatusEl.textContent = `🔒 Étape 2 • Défi Pratique (${perfectCards} / 3 cartes validées)`;
+    const lessonLinkBtn = document.getElementById("mbm-lesson-link");
+    if (lessonLinkBtn) {
+      const discLabel = disc === "homophones" ? "Orthographe" : disc === "conjugaison" ? "Conjugaison" : "Grammaire";
+      lessonLinkBtn.textContent = `📖 Fiche ${discLabel}`;
+      lessonLinkBtn.classList.remove("hidden");
     }
-  }
 
-  const pracLabel = disc === "conjugaison"
-    ? "✍️ Défi Pratique (écrire 10 verbes — mode Dys)"
-    : disc === "grammaire"
-      ? "🔍 Défi Pratique : chasse & analyse (10 questions)"
-      : "⚡ Défi Pratique : quiz mixte (10 questions)";
-  const pracBtn = document.getElementById("mbm-btn-practice");
-  if (pracBtn) {
-    pracBtn.disabled = !isPracticeUnlocked;
-    if (isPracticePassed) {
-      pracBtn.className = "btn btn-soft";
-      pracBtn.textContent = "🔁 Rejouer le Défi";
-    } else if (isPracticeUnlocked) {
-      pracBtn.className = "btn btn-primary";
-      pracBtn.textContent = `▶ ${pracLabel}`;
-    } else {
-      pracBtn.className = "btn btn-soft is-locked";
-      pracBtn.textContent = "🔒 Défi Pratique — débloqué après 3 cartes sans faute";
+    const lessonDoneBtn = document.getElementById("mbm-btn-lesson-done");
+    if (lessonDoneBtn) {
+      lessonDoneBtn.textContent = bp.lessonDone
+        ? "✅ Compris ! Passer aux cartes →"
+        : "✅ J'ai compris ! (+5 XP) →";
     }
-  }
+  } else {
+    if (lessonView) lessonView.classList.add("hidden");
+    if (stepView) stepView.classList.remove("hidden");
 
-  const pracLockNote = document.getElementById("mbm-practice-lock-note");
-  if (pracLockNote) {
-    pracLockNote.className = `pass-lock-note ${isPracticeUnlocked ? "unlocked" : "locked"} hidden`;
-    pracLockNote.textContent = "";
-  }
+    const stepBadgeEl = document.getElementById("mbm-step-badge");
+    const trackerEl = document.getElementById("mbm-cards-tracker");
+    const stepGoalEl = document.getElementById("mbm-step-goal");
+    const stepCtaEl = document.getElementById("mbm-step-cta");
+    const passInfoEl = document.getElementById("mbm-pass-info");
 
-  // Stage 3: Official Belt Exam (locked until practicePassed or already passed)
-  const passBtn = document.getElementById("mbm-btn-pass");
-  if (passBtn) {
-    passBtn.disabled = !isPassUnlocked;
-    if (bp.passed) {
-      passBtn.className = "btn btn-soft";
-      passBtn.textContent = "🔁 Repasser l'examen";
-    } else if (isPassUnlocked) {
-      passBtn.className = "btn btn-primary";
-      passBtn.textContent = "▶ Passer l'examen de ceinture 🥋 !";
+    if (activeModalStep === "train") {
+      if (stepBadgeEl) stepBadgeEl.textContent = "🃏 Étape 2 / 4 • Entraînement";
+      if (trackerEl) {
+        trackerEl.classList.remove("hidden");
+        const cardsHtml = [1, 2, 3].map((num) => {
+          const done = perfectCards >= num || Boolean(bp.passed);
+          const isCurrent = !done && num === (perfectCards + 1);
+          return `<span class="card-step-pill ${done ? "done" : isCurrent ? "current" : ""}">Carte ${num} ${done ? "✅" : isCurrent ? "🎯" : "☆"}</span>`;
+        }).join(" ");
+        trackerEl.innerHTML = `${cardsHtml} <span class="subtle-note">(${perfectCards}/3)</span>`;
+      }
+      if (stepGoalEl) {
+        stepGoalEl.textContent = perfectCards >= 3
+          ? "Tes 3 cartes sans faute sont déjà validées ! Rejoue une carte pour t'entraîner."
+          : `Réussis la Carte N°${perfectCards + 1} sans aucune faute (5 / 5) pour allumer le cercle vert !`;
+      }
+      if (stepCtaEl) {
+        stepCtaEl.dataset.mode = "train";
+        stepCtaEl.disabled = false;
+        stepCtaEl.textContent = perfectCards >= 3
+          ? "🔁 Rejouer une carte (5 questions)"
+          : `▶ Lancer Carte N°${perfectCards + 1} (5 / 5)`;
+      }
+      if (passInfoEl) {
+        passInfoEl.classList.remove("hidden");
+        passInfoEl.textContent = "🎁 Chaque carte sans faute donne +12 🪙 et +15 XP";
+      }
+    } else if (activeModalStep === "practice") {
+      if (stepBadgeEl) stepBadgeEl.textContent = "⚡ Étape 3 / 4 • Défi Pratique";
+      if (trackerEl) trackerEl.classList.add("hidden");
+      if (stepGoalEl) {
+        stepGoalEl.textContent = disc === "conjugaison"
+          ? "Écris au moins 8 verbes sur 10 sans faute (mode Dys bienveillant) pour ouvrir l'Examen !"
+          : "Réponds juste à au moins 8 questions sur 10 (80 %) pour ouvrir l'Examen du Maître !";
+      }
+      if (stepCtaEl) {
+        stepCtaEl.dataset.mode = "practice";
+        stepCtaEl.disabled = false;
+        stepCtaEl.textContent = bp.practicePassed
+          ? "🔁 Rejouer le Défi Pratique (10 questions)"
+          : "⚡ Lancer le Défi Pratique (10 questions)";
+      }
+      if (passInfoEl) {
+        passInfoEl.classList.remove("hidden");
+        passInfoEl.textContent = bp.practicePassed
+          ? `✅ Défi déjà réussi (${bp.practiceBestPct || 80} %) • L'Examen est ouvert !`
+          : "🎁 Récompense si réussi : +20 🪙 et +25 XP";
+      }
     } else {
-      passBtn.className = "btn btn-soft is-locked";
-      passBtn.textContent = "🔒 Examen de ceinture — débloqué après le Défi Pratique";
+      if (stepBadgeEl) stepBadgeEl.textContent = "🥋 Étape 4 / 4 • Examen du Maître";
+      if (trackerEl) trackerEl.classList.add("hidden");
+      if (stepGoalEl) {
+        stepGoalEl.textContent = `C'est le grand défi ! Valide ${getBeltPassRuleText(disc)} pour remporter cette ceinture.`;
+      }
+      if (stepCtaEl) {
+        stepCtaEl.dataset.mode = "pass";
+        stepCtaEl.disabled = false;
+        stepCtaEl.textContent = bp.passed
+          ? "🔁 Repasser l'examen"
+          : "🥋 Passer l'Examen de ceinture !";
+      }
+      if (passInfoEl) {
+        passInfoEl.classList.remove("hidden");
+        passInfoEl.textContent = `🎁 Coffre du Maître : ${chestCoins} 🪙 + 2 💎${trophyObj ? " + Trophée " + trophyObj.emoji : ""}`;
+      }
     }
-  }
-
-  const lockNoteEl = document.getElementById("mbm-pass-lock-note");
-  if (lockNoteEl) {
-    lockNoteEl.className = `pass-lock-note ${isPassUnlocked ? "unlocked" : "locked"} hidden`;
-    lockNoteEl.textContent = "";
-  }
-
-  const trophyObj = typeof getBeltMilestoneTrophy === "function" ? getBeltMilestoneTrophy(disc, beltObj.belt) : null;
-  const passInfoEl = document.getElementById("mbm-pass-info");
-  if (passInfoEl) {
-    passInfoEl.textContent =
-      `Objectif : ${getBeltPassRuleText(disc)} • Récompense : Ceinture + Coffre du Maître (${chestCoins} 🪙 + 2 💎${trophyObj ? " + Trophée " + trophyObj.emoji : ""})`;
   }
 
   openModal("modal-belt-mission");
@@ -483,6 +740,10 @@ function startBeltSession(mode) {
   if (mode === "pass" && !bp.practicePassed && !bp.passed) {
     sfx.ko();
     return;
+  }
+  if (!bp.lessonDone) {
+    bp.lessonDone = true;
+    saveState();
   }
   if (typeof stopSpeech === "function") stopSpeech();
 
@@ -1001,6 +1262,7 @@ function finishBeltSession() {
 
     if (passedExam) {
       bp.passed = true;
+      bp.lessonDone = true;
       bp.trained = true;
       bp.trainedPassed = true;
       bp.practiced = true;
@@ -1225,9 +1487,39 @@ function finishBeltSession() {
 }
 
 function initBeltsModule() {
-  document.getElementById("mbm-btn-train").addEventListener("click", () => startBeltSession("train"));
-  document.getElementById("mbm-btn-practice").addEventListener("click", () => startBeltSession("practice"));
-  document.getElementById("mbm-btn-pass").addEventListener("click", () => startBeltSession("pass"));
+  const lessonDoneBtn = document.getElementById("mbm-btn-lesson-done");
+  if (lessonDoneBtn) {
+    lessonDoneBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (typeof stopSpeech === "function") stopSpeech();
+      if (!activeBeltObj) return;
+      const bp = ensureBeltProgress(activeBeltObj.id);
+      if (!bp.lessonDone) {
+        bp.lessonDone = true;
+        if (typeof addXp === "function") addXp(5);
+        saveState();
+      }
+      openBeltMap(activeDiscipline);
+      const nextStep = getBeltNextStep(activeBeltObj.id);
+      openBeltMissionModal(activeDiscipline, activeBeltObj, nextStep === "lesson" ? "train" : nextStep);
+    });
+  }
+
+  const stepCtaBtn = document.getElementById("mbm-step-cta");
+  if (stepCtaBtn) {
+    stepCtaBtn.addEventListener("click", () => {
+      const mode = stepCtaBtn.dataset.mode || "train";
+      startBeltSession(mode);
+    });
+  }
+
+  const relessonBtn = document.getElementById("mbm-step-relesson-btn");
+  if (relessonBtn) {
+    relessonBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (activeBeltObj) openBeltMissionModal(activeDiscipline, activeBeltObj, "lesson");
+    });
+  }
 
   const mbmSpeakBtn = document.getElementById("mbm-speak-rule");
   if (mbmSpeakBtn) {

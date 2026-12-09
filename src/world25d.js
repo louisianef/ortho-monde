@@ -394,6 +394,17 @@ const World25D = (() => {
   let _joyX = 0;
   let _joyY = 0;
 
+  // Responsive SVG Pan & Zoom camera (CSS px per SVG world unit)
+  const _cam = { cx: VIEW_W / 2, cy: VIEW_H / 2, scale: 1, initialized: false, lastModeKey: "" };
+  let _camTarget = null;
+  const _panVel = { vx: 0, vy: 0 };
+  const _activePointers = new Map();
+  let _dragState = null;
+  let _pinchState = null;
+  let _suppressNextClickUntil = 0;
+  let _resizeRaf = 0;
+  let _globalPointerBound = false;
+
   let _walkQueue = [];
   let _pendingEnterId = null;
   let _pendingDicteeId = null;
@@ -889,11 +900,23 @@ const World25D = (() => {
   }
 
   function _showGeoToast(title, fact) {
-    if (!_geoToastEl) return;
     if (_geoToastTimer) {
       clearTimeout(_geoToastTimer);
       _geoToastTimer = 0;
     }
+    const hudToast = document.getElementById("hud-geo-toast");
+    if (hudToast) {
+      if (_geoToastEl) _geoToastEl.setAttribute("visibility", "hidden");
+      hudToast.innerHTML = `<div class="hud-geo-title">🧭 ${_esc(title)}</div><div class="hud-geo-body">${_esc(fact)}</div>`;
+      hudToast.classList.remove("hidden");
+      _geoToastTimer = setTimeout(() => {
+        const el = document.getElementById("hud-geo-toast");
+        if (el) el.classList.add("hidden");
+        _geoToastTimer = 0;
+      }, 4200);
+      return;
+    }
+    if (!_geoToastEl) return;
     const lines = _wrapToastLines(fact, 62);
     const line1 = _esc(lines[0] || "");
     const line2 = lines[1] ? _esc(lines[1]) : "";
@@ -1079,7 +1102,7 @@ const World25D = (() => {
     });
 
     return `
-      <svg id="w25-svg" class="world-25d-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <svg id="w25-svg" class="world-25d-svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="xMidYMid meet" style="touch-action:none;" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="w25-sea-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#1B7A8C"/>
@@ -1237,18 +1260,164 @@ const World25D = (() => {
     _showGeoToast(`⭐ ${starObj.oceanName}`, `Étoile quotidienne récoltée dans l'${starObj.oceanName} : +3 🪙 et +4 XP !`);
   }
 
+  function _getStageRect() {
+    const r = _stageEl ? _stageEl.getBoundingClientRect() : null;
+    if (r && r.width > 40 && r.height > 40) return { width: r.width, height: r.height };
+    return {
+      width: Math.max(300, window.innerWidth || VIEW_W),
+      height: Math.max(260, (window.innerHeight || VIEW_H) - 100)
+    };
+  }
+
+  function _getScaleBounds(rect) {
+    const containScale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
+    const coverScale = Math.max(rect.width / VIEW_W, rect.height / VIEW_H);
+    const minScale = Math.max(0.24, containScale);
+    const maxScale = Math.max(2.4, coverScale * 2.4);
+    return { containScale, coverScale, minScale, maxScale };
+  }
+
+  function _getViewportModeKey(rect) {
+    if (rect.height > rect.width * 1.05) return "portrait";
+    if (rect.width < 940 && rect.height < 520) return "mobile-land";
+    return "desktop";
+  }
+
+  function _getDefaultCamera(rect) {
+    const { containScale, coverScale } = _getScaleBounds(rect);
+    const modeKey = _getViewportModeKey(rect);
+    if (modeKey === "portrait") {
+      const targetScale = Math.max(coverScale, 0.94);
+      return { cx: 655, cy: 335, scale: targetScale, region: "euraf", modeKey };
+    }
+    if (modeKey === "mobile-land") {
+      return { cx: VIEW_W / 2, cy: VIEW_H / 2, scale: containScale, region: "all", modeKey };
+    }
+    return { cx: VIEW_W / 2, cy: VIEW_H / 2, scale: containScale, region: "all", modeKey };
+  }
+
+  function _clampCamera(cx, cy, scale, rect) {
+    const { minScale, maxScale } = _getScaleBounds(rect);
+    const s = Math.max(minScale, Math.min(maxScale, scale));
+    const vw = rect.width / s;
+    const vh = rect.height / s;
+    const halfW = vw / 2;
+    const halfH = vh / 2;
+    const clampedCx = vw >= VIEW_W ? VIEW_W / 2 : Math.max(halfW, Math.min(VIEW_W - halfW, cx));
+    const clampedCy = vh >= VIEW_H ? VIEW_H / 2 : Math.max(halfH, Math.min(VIEW_H - halfH, cy));
+    return { cx: clampedCx, cy: clampedCy, scale: s, vw, vh };
+  }
+
+  function _setActiveRegionChip(regionKey) {
+    const bar = document.getElementById("map-region-bar");
+    if (!bar) return;
+    bar.querySelectorAll("[data-region]").forEach((btn) => {
+      btn.classList.toggle("active", Boolean(regionKey && btn.dataset.region === regionKey));
+    });
+  }
+
+  function _applyCameraViewBox() {
+    if (!_svgEl) return;
+    const rect = _getStageRect();
+    const clamped = _clampCamera(_cam.cx, _cam.cy, _cam.scale, rect);
+    _cam.cx = clamped.cx;
+    _cam.cy = clamped.cy;
+    _cam.scale = clamped.scale;
+    const vx = clamped.cx - clamped.vw / 2;
+    const vy = clamped.cy - clamped.vh / 2;
+    _svgEl.setAttribute("viewBox", `${vx.toFixed(2)} ${vy.toFixed(2)} ${clamped.vw.toFixed(2)} ${clamped.vh.toFixed(2)}`);
+  }
+
+  function _ensureInitialCamera(forceReset = false) {
+    const rect = _getStageRect();
+    const def = _getDefaultCamera(rect);
+    if (forceReset || !_cam.initialized || _cam.lastModeKey !== def.modeKey) {
+      _cam.cx = def.cx;
+      _cam.cy = def.cy;
+      _cam.scale = def.scale;
+      _cam.initialized = true;
+      _cam.lastModeKey = def.modeKey;
+      _camTarget = null;
+      _panVel.vx = 0;
+      _panVel.vy = 0;
+      _setActiveRegionChip(def.region);
+    }
+    _applyCameraViewBox();
+  }
+
   function _clientToSvg(clientX, clientY) {
     if (!_svgEl) return null;
     const rect = _svgEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
-    const scale = Math.min(rect.width / VIEW_W, rect.height / VIEW_H);
-    const drawW = VIEW_W * scale;
-    const drawH = VIEW_H * scale;
-    const offX = (rect.width - drawW) / 2;
-    const offY = (rect.height - drawH) / 2;
-    const x = (clientX - rect.left - offX) / scale;
-    const y = (clientY - rect.top - offY) / scale;
+    const vb = _svgEl.viewBox && _svgEl.viewBox.baseVal ? _svgEl.viewBox.baseVal : null;
+    const vx = vb && vb.width ? vb.x : 0;
+    const vy = vb && vb.height ? vb.y : 0;
+    const vw = vb && vb.width ? vb.width : VIEW_W;
+    const vh = vb && vb.height ? vb.height : VIEW_H;
+    const x = vx + ((clientX - rect.left) / rect.width) * vw;
+    const y = vy + ((clientY - rect.top) / rect.height) * vh;
     return { x: Math.max(0, Math.min(VIEW_W, x)), y: Math.max(0, Math.min(VIEW_H, y)) };
+  }
+
+  function zoomBy(factor) {
+    const rect = _getStageRect();
+    const baseScale = _camTarget ? _camTarget.scale : _cam.scale;
+    const baseCx = _camTarget ? _camTarget.cx : _cam.cx;
+    const baseCy = _camTarget ? _camTarget.cy : _cam.cy;
+    const clamped = _clampCamera(baseCx, baseCy, baseScale * (Number(factor) || 1), rect);
+    _panVel.vx = 0;
+    _panVel.vy = 0;
+    _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _setActiveRegionChip("");
+  }
+
+  function focusRegion(regionKey) {
+    const rect = _getStageRect();
+    const { containScale, coverScale } = _getScaleBounds(rect);
+    const portrait = rect.height > rect.width * 1.05;
+    let cx = VIEW_W / 2;
+    let cy = VIEW_H / 2;
+    let targetScale = containScale;
+
+    if (regionKey === "all") {
+      cx = VIEW_W / 2;
+      cy = VIEW_H / 2;
+      targetScale = containScale;
+    } else if (regionKey === "recommended") {
+      const recId = getRecommendedLandmarkId();
+      const lm = LANDMARKS.find((x) => x.id === recId) || LANDMARKS[0];
+      cx = lm ? lm.bx : 655;
+      cy = lm ? lm.by : 335;
+      targetScale = portrait ? Math.max(coverScale, 1.04) : Math.max(containScale * 1.35, 1.15);
+    } else if (regionKey === "americas") {
+      cx = 318;
+      cy = 355;
+      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+    } else if (regionKey === "asiaoceania") {
+      cx = 1005;
+      cy = 372;
+      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+    } else {
+      cx = 655;
+      cy = 335;
+      targetScale = portrait ? Math.max(coverScale, 0.94) : Math.max(containScale * 1.25, 1.05);
+    }
+
+    const clamped = _clampCamera(cx, cy, targetScale, rect);
+    _panVel.vx = 0;
+    _panVel.vy = 0;
+    _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _setActiveRegionChip(regionKey);
+  }
+
+  function resetView() {
+    const rect = _getStageRect();
+    const def = _getDefaultCamera(rect);
+    const clamped = _clampCamera(def.cx, def.cy, def.scale, rect);
+    _panVel.vx = 0;
+    _panVel.vy = 0;
+    _camTarget = { cx: clamped.cx, cy: clamped.cy, scale: clamped.scale };
+    _setActiveRegionChip(def.region);
   }
 
   function _bindStageEvents() {
@@ -1257,7 +1426,7 @@ const World25D = (() => {
     _svgEl.querySelectorAll("[data-landmark-id]").forEach((node) => {
       node.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (_paused || _sceneMode !== "world") return;
+        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
         const id = node.dataset.landmarkId;
         const lm = LANDMARKS.find((x) => x.id === id);
         if (!lm) return;
@@ -1278,7 +1447,7 @@ const World25D = (() => {
     _svgEl.querySelectorAll("[data-dictee-id]").forEach((node) => {
       node.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (_paused || _sceneMode !== "world") return;
+        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
         const listId = node.dataset.dicteeId;
         const dictee = _getDicteeNodes().find((d) => d.id === listId);
         if (!dictee) return;
@@ -1303,7 +1472,7 @@ const World25D = (() => {
     _svgEl.querySelectorAll("[data-star-id]").forEach((starEl) => {
       starEl.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (_paused || _sceneMode !== "world") return;
+        if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
         const starObj = DAILY_STARS.find((s) => s.id === starEl.dataset.starId);
         if (!starObj) return;
         if (typeof sfx !== "undefined") sfx.tap();
@@ -1312,7 +1481,7 @@ const World25D = (() => {
     });
 
     _svgEl.addEventListener("click", (e) => {
-      if (_paused || _sceneMode !== "world") return;
+      if (_paused || _sceneMode !== "world" || performance.now() < _suppressNextClickUntil) return;
       if (
         e.target && e.target.closest &&
         (e.target.closest("[data-landmark-id]") || e.target.closest("[data-dictee-id]") || e.target.closest("[data-star-id]"))
@@ -1331,6 +1500,66 @@ const World25D = (() => {
       if (!pt) return;
       _routeToPoint(pt.x, pt.y, null, null, null);
     });
+
+    // Touch / Mouse Drag Pan & Pinch Zoom on the SVG canvas
+    _svgEl.addEventListener("pointerdown", (e) => {
+      if (_paused || _sceneMode !== "world") return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+      _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      _camTarget = null;
+      _panVel.vx = 0;
+      _panVel.vy = 0;
+
+      if (_activePointers.size === 1) {
+        _dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          lastTime: performance.now(),
+          dragging: false
+        };
+        _pinchState = null;
+      } else if (_activePointers.size === 2) {
+        const pts = Array.from(_activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
+        _pinchState = { lastDist: Math.max(12, dist), midX, midY };
+        _dragState = null;
+        _suppressNextClickUntil = performance.now() + 300;
+      }
+    });
+
+    _svgEl.addEventListener("wheel", (e) => {
+      if (_paused || _sceneMode !== "world" || !_svgEl) return;
+      e.preventDefault();
+      const rect = _svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const beforePt = _clientToSvg(e.clientX, e.clientY);
+      const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+      const { minScale, maxScale } = _getScaleBounds(rect);
+      const nextScale = Math.max(minScale, Math.min(maxScale, _cam.scale * factor));
+      if (Math.abs(nextScale - _cam.scale) < 0.0001) return;
+      _camTarget = null;
+      _panVel.vx = 0;
+      _panVel.vy = 0;
+      if (beforePt) {
+        const nextVw = rect.width / nextScale;
+        const nextVh = rect.height / nextScale;
+        const fx = (e.clientX - rect.left) / rect.width;
+        const fy = (e.clientY - rect.top) / rect.height;
+        const clamped = _clampCamera(beforePt.x + (0.5 - fx) * nextVw, beforePt.y + (0.5 - fy) * nextVh, nextScale, rect);
+        _cam.cx = clamped.cx;
+        _cam.cy = clamped.cy;
+        _cam.scale = clamped.scale;
+      } else {
+        _cam.scale = nextScale;
+      }
+      _applyCameraViewBox();
+      _setActiveRegionChip("");
+    }, { passive: false });
   }
 
   function _mountStage() {
@@ -1349,6 +1578,7 @@ const World25D = (() => {
     _geoToastEl = document.getElementById("w25-geo-toast");
     _renderHeroAndPetSprites();
     _bindStageEvents();
+    _ensureInitialCamera(false);
     _updateInteractUi();
   }
 
@@ -1425,6 +1655,28 @@ const World25D = (() => {
     const dt = _lastTime ? Math.min(0.05, (now - _lastTime) / 1000) : 0.016;
     _lastTime = now;
     _clock += dt;
+
+    // Camera smooth glide or drag inertia
+    if (_camTarget) {
+      const k = 1 - Math.exp(-11 * dt);
+      _cam.cx += (_camTarget.cx - _cam.cx) * k;
+      _cam.cy += (_camTarget.cy - _cam.cy) * k;
+      _cam.scale += (_camTarget.scale - _cam.scale) * k;
+      if (Math.hypot(_camTarget.cx - _cam.cx, _camTarget.cy - _cam.cy) < 0.5 && Math.abs(_camTarget.scale - _cam.scale) < 0.002) {
+        _cam.cx = _camTarget.cx;
+        _cam.cy = _camTarget.cy;
+        _cam.scale = _camTarget.scale;
+        _camTarget = null;
+      }
+      _applyCameraViewBox();
+    } else if (!_dragState && (Math.abs(_panVel.vx) > 2 || Math.abs(_panVel.vy) > 2)) {
+      _cam.cx += _panVel.vx * dt;
+      _cam.cy += _panVel.vy * dt;
+      const damp = Math.exp(-8 * dt);
+      _panVel.vx *= damp;
+      _panVel.vy *= damp;
+      _applyCameraViewBox();
+    }
 
     let inX = _joyX;
     let inY = _joyY;
@@ -1597,6 +1849,95 @@ const World25D = (() => {
       _keys[String(e.key || "").toLowerCase()] = false;
     });
     window.addEventListener("blur", _clearKeys);
+
+    if (!_globalPointerBound) {
+      _globalPointerBound = true;
+      window.addEventListener("pointermove", (e) => {
+        if (!_activePointers.has(e.pointerId)) return;
+        _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (_activePointers.size === 2 && _pinchState && _svgEl) {
+          const pts = Array.from(_activePointers.values());
+          const dist = Math.max(12, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
+          const rect = _svgEl.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            const ratio = dist / _pinchState.lastDist;
+            const anchorSvg = _clientToSvg(_pinchState.midX, _pinchState.midY);
+            const { minScale, maxScale } = _getScaleBounds(rect);
+            const nextScale = Math.max(minScale, Math.min(maxScale, _cam.scale * ratio));
+            if (anchorSvg) {
+              const nextVw = rect.width / nextScale;
+              const nextVh = rect.height / nextScale;
+              const fx = (midX - rect.left) / rect.width;
+              const fy = (midY - rect.top) / rect.height;
+              _cam.cx = anchorSvg.x + (0.5 - fx) * nextVw;
+              _cam.cy = anchorSvg.y + (0.5 - fy) * nextVh;
+            }
+            _cam.scale = nextScale;
+            _applyCameraViewBox();
+            _setActiveRegionChip("");
+          }
+          _pinchState.lastDist = dist;
+          _pinchState.midX = midX;
+          _pinchState.midY = midY;
+          _suppressNextClickUntil = performance.now() + 280;
+          return;
+        }
+
+        if (_dragState && _dragState.pointerId === e.pointerId && _svgEl) {
+          const totalDist = Math.hypot(e.clientX - _dragState.startX, e.clientY - _dragState.startY);
+          if (!_dragState.dragging && totalDist > 8) {
+            _dragState.dragging = true;
+            _suppressNextClickUntil = performance.now() + 280;
+            _setActiveRegionChip("");
+          }
+          if (_dragState.dragging) {
+            const dxPx = e.clientX - _dragState.lastX;
+            const dyPx = e.clientY - _dragState.lastY;
+            const nowT = performance.now();
+            const dtSec = Math.max(0.008, (nowT - _dragState.lastTime) / 1000);
+            const dxSvg = -dxPx / _cam.scale;
+            const dySvg = -dyPx / _cam.scale;
+            _cam.cx += dxSvg;
+            _cam.cy += dySvg;
+            _panVel.vx = Math.max(-900, Math.min(900, dxSvg / dtSec));
+            _panVel.vy = Math.max(-900, Math.min(900, dySvg / dtSec));
+            _dragState.lastX = e.clientX;
+            _dragState.lastY = e.clientY;
+            _dragState.lastTime = nowT;
+            _applyCameraViewBox();
+            _suppressNextClickUntil = nowT + 250;
+          }
+        }
+      });
+
+      const endPointer = (e) => {
+        _activePointers.delete(e.pointerId);
+        if (_dragState && _dragState.pointerId === e.pointerId) {
+          if (_dragState.dragging) {
+            _suppressNextClickUntil = performance.now() + 240;
+          }
+          _dragState = null;
+        }
+        if (_activePointers.size < 2) {
+          _pinchState = null;
+        }
+      };
+      window.addEventListener("pointerup", endPointer);
+      window.addEventListener("pointercancel", endPointer);
+
+      window.addEventListener("resize", () => {
+        if (_resizeRaf) cancelAnimationFrame(_resizeRaf);
+        _resizeRaf = requestAnimationFrame(() => {
+          _resizeRaf = 0;
+          if (_sceneMode === "world" && _svgEl) {
+            _ensureInitialCamera(false);
+          }
+        });
+      });
+    }
   }
 
   function init(stageId) {
@@ -1740,6 +2081,9 @@ const World25D = (() => {
     walkToLandmark,
     triggerInteract,
     setJoystick,
+    zoomBy,
+    focusRegion,
+    resetView,
     getRecommendedLandmarkId
   };
 })();

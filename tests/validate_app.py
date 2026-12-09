@@ -37,13 +37,27 @@ REQUIRED_KEY_DOM_IDS = {
     "mbm-speak-rule",
     "mbm-cards-tracker",
     "mbm-lesson-link",
+    "mbm-btn-lesson-done",
+    "mbm-step-cta",
     "bm-current-banner",
     "bp-rule-speak",
     "btn-back",
     "btn-hud-settings",
+    "hud-settings-dot",
+    "settings-version-label",
+    "btn-check-update",
+    "btn-download-update",
     "btn-toggle-fullscreen",
-    "portrait-lock-overlay",
-    "btn-dismiss-portrait",
+    "mobile-bottom-nav",
+    "hud-coach-wrap",
+    "hud-coach-go",
+    "hud-coach-close",
+    "hud-coach-toggle",
+    "hud-geo-toast",
+    "map-region-bar",
+    "map-zoom-in",
+    "map-zoom-out",
+    "map-zoom-reset",
     "welcome-guide-overlay",
     "btn-welcome-start",
     "btn-open-linked-lesson",
@@ -810,6 +824,7 @@ def validate_html_outputs(word_list_ids: set[str]) -> None:
         assert p.is_file(), f"Missing output {rel}"
         html = p.read_text(encoding="utf-8")
         assert "<title>Azuria – L'Atlas du Français</title>" in html, f"Expected Azuria <title> in {rel}"
+        assert 'const APP_VERSION = "' in html, f"Missing APP_VERSION constant in {rel}"
         assert "data:image/png;base64," in html, f"Missing base64 PNG favicon in {rel}"
         assert html.count("<script>") == 1 and html.count("</script>") == 1, (
             f"Expected 1 inline <script> tag in {rel}, got {html.count('<script>')}/{html.count('</script>')}"
@@ -861,7 +876,7 @@ def validate_workflows() -> None:
         assert "vendor" not in txt, f"Workflow {wf} should not reference obsolete vendor/ directory"
 
     apk_txt = apk_wf.read_text(encoding="utf-8")
-    for token in ("Azuria.apk", "assets/**", "edge-tts", "generate_audio.py", "build_app.py", "sensorLandscape", "AndroidManifest.xml", "xml.etree.ElementTree"):
+    for token in ("Azuria.apk", "assets/**", "edge-tts", "generate_audio.py", "build_app.py", "fullSensor", "ACTUAL_ALIAS", "assembleRelease", "AndroidManifest.xml", "xml.etree.ElementTree"):
         assert token in apk_txt, f"build-apk.yml missing required token '{token}'"
 
     # Compile inline python heredocs in build-apk.yml to verify syntax
@@ -877,8 +892,8 @@ def validate_workflows() -> None:
 
 def validate_configs_and_icons() -> None:
     manifest_obj = json.loads((ROOT / "manifest.webmanifest").read_text(encoding="utf-8"))
-    assert manifest_obj.get("orientation") == "landscape", (
-        f"manifest.webmanifest orientation must be 'landscape', got {manifest_obj.get('orientation')!r}"
+    assert manifest_obj.get("orientation") == "any", (
+        f"manifest.webmanifest orientation must be 'any', got {manifest_obj.get('orientation')!r}"
     )
     assert str(manifest_obj.get("short_name", "")).startswith("Azuria"), "manifest.webmanifest must be rebranded to Azuria"
     assert manifest_obj.get("theme_color") == "#1B7A8C", "manifest.webmanifest theme_color must be #1B7A8C"
@@ -892,8 +907,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v7" in sw_txt, "sw.js cache version must be bumped to azuria-v7"
-    for stale in ("orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v8" in sw_txt, "sw.js cache version must be bumped to azuria-v8"
+    for stale in ("azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -911,7 +926,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria landscape), sw.js (azuria-v7 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v8 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 if __name__ == "__main__":

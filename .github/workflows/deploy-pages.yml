@@ -47,6 +47,8 @@ jobs:
           python scripts/generate_audio.py || echo "Fallback TTS"
 
       - name: Rebuild PWA files
+        env:
+          AZURIA_APP_VERSION: "1.0.${{ github.run_number }}"
         run: python scripts/build_app.py
 
       - name: Stage static PWA site

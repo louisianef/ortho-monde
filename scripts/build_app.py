@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -69,6 +70,7 @@ def sync_capacitor_assets() -> int:
 
 
 def build() -> None:
+    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.3").strip() or "1.0.3"
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
     styles = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
 
@@ -92,6 +94,7 @@ def build() -> None:
 
     base_html = (
         template
+        .replace("/*__APP_VERSION__*/", app_version)
         .replace("/*__FAVICON_DATA__*/", favicon_data_uri)
         .replace("/*__STYLES__*/", styles)
         .replace("/*__WORDS_DATA__*/null", words_raw)
@@ -160,7 +163,7 @@ def build() -> None:
         + len(house_obj.get("petAccessories", []))
     )
     manifest_clips = sum(len(audio_obj.get(k, {})) for k in ("words", "tips", "rules", "fx"))
-    print("[OK] Built Azuria Atlas 2.5D:")
+    print(f"[OK] Built Azuria Atlas 2.5D (v{app_version}):")
     print(f"  - Dictées     : {len(words_obj['lists'])} listes, {total_words} mots ({len(artworks_obj)} illustrations embarquées)")
     print(f"  - Homophones  : {len(homo_obj['belts'])} ceintures, {total_homo} exercices")
     print(f"  - Conjugaison : {len(conj_obj['belts'])} ceintures, {total_conj} exercices")
