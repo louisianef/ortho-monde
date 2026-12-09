@@ -463,7 +463,8 @@ function normalizeLoadedState(parsed) {
             scrambleDone: Boolean(p.scrambleDone),
             quizBest: Math.max(0, Number(p.quizBest || 0) || 0),
             scrambleBest: Math.max(0, Number(p.scrambleBest || 0) || 0),
-            learnedWordIds: Array.isArray(p.learnedWordIds) ? Array.from(new Set(p.learnedWordIds.map(String))) : []
+            learnedWordIds: Array.isArray(p.learnedWordIds) ? Array.from(new Set(p.learnedWordIds.map(String))) : [],
+            manualUnlocked: Boolean(p.manualUnlocked)
           };
         });
       }
@@ -472,7 +473,8 @@ function normalizeLoadedState(parsed) {
         packs: normPacks,
         finaleDone: Boolean(entry.finaleDone),
         finaleBest: Math.max(0, Number(entry.finaleBest || 0) || 0),
-        legacyFinaleUnlocked: Boolean(entry.legacyFinaleUnlocked)
+        legacyFinaleUnlocked: Boolean(entry.legacyFinaleUnlocked),
+        manualFinaleUnlocked: Boolean(entry.manualFinaleUnlocked)
       };
     });
   }
@@ -505,7 +507,8 @@ function normalizeLoadedState(parsed) {
           packs: {},
           finaleDone: Boolean(st.dictation),
           finaleBest: st.dictation ? Number(merged.listStepBest?.[lid]?.dictation || 80) : 0,
-          legacyFinaleUnlocked: true
+          legacyFinaleUnlocked: true,
+          manualFinaleUnlocked: false
         };
       }
       const t3Key = `${lid}::3`;
@@ -515,7 +518,8 @@ function normalizeLoadedState(parsed) {
           packs: {},
           finaleDone: Boolean(st.dictation),
           finaleBest: st.dictation ? Number(merged.listStepBest?.[lid]?.dictation || 80) : 0,
-          legacyFinaleUnlocked: true
+          legacyFinaleUnlocked: true,
+          manualFinaleUnlocked: false
         };
       }
     }
@@ -2593,7 +2597,10 @@ function getListProgressMetaSafe(l, tierOverride = null) {
   const steps = state.listSteps?.[l.id] || {};
   const listComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && Boolean(tp.finaleDone));
   const rawPct = tierTotal > 0 ? Math.round((writtenCount / tierTotal) * 100) : 0;
-  const hasAny = writtenCount > 0 || masteredCount > 0 || Boolean(tp.finaleDone) || Object.keys(tp.packs || {}).length > 0;
+  const hasRealPack = Object.values(tp.packs || {}).some((pk) => (
+    pk && (pk.learnDone || pk.quizDone || pk.scrambleDone || (Array.isArray(pk.learnedWordIds) && pk.learnedWordIds.length > 0))
+  ));
+  const hasAny = writtenCount > 0 || masteredCount > 0 || Boolean(tp.finaleDone) || hasRealPack;
   const realPct = listComplete ? 100 : hasAny ? Math.max(1, Math.min(99, rawPct)) : 0;
   const isStarted = !listComplete && realPct > 0;
   const fbMeta = typeof getListNextStepMeta === "function" ? getListNextStepMeta(l, state, tierMax) : null;
@@ -2784,7 +2791,8 @@ function ensureDicteeTierProgress(listId, tierOverride = null, createIfMissing =
       packs: {},
       finaleDone: false,
       finaleBest: 0,
-      legacyFinaleUnlocked: false
+      legacyFinaleUnlocked: false,
+      manualFinaleUnlocked: false
     };
     if (!createIfMissing) return fresh;
     state.dicteePackProgress[key] = fresh;
@@ -2795,6 +2803,7 @@ function ensureDicteeTierProgress(listId, tierOverride = null, createIfMissing =
   entry.finaleDone = Boolean(entry.finaleDone);
   entry.finaleBest = Math.max(0, Number(entry.finaleBest || 0) || 0);
   entry.legacyFinaleUnlocked = Boolean(entry.legacyFinaleUnlocked);
+  entry.manualFinaleUnlocked = Boolean(entry.manualFinaleUnlocked);
   return entry;
 }
 
@@ -2807,7 +2816,8 @@ function ensureDicteePackEntry(tierProg, packIndex) {
       scrambleDone: false,
       quizBest: 0,
       scrambleBest: 0,
-      learnedWordIds: []
+      learnedWordIds: [],
+      manualUnlocked: false
     };
   }
   const p = tierProg.packs[k];
@@ -2817,6 +2827,7 @@ function ensureDicteePackEntry(tierProg, packIndex) {
   p.quizBest = Math.max(0, Number(p.quizBest || 0) || 0);
   p.scrambleBest = Math.max(0, Number(p.scrambleBest || 0) || 0);
   p.learnedWordIds = Array.isArray(p.learnedWordIds) ? p.learnedWordIds : [];
+  p.manualUnlocked = Boolean(p.manualUnlocked);
   return p;
 }
 
@@ -3109,7 +3120,13 @@ function renderListHub(listId) {
     || (!hasRecordedAnyPack && Boolean(legacyListSteps.scramble || legacyListSteps.dictation));
   const finaleDone = Boolean(tierProg.finaleDone)
     || ((activeTier === 1 || activeTier === 3) && !hasRecordedAnyPack && Boolean(legacyListSteps.dictation));
-  const finaleUnlocked = isFullTierTrack && (allPacksScrambleDone || finaleDone || legacyFinaleUnlocked || Boolean(savedFinale));
+  const finaleUnlocked = isFullTierTrack && (
+    allPacksScrambleDone
+    || finaleDone
+    || legacyFinaleUnlocked
+    || Boolean(tierProg.manualFinaleUnlocked)
+    || Boolean(savedFinale)
+  );
 
   let frontier = null;
   if (isFullTierTrack) {
@@ -3134,11 +3151,9 @@ function renderListHub(listId) {
     return;
   }
 
-  const toggleDonePackPreserveScroll = (targetListId, packExpandKey, shouldExpand) => {
+  const renderListHubPreserveScroll = (targetListId) => {
     const screenEl = document.getElementById("screen-list");
     const prevTop = screenEl ? screenEl.scrollTop : 0;
-    if (shouldExpand) expandedDonePacks.add(packExpandKey);
-    else expandedDonePacks.delete(packExpandKey);
     renderListHub(targetListId);
     if (screenEl) {
       screenEl.scrollTop = prevTop;
@@ -3148,8 +3163,15 @@ function renderListHub(listId) {
     }
   };
 
+  const toggleDonePackPreserveScroll = (targetListId, packExpandKey, shouldExpand) => {
+    if (shouldExpand) expandedDonePacks.add(packExpandKey);
+    else expandedDonePacks.delete(packExpandKey);
+    renderListHubPreserveScroll(targetListId);
+  };
+
   packStates.forEach((ps, i) => {
-    const packUnlocked = !isFullTierTrack || i === 0 || packStates[i - 1].scrambleDone;
+    const pk = (isFullTierTrack && tierProg.packs?.[String(i)]) ? tierProg.packs[String(i)] : {};
+    const packUnlocked = !isFullTierTrack || i === 0 || packStates[i - 1].scrambleDone || Boolean(pk.manualUnlocked);
     const masteredInPack = ps.packWords.filter((w) => state.mastered?.[w.id]).length;
     const isPackDone = Boolean(
       isFullTierTrack && (
@@ -3181,21 +3203,27 @@ function renderListHub(listId) {
     if (!packUnlocked) {
       const section = document.createElement("section");
       section.className = `dt-pack-section dt-theme-${i % 4} is-collapsed-locked is-locked`;
-      const lockBtn = document.createElement("button");
-      lockBtn.type = "button";
-      lockBtn.className = "dt-pack-collapse-row";
-      lockBtn.innerHTML = `<span>🔒 Paquet ${i + 1} · ${ps.packWords.length} mots</span> <span class="dt-collapse-pill">Verrouillé</span>`;
-      lockBtn.addEventListener("click", () => {
-        showDicteeTrailLockFeedback(lockBtn, `Termine d'abord le Paquet ${i} (Lettres en vrac) !`);
-      });
-      section.appendChild(lockBtn);
+      const lockRow = document.createElement("div");
+      lockRow.className = "dt-pack-collapse-row";
+      lockRow.innerHTML = `<span class="dt-pack-locked-label">🔒 Paquet ${i + 1} · ${ps.packWords.length} mots</span><button type="button" class="dt-unlock-pack-btn js-dt-unlock-pack" aria-label="Débloquer le Paquet ${i + 1} (${ps.packWords.length} mots)">🔓 Débloquer</button>`;
+      const unlockBtn = lockRow.querySelector(".js-dt-unlock-pack");
+      if (unlockBtn) {
+        unlockBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          sfx.tap();
+          ensureDicteePackEntry(ensureDicteeTierProgress(listId, activeTier, true), i).manualUnlocked = true;
+          saveState();
+          renderListHubPreserveScroll(listId);
+        });
+      }
+      section.appendChild(lockRow);
       trailWrap.appendChild(section);
       return;
     }
 
     const step1Unlocked = packUnlocked;
-    const step2Unlocked = !isFullTierTrack || (packUnlocked && ps.learnDone);
-    const step3Unlocked = !isFullTierTrack || (packUnlocked && ps.learnDone && ps.quizDone);
+    const step2Unlocked = packUnlocked;
+    const step3Unlocked = packUnlocked;
 
     const doneStepsCount = (ps.learnDone ? 1 : 0) + (ps.quizDone ? 1 : 0) + (ps.scrambleDone ? 1 : 0);
 
@@ -3346,8 +3374,9 @@ function renderListHub(listId) {
     let actionHtml = "";
     if (!finaleUnlocked) {
       actionHtml = `
+        <div class="dt-finale-unlock-note">Tu connais déjà les mots ? Débloque et lance directement la Grande Dictée !</div>
         <div class="dt-resume-row">
-          <button type="button" class="btn btn-soft btn-sm js-dt-finale-locked">🔒 Termine tous les paquets pour débloquer</button>
+          <button type="button" class="btn btn-primary btn-sm js-dt-finale-unlock">🔓 Débloquer la Grande Dictée</button>
         </div>
       `;
     } else if (savedFinale) {
@@ -3380,11 +3409,13 @@ function renderListHub(listId) {
       ${actionHtml}
     `;
 
-    const lockedBtn = finaleCard.querySelector(".js-dt-finale-locked");
-    if (lockedBtn) {
-      lockedBtn.addEventListener("click", () => {
-        const nextP = frontier && frontier.packIndex >= 0 ? frontier.packIndex + 1 : 1;
-        showDicteeTrailLockFeedback(lockedBtn, `Termine d'abord le Paquet ${nextP} pour débloquer la Grande Dictée !`);
+    const unlockFinaleBtn = finaleCard.querySelector(".js-dt-finale-unlock");
+    if (unlockFinaleBtn) {
+      unlockFinaleBtn.addEventListener("click", () => {
+        sfx.tap();
+        ensureDicteeTierProgress(listId, activeTier, true).manualFinaleUnlocked = true;
+        saveState();
+        startDictation({ isFinale: true, resume: false });
       });
     }
     const resumeBtn = finaleCard.querySelector(".js-dt-finale-resume");
@@ -3441,20 +3472,22 @@ let learnSession = {
 
 function buildStepJourneyMiniHtml(states = {}) {
   const steps = [
-    { key: "learn", title: "1. Apprendre les mots", doneSub: "Fait !", nextSub: "Observe et écris chaque mot", lockSub: "À venir" },
-    { key: "quiz", title: "2. Quiz des pièges", doneSub: "Validé !", nextSub: "Choisis la bonne orthographe", lockSub: "Choisis la bonne orthographe" },
-    { key: "scramble", title: "3. Lettres en vrac", doneSub: "Validé !", nextSub: "Remets les lettres dans l'ordre", lockSub: "Remets les lettres dans l'ordre" },
-    { key: "finale", title: "4. Grande Dictée", doneSub: "Validée !", nextSub: "Écris tous les mots sans aide", lockSub: "Écris tous les mots sans aide" }
+    { key: "learn", title: "1. Apprendre les mots", doneSub: "Fait !", nextSub: "Observe et écris chaque mot", openSub: "Accès libre", lockSub: "À venir" },
+    { key: "quiz", title: "2. Quiz des pièges", doneSub: "Validé !", nextSub: "Choisis la bonne orthographe", openSub: "Choisis la bonne orthographe", lockSub: "Choisis la bonne orthographe" },
+    { key: "scramble", title: "3. Lettres en vrac", doneSub: "Validé !", nextSub: "Remets les lettres dans l'ordre", openSub: "Remets les lettres dans l'ordre", lockSub: "Remets les lettres dans l'ordre" },
+    { key: "finale", title: "4. Grande Dictée", doneSub: "Validée !", nextSub: "Écris tous les mots sans aide", openSub: "Écris tous les mots sans aide", lockSub: "Écris tous les mots sans aide" }
   ];
   return steps.map((s) => {
     const st = states[s.key] || "locked";
     const cls = st === "done" ? "is-done" : st === "next" ? "is-next" : "is-locked";
-    const icon = st === "done" ? "✅" : st === "next" ? "👉" : "🔒";
+    const icon = st === "done" ? "✅" : st === "next" ? "👉" : st === "open" ? "🔓" : "🔒";
     const sub = st === "done"
       ? (states[`${s.key}Sub`] || s.doneSub)
       : st === "next"
         ? (states[`${s.key}Sub`] || s.nextSub)
-        : (states[`${s.key}Sub`] || s.lockSub);
+        : st === "open"
+          ? (states[`${s.key}Sub`] || s.openSub || s.lockSub)
+          : (states[`${s.key}Sub`] || s.lockSub);
     return `<div class="sjm-step ${cls}"><div class="sjm-title">${icon} ${escHtml(s.title)}</div><div class="sjm-sub">${escHtml(sub)}</div></div>`;
   }).join("");
 }
@@ -3753,11 +3786,15 @@ function completeLearnPack() {
   if (completePane) {
     const pNum = learnSession.packIndex + 1;
     const pTotal = learnSession.packCount;
+    const tp = (learnSession.isFullTierTrack && learnSession.listId)
+      ? ensureDicteeTierProgress(learnSession.listId, learnSession.tier, false)
+      : null;
+    const pk = tp?.packs?.[String(learnSession.packIndex)] || {};
     const journeyHtml = buildStepJourneyMiniHtml({
       learn: "done",
-      quiz: "next",
-      scramble: "locked",
-      finale: "locked"
+      quiz: pk.quizDone ? "done" : "next",
+      scramble: pk.scrambleDone ? "done" : "open",
+      finale: tp?.finaleDone ? "done" : "open"
     });
     completePane.classList.remove("hidden");
     completePane.innerHTML = `
@@ -5324,10 +5361,10 @@ function finishSession(mode, score, total, maxCombo, recap) {
           nextActionPack = qzSessionMeta.packIndex;
           nextActionLabel = "🧩 Continuer : Lettres en vrac →";
           journeyStates = {
-            learn: "done",
+            learn: pk.learnDone ? "done" : "open",
             quiz: "done",
-            scramble: "next",
-            finale: tp.finaleDone ? "done" : "locked"
+            scramble: pk.scrambleDone ? "done" : "next",
+            finale: tp.finaleDone ? "done" : "open"
           };
         } else {
           thresholdMsg = `🎯 Objectif 70 % pour débloquer l'étape suivante — tu as fait ${pct} %. Retente cette étape : tes mots ratés passeront en premier !`;
@@ -5336,10 +5373,10 @@ function finishSession(mode, score, total, maxCombo, recap) {
           nextActionLabel = "🔁 Retenter cette étape (erreurs en premier)";
           hideRetryErrors = true;
           journeyStates = {
-            learn: "done",
+            learn: pk.learnDone ? "done" : "open",
             quiz: "next",
-            scramble: pk.scrambleDone ? "done" : "locked",
-            finale: tp.finaleDone ? "done" : "locked"
+            scramble: pk.scrambleDone ? "done" : "open",
+            finale: tp.finaleDone ? "done" : "open"
           };
         }
       } else {
@@ -5368,10 +5405,10 @@ function finishSession(mode, score, total, maxCombo, recap) {
             nextActionLabel = "🏆 Continuer : Grande Dictée →";
           }
           journeyStates = {
-            learn: "done",
-            quiz: "done",
+            learn: pk.learnDone ? "done" : "open",
+            quiz: pk.quizDone ? "done" : "open",
             scramble: "done",
-            finale: tp.finaleDone ? "done" : (scSessionMeta.packIndex + 1 >= packs.length ? "next" : "locked")
+            finale: tp.finaleDone ? "done" : (scSessionMeta.packIndex + 1 >= packs.length ? "next" : "open")
           };
         } else {
           thresholdMsg = `🎯 Objectif 70 % pour débloquer l'étape suivante — tu as fait ${pct} %. Retente cette étape : tes mots ratés passeront en premier !`;
@@ -5380,10 +5417,10 @@ function finishSession(mode, score, total, maxCombo, recap) {
           nextActionLabel = "🔁 Retenter cette étape (erreurs en premier)";
           hideRetryErrors = true;
           journeyStates = {
-            learn: "done",
-            quiz: "done",
+            learn: pk.learnDone ? "done" : "open",
+            quiz: pk.quizDone ? "done" : "open",
             scramble: "next",
-            finale: tp.finaleDone ? "done" : "locked"
+            finale: tp.finaleDone ? "done" : "open"
           };
         }
       } else {
@@ -5399,6 +5436,11 @@ function finishSession(mode, score, total, maxCombo, recap) {
         const tp = ensureDicteeTierProgress(activeListId, dcSessionMeta.tier, true);
         const wasDict = Boolean(state.listSteps[activeListId].dictation);
         tp.finaleBest = Math.max(tp.finaleBest || 0, pct);
+        const tWords = getListWordsForTier(getListById(activeListId), dcSessionMeta.tier);
+        const packs = splitWordsIntoPacks(tWords);
+        const allLearnDone = packs.length > 0 && packs.every((_, idx) => Boolean(tp.packs?.[String(idx)]?.learnDone));
+        const allQuizDone = packs.length > 0 && packs.every((_, idx) => Boolean(tp.packs?.[String(idx)]?.quizDone));
+        const allScrambleDone = packs.length > 0 && packs.every((_, idx) => Boolean(tp.packs?.[String(idx)]?.scrambleDone));
         const passed = pct >= 80;
         if (passed) {
           tp.finaleDone = true;
@@ -5409,9 +5451,9 @@ function finishSession(mode, score, total, maxCombo, recap) {
             unlockedDicteeTrophy = typeof unlockTrophy === "function" ? (unlockTrophy(tObj.id) || tObj) : tObj;
           }
           journeyStates = {
-            learn: "done",
-            quiz: "done",
-            scramble: "done",
+            learn: allLearnDone ? "done" : "open",
+            quiz: allQuizDone ? "done" : "open",
+            scramble: allScrambleDone ? "done" : "open",
             finale: "done"
           };
         } else {
@@ -5421,9 +5463,9 @@ function finishSession(mode, score, total, maxCombo, recap) {
           nextActionLabel = "🔁 Retenter la Grande Dictée (erreurs en premier)";
           hideRetryErrors = true;
           journeyStates = {
-            learn: "done",
-            quiz: "done",
-            scramble: "done",
+            learn: allLearnDone ? "done" : "open",
+            quiz: allQuizDone ? "done" : "open",
+            scramble: allScrambleDone ? "done" : "open",
             finale: "next"
           };
         }

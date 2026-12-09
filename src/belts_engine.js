@@ -1,7 +1,7 @@
 /* =========================================================================
    CHARIVARI BELTS QUEST ENGINE (HOMOPHONES, CONJUGAISON, GRAMMAIRE)
    3-Stage Progression:
-   1) 3 complete Training Cards with 0 mistakes (5/5 each -> perfectCards >= 3)
+   1) 3 complete Training Cards with 0 mistakes (10/10 each -> perfectCards >= 3)
    2) Practice Challenge (10 mixed exercises, >= 80% -> practicePassed)
    3) Official Charivari Belt Exam (8/10 or 10/12 -> Master's Chest + 3D Trophy)
    ========================================================================= */
@@ -350,25 +350,69 @@ function pickSmartEarlierExamQuestions(disc, earlierBelts, targetCount) {
   return picked.slice(0, targetCount);
 }
 
-function pickBeltTrainCardSlice(exercises, cardNum, retryShift = 0) {
+function pickBeltTrainCardSlice(exercises, cardNum, retryShift = 0, disc = null, beltId = null) {
   const pool = Array.isArray(exercises) ? exercises : [];
   const total = pool.length;
   if (!total) return [];
-  const count = Math.min(5, total);
-  const sliceSize = 5;
+  const count = Math.min(10, total);
+  const sliceSize = 10;
   const numSlices = Math.max(1, Math.ceil(total / sliceSize));
-  const sliceIndex = (Math.max(1, cardNum) - 1 + Math.max(0, retryShift)) % numSlices;
+  const safeCard = Math.max(1, Number(cardNum) || 1);
+  const safeShift = Math.max(0, Number(retryShift) || 0);
+  const sliceIndex = (safeCard - 1 + safeShift) % numSlices;
   const start = (sliceIndex * sliceSize) % total;
+
+  const rotatedIndices = [];
+  for (let offset = 0; offset < total; offset++) {
+    rotatedIndices.push((start + offset) % total);
+  }
 
   const picked = [];
   const usedIdx = new Set();
-  for (let offset = 0; offset < total && picked.length < count; offset++) {
-    const idx = (start + offset) % total;
-    if (!usedIdx.has(idx)) {
-      usedIdx.add(idx);
-      picked.push(pool[idx]);
+  const usedKeys = new Set();
+
+  const useSmart = Boolean(disc && beltId);
+  const bp = useSmart ? ensureBeltProgress(beltId) : null;
+  const seenSet = useSmart ? new Set(bp.seenKeys || []) : null;
+  const missedSet = useSmart ? new Set(bp.missedKeys || []) : null;
+
+  const keyFor = (idx) => (useSmart ? getBeltExerciseKey(disc, beltId, pool[idx]) : "");
+  const tryPush = (idx, markReplay = false) => {
+    if (picked.length >= count || usedIdx.has(idx)) return false;
+    const k = keyFor(idx);
+    if (k && usedKeys.has(k)) return false;
+    usedIdx.add(idx);
+    if (k) usedKeys.add(k);
+    picked.push(markReplay ? Object.assign({}, pool[idx], { _isErrorReplay: true }) : pool[idx]);
+    return true;
+  };
+
+  if (useSmart) {
+    if (missedSet.size > 0) {
+      const missedIndices = rotatedIndices.filter((idx) => {
+        const k = keyFor(idx);
+        return Boolean(k && missedSet.has(k));
+      });
+      const maxMissed = Math.min(2, count);
+      const shuffledMissed = shuffleArr(missedIndices);
+      for (let i = 0; i < shuffledMissed.length && picked.length < maxMissed; i++) {
+        tryPush(shuffledMissed[i], true);
+      }
+    }
+
+    for (let i = 0; i < rotatedIndices.length && picked.length < count; i++) {
+      const idx = rotatedIndices[i];
+      const k = keyFor(idx);
+      if (!k || !seenSet.has(k)) {
+        tryPush(idx, false);
+      }
     }
   }
+
+  for (let i = 0; i < rotatedIndices.length && picked.length < count; i++) {
+    tryPush(rotatedIndices[i], false);
+  }
+
   return shuffleArr(picked);
 }
 
@@ -461,7 +505,7 @@ function openBeltMap(disc) {
       let ctaLabel = "▶ Lire la leçon";
       if (nextStep === "train") {
         stepPill = `🃏 2/4 Cartes (${tbPerfect}/3)`;
-        stepSub = `Carte ${tbPerfect + 1} sur 3 sans faute (5/5) • ${getBeltObjectiveText(targetBelt)}`;
+        stepSub = `Carte ${tbPerfect + 1} sur 3 sans faute (10/10) • ${getBeltObjectiveText(targetBelt)}`;
         ctaLabel = `▶ Carte N°${tbPerfect + 1}`;
       } else if (nextStep === "practice") {
         stepPill = "⚡ 3/4 Défi Pratique";
@@ -826,14 +870,14 @@ function openBeltMissionModal(disc, beltObj, stepOverride = null) {
       if (stepGoalEl) {
         stepGoalEl.textContent = perfectCards >= 3
           ? "Tes 3 cartes sans faute sont déjà validées ! Rejoue une carte pour t'entraîner."
-          : `Réussis la Carte N°${perfectCards + 1} sans aucune faute (5 / 5) pour allumer le cercle vert !`;
+          : `Réussis la Carte N°${perfectCards + 1} sans aucune faute (10 / 10) pour allumer le cercle vert !`;
       }
       if (stepCtaEl) {
         stepCtaEl.dataset.mode = "train";
         stepCtaEl.disabled = false;
         stepCtaEl.textContent = perfectCards >= 3
-          ? "🔁 Rejouer une carte (5 questions)"
-          : `▶ Lancer Carte N°${perfectCards + 1} (5 / 5)`;
+          ? "🔁 Rejouer une carte (10 questions)"
+          : `▶ Lancer Carte N°${perfectCards + 1} (10 / 10)`;
       }
       if (passInfoEl) {
         passInfoEl.classList.remove("hidden");
@@ -894,7 +938,7 @@ function buildBeltQuestions(disc, beltObj, mode) {
   });
 
   if (mode === "train") {
-    return pickBeltTrainCardSlice(beltObj.exercises, bpCardNum, bpTrainRetryShift).map((ex) => tagEx(ex, true));
+    return pickBeltTrainCardSlice(beltObj.exercises, bpCardNum, bpTrainRetryShift, disc, beltObj.id).map((ex) => tagEx(ex, true));
   }
 
   if (mode === "practice") {
@@ -976,7 +1020,7 @@ function startBeltSession(mode) {
   if (cardBadge) {
     cardBadge.classList.remove("hidden");
     if (mode === "train") {
-      cardBadge.textContent = `Carte N°${bpCardNum} • Objectif : 5 / 5 sans faute`;
+      cardBadge.textContent = `Carte N°${bpCardNum} • Objectif : 10 / 10 sans faute`;
     } else if (mode === "practice") {
       cardBadge.textContent = "Défi Pratique • Objectif : 8 / 10 (80 %)";
     } else {

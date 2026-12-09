@@ -551,23 +551,25 @@ def validate_belts_data() -> set[tuple[str, str]]:
     aux_glue_re = re.compile(r"^(?:a|as|ai|avons|avez|ont|est|es|suis|sommes|êtes|sont)\s+\S+", re.I)
     total_train = 0
     total_exam = 0
+    min_train = 30
 
     # 1. Homophones
     homo = json.loads((ROOT / "data" / "belts_homophones.json").read_text(encoding="utf-8"))
     assert [b["belt"] for b in homo["belts"]] == BELT_ORDER, "Homophones belt order mismatch"
-    h_char, h_gen = 0, 0
+    h_char, h_gen, h_train = 0, 0, 0
     for b in homo["belts"]:
         belt_pairs.add(("homophones", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
         train_ex = b["exercises"]
         exam_ex = b.get("examExercises") or []
-        assert len(train_ex) >= 15, f"Too few exercises in {b['id']}"
+        assert len(train_ex) >= min_train, f"Too few exercises in {b['id']} ({len(train_ex)} < {min_train})"
         assert len(exam_ex) >= 10, f"Too few examExercises in {b['id']}"
         train_keys = [_belt_ex_key("homophones", ex) for ex in train_ex]
         exam_keys = [_belt_ex_key("homophones", ex) for ex in exam_ex]
         assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
         assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
         assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        h_train += len(train_ex)
         total_train += len(train_ex)
         total_exam += len(exam_ex)
         for idx, ex in enumerate(train_ex + exam_ex):
@@ -580,23 +582,25 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 h_char += 1
             else:
                 h_gen += 1
+    assert h_train == 330, f"Expected 330 Homophones training exercises, found {h_train}"
 
     # 2. Conjugaison
     conj = json.loads((ROOT / "data" / "belts_conjugaison.json").read_text(encoding="utf-8"))
     assert [b["belt"] for b in conj["belts"]] == BELT_ORDER, "Conjugaison belt order mismatch"
-    c_char, c_gen = 0, 0
+    c_char, c_gen, c_train = 0, 0, 0
     for b in conj["belts"]:
         belt_pairs.add(("conjugaison", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
         train_ex = b["exercises"]
         exam_ex = b.get("examExercises") or []
-        assert len(train_ex) >= 14, f"Too few exercises in {b['id']}"
+        assert len(train_ex) >= min_train, f"Too few exercises in {b['id']} ({len(train_ex)} < {min_train})"
         assert len(exam_ex) >= 10, f"Too few examExercises in {b['id']}"
         train_keys = [_belt_ex_key("conjugaison", ex) for ex in train_ex]
         exam_keys = [_belt_ex_key("conjugaison", ex) for ex in exam_ex]
         assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
         assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
         assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        c_train += len(train_ex)
         total_train += len(train_ex)
         total_exam += len(exam_ex)
         for idx, ex in enumerate(train_ex + exam_ex):
@@ -610,17 +614,18 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 c_char += 1
             else:
                 c_gen += 1
+    assert c_train == 330, f"Expected 330 Conjugaison training exercises, found {c_train}"
 
     # 3. Grammaire
     gram = json.loads((ROOT / "data" / "belts_grammaire.json").read_text(encoding="utf-8"))
     assert [b["belt"] for b in gram["belts"]] == BELT_ORDER, "Grammaire belt order mismatch"
-    g_char, g_gen = 0, 0
+    g_char, g_gen, g_train = 0, 0, 0
     for b in gram["belts"]:
         belt_pairs.add(("grammaire", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
         train_ex = b["exercises"]
         exam_ex = b.get("examExercises") or []
-        assert len(train_ex) >= 14, f"Too few exercises in {b['id']}"
+        assert len(train_ex) >= min_train, f"Too few exercises in {b['id']} ({len(train_ex)} < {min_train})"
         min_exam = 12 if b["id"] == "gram-blanche" else 10
         assert len(exam_ex) >= min_exam, f"Too few examExercises in {b['id']}"
         train_keys = [_belt_ex_key("grammaire", ex) for ex in train_ex]
@@ -628,6 +633,7 @@ def validate_belts_data() -> set[tuple[str, str]]:
         assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
         assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
         assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        g_train += len(train_ex)
         total_train += len(train_ex)
         total_exam += len(exam_ex)
         if b["id"] == "gram-blanche":
@@ -658,11 +664,12 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 g_char += 1
             else:
                 g_gen += 1
+    assert g_train == 330, f"Expected 330 Grammaire training exercises, found {g_train}"
 
-    assert total_train == 511, f"Expected 511 training belt exercises, found {total_train}"
+    assert total_train == 990, f"Expected 990 training belt exercises, found {total_train}"
     assert total_exam == 332, f"Expected 332 exam belt exercises, found {total_exam}"
     total_ex = h_char + h_gen + c_char + c_gen + g_char + g_gen
-    assert total_ex == 843, f"Expected 843 total belt exercises (511 train + 332 exam), found {total_ex}"
+    assert total_ex == 1322, f"Expected 1322 total belt exercises (990 train + 332 exam), found {total_ex}"
 
     # 4. Shop items
     shop = json.loads((ROOT / "data" / "shop_items.json").read_text(encoding="utf-8"))
@@ -1014,6 +1021,16 @@ def validate_js_and_css_modules() -> None:
     for tok in ("seenKeys", "missedKeys"):
         assert tok in app_src, f"Missing smart exam tracking '{tok}' in src/app.js"
         assert tok in belts_src, f"Missing smart exam tracking '{tok}' in src/belts_engine.js"
+    for unlock_tok in ("manualUnlocked", "manualFinaleUnlocked"):
+        assert unlock_tok in app_src, f"Missing v1.0.14 free-unlock field '{unlock_tok}' in src/app.js"
+        assert unlock_tok in cloud_src, f"Missing v1.0.14 free-unlock sync field '{unlock_tok}' in src/cloud_sync.js"
+    assert "sliceSize = 10" in belts_src and "10 / 10" in belts_src, (
+        "src/belts_engine.js must configure 10-question training cards (sliceSize = 10 and 10 / 10)"
+    )
+    for legacy_card_tok in ("5/5", "5 / 5", "(5 questions)"):
+        assert legacy_card_tok not in belts_src, (
+            f"Legacy 5-question token '{legacy_card_tok}' must not remain in src/belts_engine.js"
+        )
 
     print(
         f"[PASS] Modular JS & CSS verified ({len(JS_MODULES)} JS files, {total_decls} unique top-level declarations, "
@@ -1122,8 +1139,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v18" in sw_txt, "sw.js cache version must be bumped to azuria-v18"
-    for stale in ("azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v19" in sw_txt, "sw.js cache version must be bumped to azuria-v19"
+    for stale in ("azuria-v18", "azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "reqUrl.origin !== self.location.origin" in sw_txt, "sw.js must bypass cross-origin requests"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
@@ -1161,7 +1178,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v18 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v19 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:

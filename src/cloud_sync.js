@@ -433,7 +433,8 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
         scrambleDone: Boolean(lp.scrambleDone || rp.scrambleDone),
         quizBest: Math.max(Number(lp.quizBest || 0) || 0, Number(rp.quizBest || 0) || 0),
         scrambleBest: Math.max(Number(lp.scrambleBest || 0) || 0, Number(rp.scrambleBest || 0) || 0),
-        learnedWordIds: Array.from(learnedSet)
+        learnedWordIds: Array.from(learnedSet),
+        manualUnlocked: Boolean(lp.manualUnlocked || rp.manualUnlocked)
       };
     });
     mergedPacks[tKey] = {
@@ -441,7 +442,8 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
       packs: combinedPacks,
       finaleDone: Boolean(lt.finaleDone || rt.finaleDone),
       finaleBest: Math.max(Number(lt.finaleBest || 0) || 0, Number(rt.finaleBest || 0) || 0),
-      legacyFinaleUnlocked: Boolean(lt.legacyFinaleUnlocked || rt.legacyFinaleUnlocked)
+      legacyFinaleUnlocked: Boolean(lt.legacyFinaleUnlocked || rt.legacyFinaleUnlocked),
+      manualFinaleUnlocked: Boolean(lt.manualFinaleUnlocked || rt.manualFinaleUnlocked)
     };
   });
   merged.dicteePackProgress = mergedPacks;
@@ -870,7 +872,7 @@ const CloudSync = (() => {
     const token = await _ensureFreshToken(false);
     if (!token || !cfg || !_session) return false;
     const url = _getFirestoreDocUrl(cfg, _session.uid);
-    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.13") : "1.0.13").slice(0, 24);
+    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.14") : "1.0.14").slice(0, 24);
     const ts = Math.max(1, Math.floor(Number(stateObj.updatedAt || Date.now()) || Date.now()));
     const heroName = String(stateObj.heroName || "").slice(0, 60);
     const xpVal = Math.max(0, Math.min(10000000, Math.floor(Number(stateObj.xp || 0) || 0)));

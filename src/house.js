@@ -581,6 +581,11 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   const sv = st.grandDicteeSave?.[tierKey];
   const legacySteps = st.listSteps?.[listId] || {};
 
+  const hasPackRealProgress = (p) => Boolean(
+    p && (p.learnDone || p.quizDone || p.scrambleDone || (Array.isArray(p.learnedWordIds) && p.learnedWordIds.length > 0))
+  );
+  const hasRealTierPackProgress = pmKeys.some((k) => hasPackRealProgress(pm[k]));
+
   const hasAnyRecordedListPack = Boolean(
     listId && st.dicteePackProgress && Object.keys(st.dicteePackProgress).some((k) => {
       if (!k.startsWith(`${listId}::`)) return false;
@@ -588,9 +593,7 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
       if (!entry || typeof entry !== "object") return false;
       if (entry.finaleDone) return true;
       const ep = entry.packs || {};
-      return Object.values(ep).some((p) => (
-        p && (p.learnDone || p.quizDone || p.scrambleDone || (Array.isArray(p.learnedWordIds) && p.learnedWordIds.length > 0))
-      ));
+      return Object.values(ep).some((p) => hasPackRealProgress(p));
     })
   );
 
@@ -643,7 +646,7 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
     }
   }
 
-  if (!pmKeys.length && !hasAnyRecordedListPack && packCount > 0) {
+  if (!hasRealTierPackProgress && !hasAnyRecordedListPack && packCount > 0) {
     if (legacySteps.scramble || legacySteps.dictation) {
       packEarnedUnits = Math.max(packEarnedUnits, packCount * 3);
       activePackIndex = -1;
@@ -658,16 +661,16 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
         Math.min(packCount * 3, Math.max(legacyStepUnits, legacyMasteredUnits))
       );
     }
-  } else if (!pmKeys.length && hasAnyRecordedListPack && packCount > 0 && masteredCount > 0 && total > 0) {
+  } else if (!hasRealTierPackProgress && hasAnyRecordedListPack && packCount > 0 && masteredCount > 0 && total > 0) {
     const masteredUnits = (masteredCount / total) * (packCount * 3);
     packEarnedUnits = Math.max(packEarnedUnits, Math.min(packCount * 3, masteredUnits));
   }
 
-  const finaleDone = Boolean(tp?.finaleDone) || (!hasAnyRecordedListPack && !pmKeys.length && Boolean(legacySteps.dictation));
+  const finaleDone = Boolean(tp?.finaleDone) || (!hasAnyRecordedListPack && !hasRealTierPackProgress && Boolean(legacySteps.dictation));
   const hasSavedFinale = Boolean(sv && Array.isArray(sv.wordIds) && sv.wordIds.length > 0 && Number(sv.index || 0) < sv.wordIds.length);
   const finaleUnit = finaleDone
     ? 2
-    : (sv && Array.isArray(sv.wordIds) && n > 0
+    : (hasSavedFinale && n > 0
       ? Math.min(1.6, (Math.max(0, Number(sv.index || 0)) / n) * 1.6)
       : 0);
 
@@ -681,8 +684,8 @@ function computeListRealProgress(l, stOverride = null, tierOverride = null) {
     writtenCount > 0
     || seenCount > 0
     || masteredCount > 0
-    || Boolean(sv)
-    || pmKeys.length > 0
+    || hasSavedFinale
+    || hasRealTierPackProgress
     || Boolean(tp?.finaleDone)
     || Boolean(legacySteps.learn || legacySteps.quiz || legacySteps.scramble || legacySteps.dictation)
   );
@@ -784,7 +787,11 @@ function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
   const selTotal = selWords.length || prog.total;
   const selSeen = selWords.length ? selWords.filter((w) => st.seen?.[w.id]).length : prog.seenCount;
   const tierPm = st.dicteePackProgress?.[`${l?.id || ""}::${tierMax}`]?.packs;
-  const hasPm = Boolean(tierPm && typeof tierPm === "object" && Object.keys(tierPm).length > 0);
+  const hasPm = Boolean(
+    tierPm && typeof tierPm === "object" && Object.values(tierPm).some((p) => (
+      p && (p.learnDone || p.quizDone || p.scrambleDone || (Array.isArray(p.learnedWordIds) && p.learnedWordIds.length > 0))
+    ))
+  );
   const learnDone = hasPm
     ? (prog.allTierLearnDone || Boolean(prog.steps?.learn))
     : (Boolean(prog.steps?.learn) || (selTotal > 0 && selSeen >= selTotal));
@@ -1252,13 +1259,13 @@ function renderParcoursModal() {
           pillCls = "is-ready";
           pillTxt = "⚡ Défi prêt !";
         } else if (bp.lessonDone && perf === 0 && !bp.trained) {
-          sub = "Étape 2/4 • Leçon lue ! Valide maintenant 3 cartes sans faute (5/5).";
+          sub = "Étape 2/4 • Leçon lue ! Valide maintenant 3 cartes sans faute (10/10).";
           pct = 20;
           pillCls = "is-progress";
           pillTxt = "🃏 3 cartes";
         } else {
           const left = Math.max(1, 3 - perf);
-          sub = `Étape 2/4 • Encore ${left} carte${left > 1 ? "s" : ""} sans faute (5/5), puis Défi et Examen.`;
+          sub = `Étape 2/4 • Encore ${left} carte${left > 1 ? "s" : ""} sans faute (10/10), puis Défi et Examen.`;
           pct = Math.max(22, 18 + Math.round((perf / 3) * 40));
         }
         inProgressItems.push({

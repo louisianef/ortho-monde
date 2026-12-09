@@ -255,6 +255,246 @@
           ],
           "tip": "Avec « tu » au présent en -er : terminaison « -es » (pas de cédille devant « e »).",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Je chantais une chanson joyeuse.",
+          "before": "Je ",
+          "after": " une chanson joyeuse.",
+          "infinitive": "chanter",
+          "tense": "présent",
+          "answer": "chante",
+          "distractors": [
+            "chantes",
+            "chantent",
+            "chantai"
+          ],
+          "tip": "Verbe en -er au présent avec « je » : terminaison -e (je chante).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Tu lances le ballon très loin.",
+          "before": "Nous ",
+          "after": " le ballon très loin.",
+          "infinitive": "lancer",
+          "tense": "présent",
+          "answer": "lançons",
+          "distractors": [
+            "lancons",
+            "lanceons",
+            "lançont"
+          ],
+          "tip": "Verbe en -cer : on met une cédille ç devant -ons (nous lançons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "J'avais une trousse toute neuve.",
+          "before": "J'",
+          "after": " une trousse toute neuve.",
+          "infinitive": "avoir",
+          "tense": "présent",
+          "answer": "ai",
+          "distractors": [
+            "a",
+            "as",
+            "es"
+          ],
+          "tip": "Verbe « avoir » au présent avec « je » : j'ai.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Vous étiez très attentifs en classe.",
+          "before": "Vous ",
+          "after": " très attentifs en classe.",
+          "infinitive": "être",
+          "tense": "présent",
+          "answer": "êtes",
+          "distractors": [
+            "etes",
+            "avez",
+            "sont"
+          ],
+          "tip": "Verbe « être » au présent avec « vous » : vous êtes (avec accent circonflexe).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Elle partage ses billes avec ses amis.",
+          "before": "Nous ",
+          "after": " nos billes avec nos amis.",
+          "infinitive": "partager",
+          "tense": "présent",
+          "answer": "partageons",
+          "distractors": [
+            "partagons",
+            "partageont",
+            "partagez"
+          ],
+          "tip": "Verbe en -ger : on garde le « e » devant -ons (nous partageons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Elles...",
+          "source": "Je joue aux échecs dans le salon.",
+          "before": "Elles ",
+          "after": " aux échecs dans le salon.",
+          "infinitive": "jouer",
+          "tense": "présent",
+          "answer": "jouent",
+          "distractors": [
+            "joue",
+            "joues",
+            "jouons"
+          ],
+          "tip": "Verbe en -er au présent avec « elles » : terminaison -ent (elles jouent).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tu avais une jolie bicyclette.",
+          "before": "Tu ",
+          "after": " une jolie bicyclette.",
+          "infinitive": "avoir",
+          "tense": "présent",
+          "answer": "as",
+          "distractors": [
+            "a",
+            "es",
+            "ai"
+          ],
+          "tip": "Verbe « avoir » au présent avec « tu » : toujours -s (tu as).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Le petit chaton était très curieux.",
+          "before": "Le petit chaton ",
+          "after": " très curieux.",
+          "infinitive": "être",
+          "tense": "présent",
+          "answer": "est",
+          "distractors": [
+            "et",
+            "es",
+            "a"
+          ],
+          "tip": "Verbe « être » au présent avec « le petit chaton » (= il) : est.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Nous commencions notre dessin.",
+          "before": "Nous ",
+          "after": " notre dessin.",
+          "infinitive": "commencer",
+          "tense": "présent",
+          "answer": "commençons",
+          "distractors": [
+            "commencons",
+            "commenceons",
+            "commençions"
+          ],
+          "tip": "Verbe en -cer : cédille ç devant -ons (nous commençons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Vous...",
+          "source": "Tu regardes la lune au télescope.",
+          "before": "Vous ",
+          "after": " la lune au télescope.",
+          "infinitive": "regarder",
+          "tense": "présent",
+          "answer": "regardez",
+          "distractors": [
+            "regarder",
+            "regardes",
+            "regardent"
+          ],
+          "tip": "Verbe en -er au présent avec « vous » : terminaison -ez (vous regardez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "J'étais prêt pour la randonnée.",
+          "before": "Je ",
+          "after": " prêt pour la randonnée.",
+          "infinitive": "être",
+          "tense": "présent",
+          "answer": "suis",
+          "distractors": [
+            "suit",
+            "es",
+            "ai"
+          ],
+          "tip": "Verbe « être » au présent avec « je » : je suis.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Ils voyagent souvent en train.",
+          "before": "Nous ",
+          "after": " souvent en train.",
+          "infinitive": "voyager",
+          "tense": "présent",
+          "answer": "voyageons",
+          "distractors": [
+            "voyagons",
+            "voyageont",
+            "voyagez"
+          ],
+          "tip": "Verbe en -ger : on garde le « e » devant -ons (nous voyageons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Tu...",
+          "source": "Nous parlons à voix basse dans la bibliothèque.",
+          "before": "Tu ",
+          "after": " à voix basse dans la bibliothèque.",
+          "infinitive": "parler",
+          "tense": "présent",
+          "answer": "parles",
+          "distractors": [
+            "parle",
+            "parlent",
+            "parlez"
+          ],
+          "tip": "Verbe en -er au présent avec « tu » : toujours -es (tu parles).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Nous avions deux lapins blancs.",
+          "before": "Nous ",
+          "after": " deux lapins blancs.",
+          "infinitive": "avoir",
+          "tense": "présent",
+          "answer": "avons",
+          "distractors": [
+            "avont",
+            "sommes",
+            "avez"
+          ],
+          "tip": "Verbe « avoir » au présent avec « nous » : nous avons.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Ils...",
+          "source": "J'efface le tableau après le cours.",
+          "before": "Ils ",
+          "after": " le tableau après le cours.",
+          "infinitive": "effacer",
+          "tense": "présent",
+          "answer": "effacent",
+          "distractors": [
+            "efface",
+            "effaçent",
+            "effacons"
+          ],
+          "tip": "Avec « ils », terminaison -ent (et jamais de cédille devant -e) : ils effacent.",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -671,6 +911,246 @@
           ],
           "tip": "Pas de « e » après g devant le « i » de -ions : longions !",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Je suis ravi de partir à la mer.",
+          "before": "Autrefois, j'",
+          "after": " ravi de partir à la mer.",
+          "infinitive": "être",
+          "tense": "imparfait",
+          "answer": "étais",
+          "distractors": [
+            "était",
+            "étai",
+            "suis"
+          ],
+          "tip": "Être à l'imparfait avec « je » : j'étais (terminaison -ais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Tu finis toujours ton bol de lait.",
+          "before": "Quand tu étais petit, tu ",
+          "after": " toujours ton bol de lait.",
+          "infinitive": "finir",
+          "tense": "imparfait",
+          "answer": "finissais",
+          "distractors": [
+            "finisais",
+            "finissait",
+            "finis"
+          ],
+          "tip": "Verbe en -ir (2e groupe) à l'imparfait : deux ss puis -ais (tu finissais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Ils avaient une cabane au fond du jardin.",
+          "before": "Nous ",
+          "after": " une cabane au fond du jardin.",
+          "infinitive": "avoir",
+          "tense": "imparfait",
+          "answer": "avions",
+          "distractors": [
+            "avons",
+            "aviez",
+            "avaient"
+          ],
+          "tip": "Avoir à l'imparfait avec « nous » : nous avions.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Elles choisissent des fleurs dans le pré.",
+          "before": "Autrefois, elles ",
+          "after": " des fleurs dans le pré.",
+          "infinitive": "choisir",
+          "tense": "imparfait",
+          "answer": "choisissaient",
+          "distractors": [
+            "choisisaient",
+            "choisissait",
+            "choisissent"
+          ],
+          "tip": "Verbe en -ir (2e groupe) avec « elles » : deux ss puis -aient (choisissaient).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Vous marchez vite sur le sentier.",
+          "before": "Avant, vous ",
+          "after": " vite sur le sentier.",
+          "infinitive": "marcher",
+          "tense": "imparfait",
+          "answer": "marchiez",
+          "distractors": [
+            "marchez",
+            "marchions",
+            "marchaient"
+          ],
+          "tip": "À l'imparfait avec « vous » : terminaison -iez (vous marchiez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Ce jeune sapin grandit vite.",
+          "before": "Chaque printemps, ce jeune sapin ",
+          "after": " vite.",
+          "infinitive": "grandir",
+          "tense": "imparfait",
+          "answer": "grandissait",
+          "distractors": [
+            "grandisait",
+            "grandissais",
+            "grandit"
+          ],
+          "tip": "Verbe en -ir (2e groupe) avec un sujet singulier : -issait (grandissait).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Nous prenons le goûter sous le grand chêne.",
+          "before": "Autrefois, nous ",
+          "after": " le goûter sous le grand chêne.",
+          "infinitive": "prendre",
+          "tense": "imparfait",
+          "answer": "prenions",
+          "distractors": [
+            "prenons",
+            "preniez",
+            "prenaient"
+          ],
+          "tip": "Prendre à l'imparfait avec « nous » : nous prenions (-ions).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "J'ai un petit carnet rouge.",
+          "before": "En CE2, j'",
+          "after": " un petit carnet rouge.",
+          "infinitive": "avoir",
+          "tense": "imparfait",
+          "answer": "avais",
+          "distractors": [
+            "avait",
+            "avai",
+            "ai"
+          ],
+          "tip": "Avoir à l'imparfait avec « je » : j'avais (-ais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Tu vas au marché avec ta grand-mère.",
+          "before": "Tous les samedis, tu ",
+          "after": " au marché avec ta grand-mère.",
+          "infinitive": "aller",
+          "tense": "imparfait",
+          "answer": "allais",
+          "distractors": [
+            "allait",
+            "allas",
+            "vas"
+          ],
+          "tip": "Aller à l'imparfait avec « tu » : tu allais (-ais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Les chiots obéissent au sifflet.",
+          "before": "Les chiots ",
+          "after": " toujours au sifflet.",
+          "infinitive": "obéir",
+          "tense": "imparfait",
+          "answer": "obéissaient",
+          "distractors": [
+            "obéisaient",
+            "obéissait",
+            "obéissent"
+          ],
+          "tip": "Verbe en -ir (2e groupe) avec « les chiots » (= ils) : -issaient (obéissaient).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Vous applaudissez à la fin du spectacle.",
+          "before": "Vous ",
+          "after": " toujours à la fin du spectacle.",
+          "infinitive": "applaudir",
+          "tense": "imparfait",
+          "answer": "applaudissiez",
+          "distractors": [
+            "applaudisiez",
+            "applaudissez",
+            "applaudissions"
+          ],
+          "tip": "Verbe en -ir (2e groupe) avec « vous » : deux ss puis -iez (applaudissiez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Ma tante vient goûter à la maison.",
+          "before": "Chaque jeudi, ma tante ",
+          "after": " goûter à la maison.",
+          "infinitive": "venir",
+          "tense": "imparfait",
+          "answer": "venait",
+          "distractors": [
+            "venais",
+            "venaient",
+            "vient"
+          ],
+          "tip": "Venir à l'imparfait avec « ma tante » (= elle) : venait (-ait).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Tu chantais autour du feu de camp.",
+          "before": "Nous ",
+          "after": " autour du feu de camp.",
+          "infinitive": "chanter",
+          "tense": "imparfait",
+          "answer": "chantions",
+          "distractors": [
+            "chantons",
+            "chantiez",
+            "chantaient"
+          ],
+          "tip": "À l'imparfait avec « nous » : terminaison -ions (nous chantions).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Je veux devenir astronaute.",
+          "before": "Quand j'étais petit, je ",
+          "after": " devenir astronaute.",
+          "infinitive": "vouloir",
+          "tense": "imparfait",
+          "answer": "voulais",
+          "distractors": [
+            "voulait",
+            "veux",
+            "voudrais"
+          ],
+          "tip": "Vouloir à l'imparfait avec « je » : je voulais (-ais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Vous...",
+          "source": "Ils prenaient toujours le premier train.",
+          "before": "Vous ",
+          "after": " toujours le premier train.",
+          "infinitive": "prendre",
+          "tense": "imparfait",
+          "answer": "preniez",
+          "distractors": [
+            "prenez",
+            "prenions",
+            "prenaient"
+          ],
+          "tip": "Prendre à l'imparfait avec « vous » : vous preniez (-iez).",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -1086,6 +1566,246 @@
           ],
           "tip": "« Zoé » (= elle) au futur (verbe agir) : on garde l'infinitif + « -a » (jamais de « -t »).",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Nous sommes champions du tournoi.",
+          "before": "Bientôt, nous ",
+          "after": " champions du tournoi.",
+          "infinitive": "être",
+          "tense": "futur",
+          "answer": "serons",
+          "distractors": [
+            "seront",
+            "étions",
+            "sommes"
+          ],
+          "tip": "Être au futur avec « nous » : radical ser- suivi de -ons (nous serons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Tu as un joli vélo bleu.",
+          "before": "Pour ton anniversaire, tu ",
+          "after": " un joli vélo bleu.",
+          "infinitive": "avoir",
+          "tense": "futur",
+          "answer": "auras",
+          "distractors": [
+            "aura",
+            "aurais",
+            "avais"
+          ],
+          "tip": "Avoir au futur avec « tu » : tu auras (avec un -s).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Vous allez visiter le château demain.",
+          "before": "Demain, vous ",
+          "after": " visiter le château.",
+          "infinitive": "aller",
+          "tense": "futur",
+          "answer": "irez",
+          "distractors": [
+            "irrez",
+            "allez",
+            "iriez"
+          ],
+          "tip": "Aller au futur avec « vous » : vous irez.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Je dis bonjour à toute la classe.",
+          "before": "En arrivant, je ",
+          "after": " bonjour à toute la classe.",
+          "infinitive": "dire",
+          "tense": "futur",
+          "answer": "dirai",
+          "distractors": [
+            "dirais",
+            "dira",
+            "dis"
+          ],
+          "tip": "Dire au futur avec « je » : jamais de -s, terminaison -ai (je dirai).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Camille vient fêter son anniversaire.",
+          "before": "Samedi prochain, Camille ",
+          "after": " fêter son anniversaire.",
+          "infinitive": "venir",
+          "tense": "futur",
+          "answer": "viendra",
+          "distractors": [
+            "viendras",
+            "venira",
+            "vient"
+          ],
+          "tip": "Venir au futur avec « Camille » (= elle) : elle viendra.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Les élèves chantent devant les parents.",
+          "before": "À la fête de l'école, les élèves ",
+          "after": " devant les parents.",
+          "infinitive": "chanter",
+          "tense": "futur",
+          "answer": "chanteront",
+          "distractors": [
+            "chanterons",
+            "chanteraient",
+            "chantent"
+          ],
+          "tip": "Au futur avec « les élèves » (= ils/elles) : -eront (chanteront).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Tu finis ton puzzle avant le dîner.",
+          "before": "Tu ",
+          "after": " ton puzzle avant le dîner.",
+          "infinitive": "finir",
+          "tense": "futur",
+          "answer": "finiras",
+          "distractors": [
+            "finira",
+            "finirais",
+            "finis"
+          ],
+          "tip": "Finir au futur avec « tu » : infinitif suivi de -as (tu finiras).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Vous êtes prêts pour le spectacle.",
+          "before": "Dans dix minutes, vous ",
+          "after": " prêts pour le spectacle.",
+          "infinitive": "être",
+          "tense": "futur",
+          "answer": "serez",
+          "distractors": [
+            "serai",
+            "seriez",
+            "êtes"
+          ],
+          "tip": "Être au futur avec « vous » : vous serez.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Je prends mon manteau pour sortir.",
+          "before": "Tout à l'heure, je ",
+          "after": " mon manteau pour sortir.",
+          "infinitive": "prendre",
+          "tense": "futur",
+          "answer": "prendrai",
+          "distractors": [
+            "prendrais",
+            "prendreai",
+            "prends"
+          ],
+          "tip": "Prendre au futur perd le -e final : je prendrai (sans -s).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Nous avons une belle surprise.",
+          "before": "Ce soir, nous ",
+          "after": " une belle surprise.",
+          "infinitive": "avoir",
+          "tense": "futur",
+          "answer": "aurons",
+          "distractors": [
+            "auront",
+            "avions",
+            "avons"
+          ],
+          "tip": "Avoir au futur avec « nous » : nous aurons.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Tu fais un gâteau au chocolat.",
+          "before": "Dimanche, tu ",
+          "after": " un gâteau au chocolat.",
+          "infinitive": "faire",
+          "tense": "futur",
+          "answer": "feras",
+          "distractors": [
+            "ferra",
+            "fairas",
+            "fais"
+          ],
+          "tip": "Faire au futur avec « tu » : radical fer- suivi de -as (tu feras).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Vous...",
+          "source": "Je viendrai avec mon cerf-volant.",
+          "before": "Vous ",
+          "after": " avec votre cerf-volant.",
+          "infinitive": "venir",
+          "tense": "futur",
+          "answer": "viendrez",
+          "distractors": [
+            "venirez",
+            "viendriez",
+            "venez"
+          ],
+          "tip": "Venir au futur avec « vous » : vous viendrez.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Elles disent merci au boulanger.",
+          "before": "Elles ",
+          "after": " merci au boulanger.",
+          "infinitive": "dire",
+          "tense": "futur",
+          "answer": "diront",
+          "distractors": [
+            "dirons",
+            "disent",
+            "diraient"
+          ],
+          "tip": "Dire au futur avec « elles » : elles diront (-ont).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Mon frère va à la piscine.",
+          "before": "Mercredi, mon frère ",
+          "after": " à la piscine.",
+          "infinitive": "aller",
+          "tense": "futur",
+          "answer": "ira",
+          "distractors": [
+            "iras",
+            "irra",
+            "va"
+          ],
+          "tip": "Aller au futur avec « mon frère » (= il) : il ira.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Nous choisissons un beau roman.",
+          "before": "À la bibliothèque, nous ",
+          "after": " un beau roman.",
+          "infinitive": "choisir",
+          "tense": "futur",
+          "answer": "choisirons",
+          "distractors": [
+            "choisiront",
+            "choisissions",
+            "choisissons"
+          ],
+          "tip": "Choisir au futur avec « nous » : infinitif suivi de -ons (nous choisirons).",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -1503,6 +2223,246 @@
           ],
           "tip": "Verbe « savoir » au présent avec « tu » : tu sais (terminaison « -s »).",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Le chien attendait devant la porte.",
+          "before": "Le chien ",
+          "after": " devant la porte.",
+          "infinitive": "attendre",
+          "tense": "présent",
+          "answer": "attend",
+          "distractors": [
+            "attends",
+            "attent",
+            "attende"
+          ],
+          "tip": "Verbe en -dre avec « le chien » (= il) : on garde le -d sans -t (il attend).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tu choisiras une pomme bien rouge.",
+          "before": "Tu ",
+          "after": " une pomme bien rouge.",
+          "infinitive": "choisir",
+          "tense": "présent",
+          "answer": "choisis",
+          "distractors": [
+            "choisit",
+            "choisie",
+            "choisi"
+          ],
+          "tip": "Verbe en -ir (finir/choisir) au présent avec « tu » : -is (tu choisis).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Elle pliait sa feuille avec soin.",
+          "before": "Elle ",
+          "after": " sa feuille avec soin.",
+          "infinitive": "plier",
+          "tense": "présent",
+          "answer": "plie",
+          "distractors": [
+            "plit",
+            "plies",
+            "plia"
+          ],
+          "tip": "Verbe en -er avec « elle » : terminaison -e (elle plie).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "J'ai pris mon cartable bleu.",
+          "before": "Je ",
+          "after": " mon cartable bleu.",
+          "infinitive": "prendre",
+          "tense": "présent",
+          "answer": "prends",
+          "distractors": [
+            "prend",
+            "prens",
+            "prenne"
+          ],
+          "tip": "Verbe en -dre avec « je » : on garde -ds (je prends).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Ils...",
+          "source": "Tu finis ton dessin de fusée.",
+          "before": "Ils ",
+          "after": " leur dessin de fusée.",
+          "infinitive": "finir",
+          "tense": "présent",
+          "answer": "finissent",
+          "distractors": [
+            "finient",
+            "finit",
+            "finissons"
+          ],
+          "tip": "Verbe en -ir (2e groupe) avec « ils » : -issent (ils finissent).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "J'écris une carte postale à mes cousins.",
+          "before": "Nous ",
+          "after": " une carte postale à nos cousins.",
+          "infinitive": "écrire",
+          "tense": "présent",
+          "answer": "écrivons",
+          "distractors": [
+            "écrions",
+            "écrivent",
+            "écrivez"
+          ],
+          "tip": "Écrire au présent avec « nous » : nous écrivons (avec un v).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tu répondras vite à la devinette.",
+          "before": "Tu ",
+          "after": " vite à la devinette.",
+          "infinitive": "répondre",
+          "tense": "présent",
+          "answer": "réponds",
+          "distractors": [
+            "répond",
+            "répont",
+            "répondes"
+          ],
+          "tip": "Verbe en -dre avec « tu » : terminaison -ds (tu réponds).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Le hérisson dormait sous les feuilles.",
+          "before": "Le hérisson ",
+          "after": " sous les feuilles.",
+          "infinitive": "dormir",
+          "tense": "présent",
+          "answer": "dort",
+          "distractors": [
+            "dors",
+            "dorme",
+            "dormit"
+          ],
+          "tip": "Dormir (3e groupe en -ir) avec « il » : on enlève le m et on écrit -t (il dort).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Je lisais un album chaque soir.",
+          "before": "Je ",
+          "after": " un album chaque soir.",
+          "infinitive": "lire",
+          "tense": "présent",
+          "answer": "lis",
+          "distractors": [
+            "lit",
+            "li",
+            "lie"
+          ],
+          "tip": "Lire au présent avec « je » : je lis (terminaison -s).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Tu...",
+          "source": "Il crie pour appeler son chien.",
+          "before": "Tu ",
+          "after": " pour appeler ton chien.",
+          "infinitive": "crier",
+          "tense": "présent",
+          "answer": "cries",
+          "distractors": [
+            "crie",
+            "cris",
+            "crient"
+          ],
+          "tip": "Verbe en -er avec « tu » : même si on ne l'entend pas, il faut -es (tu cries).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Elles sortiront dans la cour.",
+          "before": "Elles ",
+          "after": " dans la cour.",
+          "infinitive": "sortir",
+          "tense": "présent",
+          "answer": "sortent",
+          "distractors": [
+            "sortissent",
+            "sort",
+            "sorts"
+          ],
+          "tip": "Sortir au présent avec « elles » : elles sortent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "En hiver, Léo mettra son écharpe.",
+          "before": "En hiver, Léo ",
+          "after": " son écharpe.",
+          "infinitive": "mettre",
+          "tense": "présent",
+          "answer": "met",
+          "distractors": [
+            "mets",
+            "mette",
+            "mêt"
+          ],
+          "tip": "Mettre au présent avec « Léo » (= il) : un seul t (il met).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "J'attends le bus devant l'école.",
+          "before": "Nous ",
+          "after": " le bus devant l'école.",
+          "infinitive": "attendre",
+          "tense": "présent",
+          "answer": "attendons",
+          "distractors": [
+            "attentons",
+            "attendez",
+            "attendent"
+          ],
+          "tip": "Attendre avec « nous » : on garde le d avant -ons (nous attendons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "La petite plante grandira au soleil.",
+          "before": "La petite plante ",
+          "after": " au soleil.",
+          "infinitive": "grandir",
+          "tense": "présent",
+          "answer": "grandit",
+          "distractors": [
+            "grandis",
+            "grandie",
+            "grandi"
+          ],
+          "tip": "Grandir (2e groupe) avec « elle » : terminaison -it (elle grandit).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Vous ouvriez la fenêtre du salon.",
+          "before": "Vous ",
+          "after": " la fenêtre du salon.",
+          "infinitive": "ouvrir",
+          "tense": "présent",
+          "answer": "ouvrez",
+          "distractors": [
+            "ouvrissez",
+            "ouvrent",
+            "ouvrirez"
+          ],
+          "tip": "Ouvrir au présent se conjugue comme un verbe en -er : vous ouvrez.",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -1921,6 +2881,246 @@
           ],
           "tip": "« Ils ont sorti » (avec avoir, pas d'accord).",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Nous finissons notre maquette.",
+          "before": "Nous ",
+          "after": " notre maquette.",
+          "infinitive": "finir",
+          "tense": "passé composé",
+          "answer": "avons fini",
+          "distractors": [
+            "avons finis",
+            "sommes fini",
+            "avions fini"
+          ],
+          "tip": "Auxiliaire « avoir » au présent (avons) suivi du participe passé invariable « fini ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif :",
+          "source": "Tu dois chanter plus fort.",
+          "before": "",
+          "after": " plus fort !",
+          "infinitive": "chanter",
+          "tense": "impératif",
+          "answer": "Chante",
+          "distractors": [
+            "Chantes",
+            "Chantez",
+            "Chanter"
+          ],
+          "tip": "Verbe en -er à l'impératif (tu) : jamais de -s ! Chante.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Ils regardent les étoiles.",
+          "before": "Ils ",
+          "after": " les étoiles.",
+          "infinitive": "regarder",
+          "tense": "passé composé",
+          "answer": "ont regardé",
+          "distractors": [
+            "ont regardés",
+            "sont regardés",
+            "on regardé"
+          ],
+          "tip": "Avec l'auxiliaire « avoir », le participe passé ne s'accorde pas : ils ont regardé.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif (nous) :",
+          "source": "Nous devons avancer calmement.",
+          "before": "",
+          "after": " calmement !",
+          "infinitive": "avancer",
+          "tense": "impératif",
+          "answer": "Avançons",
+          "distractors": [
+            "Avancons",
+            "Avancez",
+            "Avancer"
+          ],
+          "tip": "Verbe en -cer à l'impératif (nous) : cédille ç devant -ons (Avançons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Tu prends ton appareil photo.",
+          "before": "Tu ",
+          "after": " ton appareil photo.",
+          "infinitive": "prendre",
+          "tense": "passé composé",
+          "answer": "as pris",
+          "distractors": [
+            "as prit",
+            "a pris",
+            "es pris"
+          ],
+          "tip": "Participe passé de « prendre » : pris (avec un -s muet, comme prise).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif (vous) :",
+          "source": "Vous devez dire la vérité.",
+          "before": "",
+          "after": " la vérité.",
+          "infinitive": "dire",
+          "tense": "impératif",
+          "answer": "Dites",
+          "distractors": [
+            "Disez",
+            "Dis",
+            "Disons"
+          ],
+          "tip": "Dire à l'impératif (vous) : Dites (jamais « disez » !).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Elles choisissent des poèmes.",
+          "before": "Elles ",
+          "after": " des poèmes.",
+          "infinitive": "choisir",
+          "tense": "passé composé",
+          "answer": "ont choisi",
+          "distractors": [
+            "ont choisies",
+            "ont choisis",
+            "sont choisi"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec le sujet « elles » : elles ont choisi.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif :",
+          "source": "Tu dois fermer la porte doucement.",
+          "before": "",
+          "after": " la porte doucement.",
+          "infinitive": "fermer",
+          "tense": "impératif",
+          "answer": "Ferme",
+          "distractors": [
+            "Fermes",
+            "Fermez",
+            "Fermer"
+          ],
+          "tip": "Verbe en -er à l'impératif (tu) : pas de -s (Ferme).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "J'écris une lettre à mon ami.",
+          "before": "J'",
+          "after": " une lettre à mon ami.",
+          "infinitive": "écrire",
+          "tense": "passé composé",
+          "answer": "ai écrit",
+          "distractors": [
+            "ai écris",
+            "as écrit",
+            "ai écrire"
+          ],
+          "tip": "Participe passé de « écrire » : écrit (avec un -t, comme écrite).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif (vous) :",
+          "source": "Vous devez prendre vos cahiers.",
+          "before": "",
+          "after": " vos cahiers.",
+          "infinitive": "prendre",
+          "tense": "impératif",
+          "answer": "Prenez",
+          "distractors": [
+            "Prends",
+            "Prendez",
+            "Prennez"
+          ],
+          "tip": "Prendre à l'impératif (vous) : un seul n, Prenez.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Léo comprend toute l'énigme.",
+          "before": "Léo ",
+          "after": " toute l'énigme.",
+          "infinitive": "comprendre",
+          "tense": "passé composé",
+          "answer": "a compris",
+          "distractors": [
+            "a comprit",
+            "à compris",
+            "a comprendu"
+          ],
+          "tip": "Comprendre au passé composé : a compris (avec un -s, comme comprise).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Vous voyez un magnifique arc-en-ciel.",
+          "before": "Vous ",
+          "after": " un magnifique arc-en-ciel.",
+          "infinitive": "voir",
+          "tense": "passé composé",
+          "answer": "avez vu",
+          "distractors": [
+            "avez vus",
+            "avez voir",
+            "êtes vu"
+          ],
+          "tip": "Voir au passé composé avec « vous » : vous avez vu.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'impératif (nous) :",
+          "source": "Nous devons nager jusqu'au bord.",
+          "before": "",
+          "after": " jusqu'au bord !",
+          "infinitive": "nager",
+          "tense": "impératif",
+          "answer": "Nageons",
+          "distractors": [
+            "Nagons",
+            "Nagez",
+            "Nager"
+          ],
+          "tip": "Verbe en -ger à l'impératif (nous) : on garde le « e » devant -ons (Nageons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Maya lit trois chapitres ce soir.",
+          "before": "Maya ",
+          "after": " trois chapitres ce soir.",
+          "infinitive": "lire",
+          "tense": "passé composé",
+          "answer": "a lu",
+          "distractors": [
+            "a lut",
+            "a lus",
+            "à lu"
+          ],
+          "tip": "Participe passé de « lire » : lu (sans -t ni -s) → a lu.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Les filles trouvent un beau coquillage.",
+          "before": "Les filles ",
+          "after": " un beau coquillage.",
+          "infinitive": "trouver",
+          "tense": "passé composé",
+          "answer": "ont trouvé",
+          "distractors": [
+            "ont trouvées",
+            "ont trouvés",
+            "on trouvé"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec « les filles » : elles ont trouvé.",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -2339,6 +3539,246 @@
           ],
           "tip": "Devant a, on garde le « e » après g : changeait.",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Je joue du piano ce soir.",
+          "before": "Demain, je ",
+          "after": " du piano.",
+          "infinitive": "jouer",
+          "tense": "futur",
+          "answer": "jouerai",
+          "distractors": [
+            "jourai",
+            "jouerais",
+            "joue"
+          ],
+          "tip": "Au futur, on écrit tout l'infinitif « jouer » avant -ai, même si le e est muet : je jouerai.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Nous mangeons des cerises.",
+          "before": "En été, nous ",
+          "after": " des cerises.",
+          "infinitive": "manger",
+          "tense": "imparfait",
+          "answer": "mangions",
+          "distractors": [
+            "mangeions",
+            "mangeons",
+            "mangiez"
+          ],
+          "tip": "Pas besoin de « e » après « g » devant le « i » de -ions : nous mangions.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Tu n'oublies jamais ton bonnet.",
+          "before": "Tu n'",
+          "after": " pas ton bonnet !",
+          "infinitive": "oublier",
+          "tense": "futur",
+          "answer": "oublieras",
+          "distractors": [
+            "oubliras",
+            "oubliera",
+            "oublierais"
+          ],
+          "tip": "Verbe en -ier au futur : on garde le « e » muet de l'infinitif (tu oublieras).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Elle lance la balle très loin.",
+          "before": "Autrefois, elle ",
+          "after": " la balle très loin.",
+          "infinitive": "lancer",
+          "tense": "imparfait",
+          "answer": "lançait",
+          "distractors": [
+            "lancait",
+            "lançais",
+            "lanceait"
+          ],
+          "tip": "Verbe en -cer à l'imparfait : cédille ç devant -ait pour garder le son [s] (lançait).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Nous avançons vite sur le chemin.",
+          "before": "Demain, nous ",
+          "after": " vite sur le chemin.",
+          "infinitive": "avancer",
+          "tense": "futur",
+          "answer": "avancerons",
+          "distractors": [
+            "avançerons",
+            "avancons",
+            "avanceront"
+          ],
+          "tip": "Devant le « e » du futur, le c fait déjà [s] : pas de cédille (nous avancerons).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Vous remerciez vos grands-parents.",
+          "before": "Chaque année, vous ",
+          "after": " vos grands-parents.",
+          "infinitive": "remercier",
+          "tense": "imparfait",
+          "answer": "remerciiez",
+          "distractors": [
+            "remerciez",
+            "remerciyiez",
+            "remerciions"
+          ],
+          "tip": "Verbe en -ier à l'imparfait avec « vous » : deux i collés (vous remerciiez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Ils peuvent observer les planètes.",
+          "before": "Ce soir, ils ",
+          "after": " observer les planètes.",
+          "infinitive": "pouvoir",
+          "tense": "futur",
+          "answer": "pourront",
+          "distractors": [
+            "pouront",
+            "pouvront",
+            "pourrons"
+          ],
+          "tip": "Pouvoir au futur prend deux r : ils pourront.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Je range mon bureau le dimanche.",
+          "before": "Petit, je ",
+          "after": " mon bureau le dimanche.",
+          "infinitive": "ranger",
+          "tense": "imparfait",
+          "answer": "rangeais",
+          "distractors": [
+            "rangais",
+            "rangeait",
+            "rangerais"
+          ],
+          "tip": "Verbe en -ger à l'imparfait : on garde le « e » devant -ais (je rangeais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Vous pliez les serviettes en papier.",
+          "before": "Tout à l'heure, vous ",
+          "after": " les serviettes en papier.",
+          "infinitive": "plier",
+          "tense": "futur",
+          "answer": "plierez",
+          "distractors": [
+            "plirez",
+            "pliirez",
+            "pliez"
+          ],
+          "tip": "Verbe en -ier au futur : on garde l'infinitif « plier » en entier (vous plierez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Nous étudions la carte du monde.",
+          "before": "L'an dernier, nous ",
+          "after": " la carte du monde.",
+          "infinitive": "étudier",
+          "tense": "imparfait",
+          "answer": "étudiions",
+          "distractors": [
+            "étudions",
+            "étudiyons",
+            "étudiiez"
+          ],
+          "tip": "Verbe en -ier à l'imparfait avec « nous » : deux i collés (nous étudiions).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Tu envoies une carte postale.",
+          "before": "De Bretagne, tu ",
+          "after": " une carte postale.",
+          "infinitive": "envoyer",
+          "tense": "futur",
+          "answer": "enverras",
+          "distractors": [
+            "enveras",
+            "envoieras",
+            "enverra"
+          ],
+          "tip": "Envoyer au futur est irrégulier avec deux r : tu enverras.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets à l'imparfait :",
+          "source": "Ils effacent le grand tableau noir.",
+          "before": "Tous les soirs, ils ",
+          "after": " le grand tableau noir.",
+          "infinitive": "effacer",
+          "tense": "imparfait",
+          "answer": "effaçaient",
+          "distractors": [
+            "effacaient",
+            "effaçait",
+            "effaceaient"
+          ],
+          "tip": "Verbe en -cer avec « ils » à l'imparfait : cédille ç devant -aient (effaçaient).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "J'essuie la table après le repas.",
+          "before": "Après le goûter, j'",
+          "after": " la table.",
+          "infinitive": "essuyer",
+          "tense": "futur",
+          "answer": "essuierai",
+          "distractors": [
+            "essuyerai",
+            "essuirai",
+            "essuierais"
+          ],
+          "tip": "Les verbes en -uyer changent le y en i devant un e muet : j'essuierai.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Léa court le marathon des écoles.",
+          "before": "Samedi, Léa ",
+          "after": " le marathon des écoles.",
+          "infinitive": "courir",
+          "tense": "futur",
+          "answer": "courra",
+          "distractors": [
+            "coura",
+            "courira",
+            "courrait"
+          ],
+          "tip": "Courir au futur double le r : Léa courra.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur :",
+          "source": "Les mouettes crient au-dessus du port.",
+          "before": "À l'arrivée du bateau, les mouettes ",
+          "after": " au-dessus du port.",
+          "infinitive": "crier",
+          "tense": "futur",
+          "answer": "crieront",
+          "distractors": [
+            "criront",
+            "crierons",
+            "criaient"
+          ],
+          "tip": "Verbe en -ier au futur : on garde le e de l'infinitif « crier » (crieront).",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -2755,6 +4195,246 @@
           ],
           "tip": "Pouvoir au passé simple avec « ils » : purent.",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Le chevalier prend son bouclier.",
+          "before": "Tout à coup, le chevalier ",
+          "after": " son bouclier.",
+          "infinitive": "prendre",
+          "tense": "passé simple",
+          "answer": "prit",
+          "distractors": [
+            "pris",
+            "prendit",
+            "prend"
+          ],
+          "tip": "Prendre au passé simple avec « il » : il prit (jamais « prendit »).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les explorateurs cherchent le trésor.",
+          "before": "Les explorateurs ",
+          "after": " le trésor pendant des heures.",
+          "infinitive": "chercher",
+          "tense": "passé simple",
+          "answer": "cherchèrent",
+          "distractors": [
+            "chercherent",
+            "cherchèrents",
+            "cherchaient"
+          ],
+          "tip": "Verbe en -er au passé simple avec « ils » : -èrent avec accent grave.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "La souris mange le morceau de fromage.",
+          "before": "La petite souris ",
+          "after": " vite le fromage.",
+          "infinitive": "manger",
+          "tense": "passé simple",
+          "answer": "mangea",
+          "distractors": [
+            "manga",
+            "mangeat",
+            "mangeait"
+          ],
+          "tip": "Verbe en -ger au passé simple : on garde le « e » devant -a (mangea), sans -t.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les marins voient enfin la côte.",
+          "before": "Soudain, les marins ",
+          "after": " enfin la côte.",
+          "infinitive": "voir",
+          "tense": "passé simple",
+          "answer": "virent",
+          "distractors": [
+            "voirent",
+            "vurent",
+            "voient"
+          ],
+          "tip": "Voir au passé simple avec « ils » : ils virent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Le jeune prince est très courageux.",
+          "before": "Ce jour-là, le jeune prince ",
+          "after": " très courageux.",
+          "infinitive": "être",
+          "tense": "passé simple",
+          "answer": "fut",
+          "distractors": [
+            "fût",
+            "eut",
+            "était"
+          ],
+          "tip": "Être au passé simple avec « il » : il fut (sans accent circonflexe).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les hirondelles partent vers le sud.",
+          "before": "Dès septembre, les hirondelles ",
+          "after": " vers le sud.",
+          "infinitive": "partir",
+          "tense": "passé simple",
+          "answer": "partirent",
+          "distractors": [
+            "partèrent",
+            "partent",
+            "partaient"
+          ],
+          "tip": "Partir au passé simple avec « elles » : elles partirent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Le magicien lance une poignée d'étoiles.",
+          "before": "Le magicien ",
+          "after": " une poignée d'étoiles dans les airs.",
+          "infinitive": "lancer",
+          "tense": "passé simple",
+          "answer": "lança",
+          "distractors": [
+            "lanca",
+            "lançat",
+            "lançait"
+          ],
+          "tip": "Verbe en -cer au passé simple : cédille ç devant -a (lança), sans -t.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Nous finissons la carte avant la nuit.",
+          "before": "Nous ",
+          "after": " la carte avant la nuit.",
+          "infinitive": "finir",
+          "tense": "passé simple",
+          "answer": "finîmes",
+          "distractors": [
+            "finimes",
+            "finissions",
+            "finissons"
+          ],
+          "tip": "Passé simple avec « nous » : accent circonflexe sur le î (nous finîmes).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les villageois viennent aider le boulanger.",
+          "before": "Aussitôt, les villageois ",
+          "after": " aider le boulanger.",
+          "infinitive": "venir",
+          "tense": "passé simple",
+          "answer": "vinrent",
+          "distractors": [
+            "venirent",
+            "vint",
+            "viennent"
+          ],
+          "tip": "Venir au passé simple avec « ils » : ils vinrent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "La reine lit le message secret.",
+          "before": "La reine ",
+          "after": " attentivement le message secret.",
+          "infinitive": "lire",
+          "tense": "passé simple",
+          "answer": "lut",
+          "distractors": [
+            "lit",
+            "lu",
+            "lût"
+          ],
+          "tip": "Lire au passé simple avec « elle » : elle lut (sans accent).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les voyageurs ont une belle surprise.",
+          "before": "En ouvrant le coffre, les voyageurs ",
+          "after": " une belle surprise.",
+          "infinitive": "avoir",
+          "tense": "passé simple",
+          "answer": "eurent",
+          "distractors": [
+            "urent",
+            "furent",
+            "avaient"
+          ],
+          "tip": "Avoir au passé simple avec « ils » : ils eurent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Le renard veut attraper les raisins.",
+          "before": "Le renard ",
+          "after": " attraper les raisins mûrs.",
+          "infinitive": "vouloir",
+          "tense": "passé simple",
+          "answer": "voulut",
+          "distractors": [
+            "voulait",
+            "voulût",
+            "veut"
+          ],
+          "tip": "Vouloir au passé simple avec « il » : il voulut.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Vous marchez longtemps dans la forêt.",
+          "before": "Ce matin-là, vous ",
+          "after": " longtemps dans la forêt.",
+          "infinitive": "marcher",
+          "tense": "passé simple",
+          "answer": "marchâtes",
+          "distractors": [
+            "marchates",
+            "marchiez",
+            "marchèrent"
+          ],
+          "tip": "Verbe en -er au passé simple avec « vous » : -âtes avec accent circonflexe.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Les fées prennent leurs baguettes d'argent.",
+          "before": "Les fées ",
+          "after": " leurs baguettes d'argent.",
+          "infinitive": "prendre",
+          "tense": "passé simple",
+          "answer": "prirent",
+          "distractors": [
+            "prendirent",
+            "prit",
+            "prenaient"
+          ],
+          "tip": "Prendre au passé simple avec « elles » : elles prirent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé simple :",
+          "source": "Je trouve la sortie du labyrinthe.",
+          "before": "Enfin, je ",
+          "after": " la sortie du labyrinthe.",
+          "infinitive": "trouver",
+          "tense": "passé simple",
+          "answer": "trouvai",
+          "distractors": [
+            "trouvais",
+            "trouvas",
+            "trouva"
+          ],
+          "tip": "Verbe en -er au passé simple avec « je » : -ai (sans -s) → je trouvai.",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -3172,6 +4852,249 @@
           ],
           "tip": "Piège célèbre : ils croient (jamais « croivent ») !",
           "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Les enfants faisaient une belle cabane.",
+          "before": "Les enfants ",
+          "after": " une belle cabane.",
+          "infinitive": "faire",
+          "tense": "présent",
+          "answer": "font",
+          "distractors": [
+            "faisent",
+            "faient",
+            "sont"
+          ],
+          "tip": "Faire au présent avec « ils » : ils font.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tu voudras venir au zoo.",
+          "before": "Tu ",
+          "after": " venir au zoo.",
+          "infinitive": "vouloir",
+          "tense": "présent",
+          "answer": "veux",
+          "distractors": [
+            "veut",
+            "veus",
+            "voulois"
+          ],
+          "tip": "Vouloir au présent avec « tu » : un -x final (tu veux).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Les randonneurs buvaient de l'eau fraîche.",
+          "before": "Les randonneurs ",
+          "after": " de l'eau fraîche.",
+          "infinitive": "boire",
+          "tense": "présent",
+          "answer": "boivent",
+          "distractors": [
+            "buvent",
+            "boient",
+            "boit"
+          ],
+          "tip": "Boire au présent avec « ils » : ils boivent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tom recevait une lettre de son cousin.",
+          "before": "Tom ",
+          "after": " une lettre de son cousin.",
+          "infinitive": "recevoir",
+          "tense": "présent",
+          "answer": "reçoit",
+          "distractors": [
+            "recoit",
+            "reçois",
+            "reçoive"
+          ],
+          "tip": "Recevoir avec « il » : cédille ç sous le c et -t final (il reçoit).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Vous...",
+          "source": "Nous voyons les sommets enneigés.",
+          "before": "Vous ",
+          "after": " les sommets enneigés.",
+          "infinitive": "voir",
+          "tense": "présent",
+          "answer": "voyez",
+          "distractors": [
+            "voiez",
+            "voyés",
+            "voient"
+          ],
+          "tip": "Voir au présent avec « vous » : vous voyez (avec y).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Mes sœurs sauront nager très vite.",
+          "before": "Mes sœurs ",
+          "after": " nager très vite.",
+          "infinitive": "savoir",
+          "tense": "présent",
+          "answer": "savent",
+          "distractors": [
+            "saient",
+            "sait",
+            "savons"
+          ],
+          "tip": "Savoir au présent avec « elles » : elles savent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "J'irai au conservatoire ce mercredi.",
+          "before": "Je ",
+          "after": " au conservatoire ce mercredi.",
+          "infinitive": "aller",
+          "tense": "présent",
+          "answer": "vais",
+          "distractors": [
+            "vas",
+            "va",
+            "irai"
+          ],
+          "tip": "Aller au présent avec « je » : je vais.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Les élèves comprenaient vite la leçon.",
+          "before": "Les élèves ",
+          "after": " vite la leçon.",
+          "infinitive": "comprendre",
+          "tense": "présent",
+          "answer": "comprennent",
+          "distractors": [
+            "comprenent",
+            "comprendent",
+            "comprend"
+          ],
+          "tip": "Comprendre avec « ils » double le n : ils comprennent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Mon petit frère pourra lire tout seul.",
+          "before": "Mon petit frère ",
+          "after": " lire tout seul.",
+          "infinitive": "pouvoir",
+          "tense": "présent",
+          "answer": "peut",
+          "distractors": [
+            "peux",
+            "pouve",
+            "peu"
+          ],
+          "tip": "Pouvoir avec « il » : un -t final (il peut).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Les joueurs devaient écouter l'arbitre.",
+          "before": "Les joueurs ",
+          "after": " écouter l'arbitre.",
+          "infinitive": "devoir",
+          "tense": "présent",
+          "answer": "doivent",
+          "distractors": [
+            "duvent",
+            "doit",
+            "devent"
+          ],
+          "tip": "Devoir au présent avec « ils » : ils doivent.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Tu viendras toujours avec le sourire.",
+          "before": "Tu ",
+          "after": " toujours avec le sourire.",
+          "infinitive": "venir",
+          "tense": "présent",
+          "answer": "viens",
+          "distractors": [
+            "vient",
+            "vien",
+            "venis"
+          ],
+          "tip": "Venir au présent avec « tu » : tu viens (avec -s).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Change le sujet : Nous...",
+          "source": "Vous faites des expériences en sciences.",
+          "before": "Nous ",
+          "after": " des expériences en sciences.",
+          "infinitive": "faire",
+          "tense": "présent",
+          "answer": "faisons",
+          "distractors": [
+            "fesons",
+            "faisont",
+            "faites"
+          ],
+          "tip": "Faire au présent avec « nous » : nous faisons (avec ai, pas e).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Mes parents iront au marché à pied.",
+          "before": "Mes parents ",
+          "after": " au marché à pied.",
+          "infinitive": "aller",
+          "tense": "présent",
+          "answer": "vont",
+          "distractors": [
+            "allent",
+            "von",
+            "va"
+          ],
+          "tip": "Aller au présent avec « ils » : ils vont.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Claire connaissait bien les planètes.",
+          "before": "Claire ",
+          "after": " bien les planètes.",
+          "infinitive": "connaître",
+          "tense": "présent",
+          "answer": "connaît",
+          "alt": [
+            "connait"
+          ],
+          "distractors": [
+            "connais",
+            "connaîs",
+            "connaissent"
+          ],
+          "tip": "Connaître avec « elle » : elle connaît (accent circonflexe sur le î avant t).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au présent :",
+          "source": "Elles écrivaient une belle histoire.",
+          "before": "Elles ",
+          "after": " une belle histoire.",
+          "infinitive": "écrire",
+          "tense": "présent",
+          "answer": "écrivent",
+          "distractors": [
+            "écrient",
+            "écrit",
+            "écrivont"
+          ],
+          "tip": "Écrire au présent avec « elles » : elles écrivent (avec un v).",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -3587,6 +5510,246 @@
           ],
           "tip": "Être avec « mes parents » (= ils) : seraient.",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Si je gagnais, je suis très heureux.",
+          "before": "Si je gagnais, je ",
+          "after": " très heureux.",
+          "infinitive": "être",
+          "tense": "conditionnel",
+          "answer": "serais",
+          "distractors": [
+            "serai",
+            "étais",
+            "serait"
+          ],
+          "tip": "Être au conditionnel avec « je » : radical ser- suivi de -ais (je serais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Avec un vélo, il a moins de retard.",
+          "before": "Avec un vélo, il ",
+          "after": " moins de retard.",
+          "infinitive": "avoir",
+          "tense": "conditionnel",
+          "answer": "aurait",
+          "distractors": [
+            "aura",
+            "avait",
+            "aurais"
+          ],
+          "tip": "Avoir au conditionnel avec « il » : il aurait (-ait).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "S'il faisait beau, nous allons à la plage.",
+          "before": "S'il faisait beau, nous ",
+          "after": " à la plage.",
+          "infinitive": "aller",
+          "tense": "conditionnel",
+          "answer": "irions",
+          "distractors": [
+            "irons",
+            "allions",
+            "iriez"
+          ],
+          "tip": "Aller au conditionnel avec « nous » : radical ir- suivi de -ions (nous irions).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "À ma place, tu fais le même dessin.",
+          "before": "À ma place, tu ",
+          "after": " le même dessin.",
+          "infinitive": "faire",
+          "tense": "conditionnel",
+          "answer": "ferais",
+          "distractors": [
+            "feras",
+            "faisais",
+            "ferait"
+          ],
+          "tip": "Faire au conditionnel avec « tu » : radical fer- suivi de -ais (tu ferais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Nous voulons visiter ce beau musée.",
+          "before": "Nous ",
+          "after": " visiter ce beau musée.",
+          "infinitive": "vouloir",
+          "tense": "conditionnel",
+          "answer": "voudrions",
+          "distractors": [
+            "voudrons",
+            "voulions",
+            "voudriez"
+          ],
+          "tip": "Vouloir au conditionnel avec « nous » : nous voudrions.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Sans brouillard, elle voit toute la vallée.",
+          "before": "Sans brouillard, elle ",
+          "after": " toute la vallée.",
+          "infinitive": "voir",
+          "tense": "conditionnel",
+          "answer": "verrait",
+          "distractors": [
+            "verra",
+            "verait",
+            "voyait"
+          ],
+          "tip": "Voir prend deux r au futur et au conditionnel : elle verrait.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Si vous aviez le temps, vous venez goûter.",
+          "before": "Si vous aviez le temps, vous ",
+          "after": " goûter.",
+          "infinitive": "venir",
+          "tense": "conditionnel",
+          "answer": "viendriez",
+          "distractors": [
+            "viendrez",
+            "veniez",
+            "viendrions"
+          ],
+          "tip": "Venir au conditionnel avec « vous » : radical viendr- suivi de -iez (vous viendriez).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Tu dois ranger tes cahiers avant de jouer.",
+          "before": "Tu ",
+          "after": " ranger tes cahiers avant de jouer.",
+          "infinitive": "devoir",
+          "tense": "conditionnel",
+          "answer": "devrais",
+          "distractors": [
+            "devras",
+            "devais",
+            "devrait"
+          ],
+          "tip": "Devoir au conditionnel avec « tu » : tu devrais (-ais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Avec de l'aide, ils finissent plus tôt.",
+          "before": "Avec de l'aide, ils ",
+          "after": " plus tôt.",
+          "infinitive": "finir",
+          "tense": "conditionnel",
+          "answer": "finiraient",
+          "distractors": [
+            "finiront",
+            "finissaient",
+            "finirait"
+          ],
+          "tip": "Conditionnel avec « ils » : radical du futur finir- suivi de -aient (finiraient).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "S'il pleuvait, nous prenons nos parapluies.",
+          "before": "S'il pleuvait, nous ",
+          "after": " nos parapluies.",
+          "infinitive": "prendre",
+          "tense": "conditionnel",
+          "answer": "prendrions",
+          "distractors": [
+            "prendrons",
+            "prenions",
+            "prendriez"
+          ],
+          "tip": "Prendre au conditionnel avec « nous » : nous prendrions.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Si j'avais une guitare, je chante tous les soirs.",
+          "before": "Si j'avais une guitare, je ",
+          "after": " tous les soirs.",
+          "infinitive": "chanter",
+          "tense": "conditionnel",
+          "answer": "chanterais",
+          "distractors": [
+            "chanterai",
+            "chantais",
+            "chanterait"
+          ],
+          "tip": "Conditionnel avec « je » : radical chanter- suivi de -ais (je chanterais).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Pouvez-vous ouvrir la fenêtre, s'il vous plaît ?",
+          "before": "",
+          "after": "-vous ouvrir la fenêtre, s'il vous plaît ?",
+          "infinitive": "pouvoir",
+          "tense": "conditionnel",
+          "answer": "Pourriez",
+          "distractors": [
+            "Pourrez",
+            "Pouviez",
+            "Pouriez"
+          ],
+          "tip": "Pouvoir prend deux r au conditionnel : Pourriez-vous.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Avec plus de temps, elles jouent encore.",
+          "before": "Avec plus de temps, elles ",
+          "after": " encore.",
+          "infinitive": "jouer",
+          "tense": "conditionnel",
+          "answer": "joueraient",
+          "distractors": [
+            "joueront",
+            "jouaient",
+            "jouerait"
+          ],
+          "tip": "Verbe en -er au conditionnel avec « elles » : infinitif suivi de -aient (joueraient).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "En cherchant bien, il sait répondre.",
+          "before": "En cherchant bien, il ",
+          "after": " répondre.",
+          "infinitive": "savoir",
+          "tense": "conditionnel",
+          "answer": "saurait",
+          "distractors": [
+            "saura",
+            "savait",
+            "saurais"
+          ],
+          "tip": "Savoir au conditionnel avec « il » : radical saur- suivi de -ait (il saurait).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au conditionnel :",
+          "source": "Avec des ailes, nous avons une vue magnifique.",
+          "before": "Avec des ailes, nous ",
+          "after": " une vue magnifique.",
+          "infinitive": "avoir",
+          "tense": "conditionnel",
+          "answer": "aurions",
+          "distractors": [
+            "aurons",
+            "avions",
+            "auriez"
+          ],
+          "tip": "Avoir au conditionnel avec « nous » : nous aurions.",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -4002,6 +6165,246 @@
           ],
           "tip": "Futur antérieur = auxiliaire au futur + participe passé de « sauter » (pas d'accord avec « avoir ») : aura sauté.",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Je finis mes devoirs avant le dîner.",
+          "before": "Quand j'",
+          "after": " mes devoirs, je pourrai lire.",
+          "infinitive": "finir",
+          "tense": "futur antérieur",
+          "answer": "aurai fini",
+          "distractors": [
+            "avais fini",
+            "ai fini",
+            "aurais fini"
+          ],
+          "tip": "Futur antérieur avec « je » : auxiliaire avoir au futur (aurai) suivi de « fini ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Ma sœur part avant le lever du jour.",
+          "before": "Ma sœur ",
+          "after": " avant le lever du jour.",
+          "infinitive": "partir",
+          "tense": "plus-que-parfait",
+          "answer": "était partie",
+          "distractors": [
+            "était parti",
+            "avait partie",
+            "est partie"
+          ],
+          "tip": "Plus-que-parfait avec « être » (imparfait : était) et accord au féminin singulier : partie.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Les invitées arrivent avant midi.",
+          "before": "Dès que les invitées ",
+          "after": ", nous déjeunerons.",
+          "infinitive": "arriver",
+          "tense": "futur antérieur",
+          "answer": "seront arrivées",
+          "distractors": [
+            "seront arrivés",
+            "auront arrivé",
+            "sont arrivées"
+          ],
+          "tip": "Futur antérieur avec « être » (seront) et accord féminin pluriel : arrivées.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Tu écris une longue lettre à ton cousin.",
+          "before": "Tu ",
+          "after": " une longue lettre à ton cousin.",
+          "infinitive": "écrire",
+          "tense": "plus-que-parfait",
+          "answer": "avais écrit",
+          "distractors": [
+            "as écrit",
+            "auras écrit",
+            "avais écris"
+          ],
+          "tip": "Plus-que-parfait avec « avoir » à l'imparfait (avais) suivi de « écrit ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Vous comprenez toute la règle.",
+          "before": "Bientôt, vous ",
+          "after": " toute la règle.",
+          "infinitive": "comprendre",
+          "tense": "futur antérieur",
+          "answer": "aurez compris",
+          "distractors": [
+            "aviez compris",
+            "avez compris",
+            "aurez comprit"
+          ],
+          "tip": "Futur antérieur avec « vous » : aurez suivi du participe passé « compris ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Les élèves choisissent un beau poème.",
+          "before": "Les élèves ",
+          "after": " un beau poème.",
+          "infinitive": "choisir",
+          "tense": "plus-que-parfait",
+          "answer": "avaient choisi",
+          "distractors": [
+            "ont choisi",
+            "auront choisi",
+            "avaient choisis"
+          ],
+          "tip": "Plus-que-parfait : auxiliaire « avoir » à l'imparfait (avaient) suivi de « choisi ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Nous rangeons nos affaires avant de sortir.",
+          "before": "Lorsque nous ",
+          "after": " nos affaires, nous sortirons.",
+          "infinitive": "ranger",
+          "tense": "futur antérieur",
+          "answer": "aurons rangé",
+          "distractors": [
+            "avions rangé",
+            "avons rangé",
+            "aurons ranger"
+          ],
+          "tip": "Futur antérieur : auxiliaire au futur (aurons) suivi du participe passé en -é.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Vous êtes très courageux pendant la randonnée.",
+          "before": "Vous ",
+          "after": " très courageux pendant la randonnée.",
+          "infinitive": "être",
+          "tense": "plus-que-parfait",
+          "answer": "aviez été",
+          "distractors": [
+            "aurez été",
+            "avez été",
+            "étiez été"
+          ],
+          "tip": "Être au plus-que-parfait se conjugue avec « avoir » (aviez) suivi de « été ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Léa lit ce roman en entier.",
+          "before": "D'ici demain, Léa ",
+          "after": " ce roman en entier.",
+          "infinitive": "lire",
+          "tense": "futur antérieur",
+          "answer": "aura lu",
+          "distractors": [
+            "avait lu",
+            "a lu",
+            "aura lut"
+          ],
+          "tip": "Futur antérieur avec « Léa » (= elle) : auxiliaire « aura » suivi de « lu ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Mes cousins viennent admirer les cerisiers en fleurs.",
+          "before": "Au printemps, mes cousins ",
+          "after": " admirer les cerisiers en fleurs.",
+          "infinitive": "venir",
+          "tense": "plus-que-parfait",
+          "answer": "étaient venus",
+          "distractors": [
+            "étaient venu",
+            "avaient venus",
+            "sont venus"
+          ],
+          "tip": "Venir prend « être » : à l'imparfait (étaient) avec accord masculin pluriel (venus).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Ils font de grands progrès en musique.",
+          "before": "À la fin de l'année, ils ",
+          "after": " de grands progrès.",
+          "infinitive": "faire",
+          "tense": "futur antérieur",
+          "answer": "auront fait",
+          "distractors": [
+            "avaient fait",
+            "ont fait",
+            "auront fais"
+          ],
+          "tip": "Futur antérieur avec « ils » : auxiliaire « auront » suivi de « fait ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "J'ai beaucoup de chance au jeu.",
+          "before": "Ce jour-là, j'",
+          "after": " beaucoup de chance au jeu.",
+          "infinitive": "avoir",
+          "tense": "plus-que-parfait",
+          "answer": "avais eu",
+          "distractors": [
+            "aurai eu",
+            "ai eu",
+            "avais eut"
+          ],
+          "tip": "Avoir au plus-que-parfait : auxiliaire « avais » suivi de « eu ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Tu apprends toute la poésie par cœur.",
+          "before": "Ce soir, tu ",
+          "after": " toute la poésie par cœur.",
+          "infinitive": "apprendre",
+          "tense": "futur antérieur",
+          "answer": "auras appris",
+          "distractors": [
+            "avais appris",
+            "as appris",
+            "auras apprit"
+          ],
+          "tip": "Futur antérieur avec « tu » : auras suivi du participe passé « appris ».",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Mes cousines restent jouer dans le jardin.",
+          "before": "Mes cousines ",
+          "after": " jouer dans le jardin.",
+          "infinitive": "rester",
+          "tense": "plus-que-parfait",
+          "answer": "étaient restées",
+          "distractors": [
+            "étaient restés",
+            "avaient restées",
+            "sont restées"
+          ],
+          "tip": "Rester prend l'auxiliaire « être » : accord féminin pluriel avec « mes cousines » (-ées).",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Le détective trouve la clé de l'énigme.",
+          "before": "Bientôt, le détective ",
+          "after": " la clé de l'énigme.",
+          "infinitive": "trouver",
+          "tense": "futur antérieur",
+          "answer": "aura trouvé",
+          "distractors": [
+            "avait trouvé",
+            "a trouvé",
+            "aura trouver"
+          ],
+          "tip": "Futur antérieur : auxiliaire au futur (aura) suivi du participe passé « trouvé ».",
+          "origin": "generated"
         }
       ],
       "examExercises": [
@@ -4417,6 +6820,246 @@
           ],
           "tip": "Changer prend « avoir » : nous aurons changé.",
           "origin": "charivari"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Les voyageuses partent tôt le matin.",
+          "before": "Les voyageuses ",
+          "after": " tôt le matin.",
+          "infinitive": "partir",
+          "tense": "passé composé",
+          "answer": "sont parties",
+          "distractors": [
+            "sont partis",
+            "sont parti",
+            "ont parti"
+          ],
+          "tip": "Partir prend « être » : accord féminin pluriel avec « les voyageuses » → sont parties.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Elles dessinent des montagnes bleues.",
+          "before": "Elles ",
+          "after": " des montagnes bleues.",
+          "infinitive": "dessiner",
+          "tense": "plus-que-parfait",
+          "answer": "avaient dessiné",
+          "distractors": [
+            "avaient dessinées",
+            "avaient dessinés",
+            "étaient dessinées"
+          ],
+          "tip": "Avec « avoir », le participe passé ne s'accorde pas avec le sujet « elles » : avaient dessiné.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Ma mère se repose après le voyage.",
+          "before": "Bientôt, ma mère ",
+          "after": " après le voyage.",
+          "infinitive": "se reposer",
+          "tense": "futur antérieur",
+          "answer": "se sera reposée",
+          "distractors": [
+            "se sera reposé",
+            "s'était reposée",
+            "se sera reposer"
+          ],
+          "tip": "Verbe pronominal avec « être » : accord féminin singulier avec « ma mère » → se sera reposée.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Les filles préparent une grande affiche.",
+          "before": "Les filles ",
+          "after": " une grande affiche.",
+          "infinitive": "préparer",
+          "tense": "passé composé",
+          "answer": "ont préparé",
+          "distractors": [
+            "ont préparées",
+            "ont préparés",
+            "sont préparées"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec le sujet « les filles » : elles ont préparé.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Une feuille dorée tombe sur le sentier.",
+          "before": "Une feuille dorée ",
+          "after": " sur le sentier.",
+          "infinitive": "tomber",
+          "tense": "plus-que-parfait",
+          "answer": "était tombée",
+          "distractors": [
+            "était tombé",
+            "avait tombé",
+            "est tombée"
+          ],
+          "tip": "Tomber prend « être » : accord féminin singulier avec « une feuille » → était tombée.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Mes sœurs découvrent tout le musée.",
+          "before": "Demain soir, mes sœurs ",
+          "after": " tout le musée.",
+          "infinitive": "découvrir",
+          "tense": "futur antérieur",
+          "answer": "auront découvert",
+          "distractors": [
+            "auront découvertes",
+            "auront découverts",
+            "avaient découvert"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec « mes sœurs » : elles auront découvert.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Les petites souris se cachent sous le plancher.",
+          "before": "Les petites souris ",
+          "after": " sous le plancher.",
+          "infinitive": "se cacher",
+          "tense": "passé composé",
+          "answer": "se sont cachées",
+          "distractors": [
+            "se sont caché",
+            "se sont cachés",
+            "s'ont cachées"
+          ],
+          "tip": "Verbe pronominal conjugué avec « être » : accord féminin pluriel → se sont cachées.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Ces deux chiots deviennent inséparables.",
+          "before": "Ces deux chiots ",
+          "after": " inséparables.",
+          "infinitive": "devenir",
+          "tense": "plus-que-parfait",
+          "answer": "étaient devenus",
+          "distractors": [
+            "étaient devenu",
+            "avaient devenus",
+            "sont devenus"
+          ],
+          "tip": "Devenir prend « être » : accord masculin pluriel avec « ces deux chiots » → étaient devenus.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Mes cousines restent trois jours à Lyon.",
+          "before": "Dimanche, mes cousines ",
+          "after": " trois jours à Lyon.",
+          "infinitive": "rester",
+          "tense": "futur antérieur",
+          "answer": "seront restées",
+          "distractors": [
+            "seront restés",
+            "seront resté",
+            "auront resté"
+          ],
+          "tip": "Rester prend « être » : accord féminin pluriel avec « mes cousines » → seront restées.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Ma tante va à la bibliothèque avec mon oncle.",
+          "before": "Ma tante ",
+          "after": " à la bibliothèque avec mon oncle.",
+          "infinitive": "aller",
+          "tense": "passé composé",
+          "answer": "est allée",
+          "distractors": [
+            "est allé",
+            "a allée",
+            "était allée"
+          ],
+          "tip": "Aller prend « être » : accord féminin singulier avec « ma tante » → est allée.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Mes amies lisent cette bande dessinée.",
+          "before": "Mes amies ",
+          "after": " cette bande dessinée.",
+          "infinitive": "lire",
+          "tense": "plus-que-parfait",
+          "answer": "avaient lu",
+          "distractors": [
+            "avaient lues",
+            "avaient lus",
+            "ont lu"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec le sujet « mes amies » : elles avaient lu.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Les joueuses finissent leur partie.",
+          "before": "Avant midi, les joueuses ",
+          "after": " leur partie.",
+          "infinitive": "finir",
+          "tense": "futur antérieur",
+          "answer": "auront fini",
+          "distractors": [
+            "auront finies",
+            "auront finis",
+            "seront finies"
+          ],
+          "tip": "Avec « avoir », pas d'accord avec « les joueuses » : elles auront fini.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au passé composé :",
+          "source": "Elles écrivent un beau poème.",
+          "before": "Elles ",
+          "after": " un beau poème.",
+          "infinitive": "écrire",
+          "tense": "passé composé",
+          "answer": "ont écrit",
+          "distractors": [
+            "ont écrites",
+            "ont écrits",
+            "sont écrites"
+          ],
+          "tip": "Avec « avoir », le participe passé ne s'accorde pas avec « elles » : elles ont écrit.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au plus-que-parfait :",
+          "source": "Les randonneuses se dépêchent avant l'orage.",
+          "before": "Les randonneuses ",
+          "after": " avant l'orage.",
+          "infinitive": "se dépêcher",
+          "tense": "plus-que-parfait",
+          "answer": "s'étaient dépêchées",
+          "distractors": [
+            "s'étaient dépêché",
+            "s'étaient dépêchés",
+            "s'avaient dépêchées"
+          ],
+          "tip": "Verbe pronominal avec « être » : accord féminin pluriel → s'étaient dépêchées.",
+          "origin": "generated"
+        },
+        {
+          "prompt": "Mets au futur antérieur :",
+          "source": "Les coureurs arrivent au sommet.",
+          "before": "À seize heures, les coureurs ",
+          "after": " au sommet.",
+          "infinitive": "arriver",
+          "tense": "futur antérieur",
+          "answer": "seront arrivés",
+          "distractors": [
+            "seront arrivé",
+            "auront arrivé",
+            "sont arrivés"
+          ],
+          "tip": "Arriver prend « être » : accord masculin pluriel avec « les coureurs » → seront arrivés.",
+          "origin": "generated"
         }
       ],
       "examExercises": [

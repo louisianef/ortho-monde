@@ -1657,6 +1657,7 @@ button,
 .hud-wishlist-mini,
 .fc-dot,
 .dt-pack-collapse-row,
+.dt-unlock-pack-btn,
 .cloud-mode-tab,
 details.options-disclosure > summary {
   touch-action: manipulation;
@@ -4577,7 +4578,6 @@ details.hub-options-bar {
   background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%);
   border-color: #CBD5E1;
   border-bottom-color: #94A3B8;
-  opacity: 0.88;
 }
 .dt-pack-collapse-row {
   width: 100%;
@@ -4619,7 +4619,47 @@ details.hub-options-bar {
 }
 .dt-pack-section.is-collapsed-locked .dt-pack-collapse-row {
   color: var(--ink-muted);
-  cursor: not-allowed;
+  cursor: default;
+  flex-wrap: wrap;
+}
+.dt-pack-section.is-collapsed-locked .dt-pack-collapse-row:active {
+  transform: none;
+}
+.dt-pack-locked-label {
+  flex: 1 1 140px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.dt-unlock-pack-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #E0F2FE 100%);
+  border: 1.5px solid #38BDF8;
+  border-bottom: 3px solid #0284C7;
+  color: #0369A1;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 2px 8px -4px rgba(2, 132, 199, 0.35);
+  transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.dt-unlock-pack-btn:hover {
+  background: linear-gradient(180deg, #F0F9FF 0%, #BAE6FD 100%);
+  border-color: #0284C7;
+}
+.dt-unlock-pack-btn:active {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
 }
 .dt-collapse-pill {
   flex-shrink: 0;
@@ -5024,6 +5064,19 @@ details.hub-options-bar {
 .dt-finale-card .subtle-note {
   color: inherit;
   opacity: 0.86;
+}
+.dt-finale-unlock-note {
+  font-size: 0.83rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.76);
+  border: 1.5px dashed #CBD5E1;
+  border-radius: 11px;
+  padding: 8px 11px;
+}
+.dt-finale-card .js-dt-finale-unlock {
+  min-height: 40px;
 }
 .dt-resume-row {
   display: flex;
@@ -7129,6 +7182,11 @@ body.has-azerty-kbd #fc-feedback .diff-label {
     padding: 8px 11px;
     font-size: 0.83rem;
   }
+  .dt-unlock-pack-btn {
+    min-height: 38px;
+    padding: 6px 11px;
+    font-size: 0.75rem;
+  }
   .dt-pack-header {
     padding: 9px 10px;
   }
@@ -7278,6 +7336,7 @@ body.has-azerty-kbd #fc-feedback .diff-label {
   .fc-main-cta,
   .fc-dot,
   .dt-pack-collapse-row,
+  .dt-unlock-pack-btn,
   .cloud-mode-tab,
   #hub-options-disclosure > summary::after {
     transition: none !important;
