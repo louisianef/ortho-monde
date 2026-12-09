@@ -4596,6 +4596,7 @@ details.hub-options-bar {
   font-weight: 850;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background-color 0.12s ease, transform 0.08s ease;
 }
 .dt-pack-section.is-collapsed-done .dt-pack-collapse-row {
@@ -4604,23 +4605,54 @@ details.hub-options-bar {
 .dt-pack-section.is-collapsed-done .dt-pack-collapse-row:hover {
   background: rgba(88, 204, 2, 0.09);
 }
+.dt-pack-section.is-expanded-done .dt-pack-collapse-row.is-expanded {
+  min-height: 44px;
+  width: 100%;
+  border-radius: 12px;
+  border: 2px solid var(--good-border);
+  border-bottom: 3px solid #46A302;
+  background: linear-gradient(135deg, #F4FEF0 0%, #ECFDF5 100%);
+  color: var(--good);
+}
+.dt-pack-section.is-expanded-done .dt-pack-collapse-row.is-expanded:hover {
+  background: linear-gradient(135deg, #EAFCDE 0%, #D1FAE5 100%);
+}
 .dt-pack-section.is-collapsed-locked .dt-pack-collapse-row {
   color: var(--ink-muted);
   cursor: not-allowed;
 }
 .dt-collapse-pill {
   flex-shrink: 0;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.76rem;
   font-weight: 900;
   white-space: nowrap;
   border: 1px solid transparent;
 }
 .dt-pack-section.is-collapsed-done .dt-collapse-pill {
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   border-color: var(--good-border);
   color: var(--good);
+}
+.dt-collapse-pill.is-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 3px 11px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--good-border);
+  border-bottom: 2px solid #46A302;
+  color: var(--good);
+  box-shadow: 0 2px 6px -4px rgba(22, 101, 52, 0.25);
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+.dt-pack-collapse-row:hover .dt-collapse-pill.is-action {
+  background: #F0FDF4;
+}
+.dt-pack-collapse-row:active .dt-collapse-pill.is-action {
+  transform: translateY(1px);
 }
 .dt-pack-section.is-collapsed-locked .dt-collapse-pill {
   background: rgba(255, 255, 255, 0.8);
@@ -4634,24 +4666,22 @@ details.hub-options-bar {
 .dt-pack-section.is-shake {
   animation: duoShake 0.34s ease;
 }
-.dt-pack-header .js-dt-collapse-done,
-.js-dt-collapse-done {
-  min-height: 28px;
-  padding: 2px 9px;
+.dt-pack-header .js-dt-collapse-done {
+  min-height: 44px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1.5px solid var(--good-border);
   border-bottom: 2px solid #46A302;
   background: var(--good-bg);
   color: var(--good);
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 900;
   cursor: pointer;
   touch-action: manipulation;
   white-space: nowrap;
 }
-.dt-pack-header .js-dt-collapse-done:hover,
-.js-dt-collapse-done:hover {
+.dt-pack-header .js-dt-collapse-done:hover {
   filter: brightness(0.97);
 }
 

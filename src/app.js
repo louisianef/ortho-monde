@@ -3134,9 +3134,29 @@ function renderListHub(listId) {
     return;
   }
 
+  const toggleDonePackPreserveScroll = (targetListId, packExpandKey, shouldExpand) => {
+    const screenEl = document.getElementById("screen-list");
+    const prevTop = screenEl ? screenEl.scrollTop : 0;
+    if (shouldExpand) expandedDonePacks.add(packExpandKey);
+    else expandedDonePacks.delete(packExpandKey);
+    renderListHub(targetListId);
+    if (screenEl) {
+      screenEl.scrollTop = prevTop;
+      requestAnimationFrame(() => {
+        screenEl.scrollTop = prevTop;
+      });
+    }
+  };
+
   packStates.forEach((ps, i) => {
     const packUnlocked = !isFullTierTrack || i === 0 || packStates[i - 1].scrambleDone;
-    const isPackDone = Boolean(isFullTierTrack && ps.learnDone && ps.quizDone && ps.scrambleDone);
+    const masteredInPack = ps.packWords.filter((w) => state.mastered?.[w.id]).length;
+    const isPackDone = Boolean(
+      isFullTierTrack && (
+        (ps.learnDone && ps.quizDone && ps.scrambleDone)
+        || (finaleDone && ps.packWords.length > 0 && masteredInPack === ps.packWords.length)
+      )
+    );
     const packExpandKey = `${listId}::${activeTier}::${i}`;
     const isExpandedDone = isPackDone && expandedDonePacks.has(packExpandKey);
 
@@ -3145,12 +3165,13 @@ function renderListHub(listId) {
       section.className = `dt-pack-section dt-theme-${i % 4} is-collapsed-done`;
       const rowBtn = document.createElement("button");
       rowBtn.type = "button";
-      rowBtn.className = "dt-pack-collapse-row";
-      rowBtn.innerHTML = `<span>✅ Paquet ${i + 1} · ${ps.packWords.length} mots</span> <span class="dt-collapse-pill">· Terminé ▾</span>`;
+      rowBtn.className = "dt-pack-collapse-row js-dt-toggle-done";
+      rowBtn.setAttribute("aria-expanded", "false");
+      rowBtn.setAttribute("aria-label", `Déplier le Paquet ${i + 1} terminé (${ps.packWords.length} mots)`);
+      rowBtn.innerHTML = `<span>✅ Paquet ${i + 1} · ${ps.packWords.length} mots · Terminé</span> <span class="dt-collapse-pill is-action">Déplier ▾</span>`;
       rowBtn.addEventListener("click", () => {
         sfx.tap();
-        expandedDonePacks.add(packExpandKey);
-        renderListHub(listId);
+        toggleDonePackPreserveScroll(listId, packExpandKey, true);
       });
       section.appendChild(rowBtn);
       trailWrap.appendChild(section);
@@ -3177,7 +3198,6 @@ function renderListHub(listId) {
     const step3Unlocked = !isFullTierTrack || (packUnlocked && ps.learnDone && ps.quizDone);
 
     const doneStepsCount = (ps.learnDone ? 1 : 0) + (ps.quizDone ? 1 : 0) + (ps.scrambleDone ? 1 : 0);
-    const masteredInPack = ps.packWords.filter((w) => state.mastered?.[w.id]).length;
 
     const section = document.createElement("section");
     section.className = `dt-pack-section dt-theme-${i % 4} ${isExpandedDone ? "is-expanded-done" : "is-active-pack"}`;
@@ -3190,9 +3210,19 @@ function renderListHub(listId) {
       return `<span class="dt-word-chip ${chipCls}">${prefix}${escHtml((w.det || "") + w.word)}</span>`;
     }).join("");
 
-    const collapseDoneHtml = isExpandedDone
-      ? `<button type="button" class="btn btn-soft btn-sm js-dt-collapse-done">Replier ▴</button>`
-      : "";
+    if (isExpandedDone) {
+      const expandedToggle = document.createElement("button");
+      expandedToggle.type = "button";
+      expandedToggle.className = "dt-pack-collapse-row is-expanded js-dt-toggle-done js-dt-collapse-done";
+      expandedToggle.setAttribute("aria-expanded", "true");
+      expandedToggle.setAttribute("aria-label", `Replier le Paquet ${i + 1} terminé (${ps.packWords.length} mots)`);
+      expandedToggle.innerHTML = `<span>✅ Paquet ${i + 1}/${packStates.length} · ${ps.packWords.length} mots · Terminé</span> <span class="dt-collapse-pill is-action">Replier ▴</span>`;
+      expandedToggle.addEventListener("click", () => {
+        sfx.tap();
+        toggleDonePackPreserveScroll(listId, packExpandKey, false);
+      });
+      section.appendChild(expandedToggle);
+    }
 
     const header = document.createElement("div");
     header.className = "dt-pack-header";
@@ -3204,19 +3234,10 @@ function renderListHub(listId) {
         </div>
         <div class="chips-row">
           <span class="dt-pack-progress">${isFullTierTrack ? `${doneStepsCount}/3 étapes · ` : ""}${masteredInPack}/${ps.packWords.length} 🌟</span>
-          ${collapseDoneHtml}
         </div>
       </div>
       <div class="dt-word-chips">${chipsHtml}</div>
     `;
-    const collapseBtn = header.querySelector(".js-dt-collapse-done");
-    if (collapseBtn) {
-      collapseBtn.addEventListener("click", () => {
-        sfx.tap();
-        expandedDonePacks.delete(packExpandKey);
-        renderListHub(listId);
-      });
-    }
     section.appendChild(header);
 
     const pathEl = document.createElement("div");
