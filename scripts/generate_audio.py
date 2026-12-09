@@ -52,28 +52,44 @@ GEMINI_STYLES = {
 
 PED_PHONETIC_BRACKETS = {
     "é": "son é",
+    "er": "son é",
     "ié": "son yé",
     "è": "son è",
     "ê": "son è",
+    "ai": "son è",
+    "ei": "son è",
     "s": "son sse",
+    "ss": "son sse",
     "z": "son zze",
     "f": "son ffe",
     "k": "son ke",
+    "kt": "son kte",
     "j": "son je",
     "g": "son gue",
+    "m": "son mme",
+    "gn": "son gne",
     "o": "son eau",
     "an": "son en",
     "en": "son en",
     "in": "son un",
     "on": "son on",
+    "oin": "son oin",
     "eu": "son eux",
-    "y": "son ille",
-    "sion": "son ssion",
-    "tion": "son ssion",
+    "eur": "son eur",
+    "oir": "son oir",
     "ou": "son ou",
     "oi": "son oua",
+    "oua": "son oua",
     "ui": "son ui",
-    "gn": "son gne",
+    "y": "son ille",
+    "aille": "son aille",
+    "eil": "son eille",
+    "ieu": "son yeu",
+    "sion": "son ssion",
+    "tion": "son ssion",
+    "té": "son té",
+    "tié": "son tié",
+    "fame": "son fame",
 }
 
 PED_LETTER_SPOKEN = {
@@ -101,17 +117,56 @@ PED_COMPOUND_HYPHEN_WORDS = {
     "grand-mère", "grand-père", "grands-parents", "arrière-plan", "arc-en-ciel",
     "avant-hier", "cache-cache", "porte-monnaie", "rez-de-chaussée", "gratte-ciel",
     "après-midi", "saute-mouton", "contre-sens", "peut-être", "c'est-à-dire",
-    "tout-à-fait", "là-bas", "là-haut", "celui-ci", "celui-là", "celles-ci",
-    "celles-là", "ceux-là", "chose-là", "feutres-là", "vingt-huit", "soixante-cinq",
-    "soixante-treize", "petit-déjeuner", "petits-enfants", "tee-shirt", "week-end",
+    "tout-à-fait", "là-bas", "là-haut", "là-dedans", "celui-ci", "celui-là", "celles-ci",
+    "celles-là", "ceux-là", "chose-là", "feutres-là", "jour-là", "arbres-là",
+    "petit-déjeuner", "petits-enfants", "tee-shirt", "week-end",
     "au-dessus", "au-dessous", "par-dessus", "couvre-chef", "savoir-faire",
     "tout-puissant", "plus-que-parfait", "afin-de", "mets-la",
+    "bien-aimée", "main-forte", "pique-niqué", "soleil-levant", "sud-est",
     "est-ce", "est-il", "est-elle", "sont-ils", "sont-elles", "a-t-il", "a-t-elle",
     "peux-tu", "peut-on", "as-tu", "vas-tu", "ont-ils", "penses-tu", "pourrais-tu",
     "veux-tu", "préfères-tu", "pars-tu", "es-tu", "sommes-nous", "avez-vous",
     "fais-tu", "dort-il", "dorment-ils", "joue-t-il", "jouent-ils", "arrête-t-il",
-    "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds", "chat-bus",
+    "restons-nous", "sortent-elles", "faut-il", "prend-il", "écrit-on", "reconnaît-on",
+    "appelle-moi", "déplace-toi", "dépêche-toi", "mont-saint-michel", "cale-pieds", "chat-bus",
+    "vingt-et-un", "vingt-deux", "vingt-trois", "vingt-quatre", "vingt-cinq", "vingt-six",
+    "vingt-sept", "vingt-huit", "vingt-neuf", "trente-deux", "quarante-deux",
+    "cinquante-cinq", "soixante-cinq", "soixante-dix", "soixante-treize",
+    "dix-sept", "dix-huit", "dix-neuf",
+    "quatre-vingt", "quatre-vingts", "quatre-vingt-un", "quatre-vingt-trois",
+    "quatre-vingts-trois", "quatres-vingt-trois", "quatre-vingt-dix",
+    "deux-cents", "trois-cents", "quatre-cents", "cinq-cent", "cinq-cents",
+    "cinqs-cents", "cinq-cent-deux", "six-cents", "sept-cents", "huit-cents",
+    "huit-cent-vingt-huit", "neuf-cents",
+    "deux-mille", "trois-mille", "dix-mille", "dix-milles", "dixs-mille",
 }
+
+PED_NUMBER_WORDS = {
+    "zéro", "un", "une", "deux", "trois", "quatre", "quatres", "cinq", "cinqs",
+    "six", "sept", "huit", "neuf", "dix", "dixs", "onze", "douze", "treize",
+    "quatorze", "quinze", "seize", "vingt", "vingts", "trente", "quarante",
+    "cinquante", "soixante", "cent", "cents", "mille", "milles", "million", "millions", "et",
+}
+
+PED_GRAPHEME_TIER1B = {
+    "er", "qu", "ch", "ph", "gn", "cl", "pt", "ct", "tr", "sc",
+    "tion", "sion", "ation", "ssion",
+    "eur", "euse", "eure", "oir", "oire", "oin", "ain", "ein",
+    "eille", "aille", "ouille", "eil", "ill", "iau", "ieu", "ier",
+    "ière", "ère", "cle", "ple", "ble", "ile", "uire", "ique", "ence", "iste", "ture", "able",
+    "em", "am", "om", "im", "ei", "œu",
+    "ais", "ait", "aient", "ions", "iez", "rai", "té", "tié",
+    "als", "al", "ail", "ir", "re", "ez", "es", "ent", "ant", "ment", "age", "if", "ur", "uis", "uir",
+    "eux", "aux", "ine", "aine",
+    "th", "xc", "ien", "emm", "omp", "ui", "ie", "el", "ée", "és", "ées",
+}
+
+PED_GRAPHEME_TIER2 = {
+    "au", "eau", "ai", "eu", "ou", "oi", "an", "en", "in", "on", "et", "un",
+    "se", "ce", "ge", "de", "me", "si", "co", "con",
+}
+
+PED_DOUBLE_CONSONANTS = set("bcdfghjklmnpqrstvwxz")
 
 FX_CLIPS = {
     "bravo": "Bravo ! C'est exactement ça !",
@@ -125,13 +180,33 @@ FX_CLIPS = {
 }
 
 
+def _spell_grapheme(tok: str) -> str:
+    """Spell an orthographic grapheme cluster letter-by-letter, collapsing double consonants."""
+    low = str(tok or "").lower()
+    if not low:
+        return ""
+    parts: list[str] = []
+    i = 0
+    n = len(low)
+    while i < n:
+        ch = low[i]
+        spoken = "E" if ch == "e" else PED_LETTER_SPOKEN.get(ch, ch.upper())
+        if i + 1 < n and low[i + 1] == ch and ch in PED_DOUBLE_CONSONANTS:
+            parts.append("deux " + spoken)
+            i += 2
+        else:
+            parts.append(spoken)
+            i += 1
+    return ", ".join(parts)
+
+
 def _spell_single_token(seg: str, all_short: bool) -> str:
     low = seg.lower()
     if len(seg) == 1:
         if seg == "É":
             return "E majuscule accent aigu"
         return PED_LETTER_SPOKEN.get(low, seg.upper())
-    if len(seg) == 2 and low[0] == low[1] and "a" <= low[0] <= "z":
+    if len(seg) == 2 and low[0] == low[1] and low[0] in PED_DOUBLE_CONSONANTS:
         return "deux " + PED_LETTER_SPOKEN.get(low[0], low[0].upper())
     if len(seg) == 2 and re.match(r"^[A-Z]{2}$", seg):
         return f"{PED_LETTER_SPOKEN.get(low[0], seg[0])}, {PED_LETTER_SPOKEN.get(low[1], seg[1])}"
@@ -174,44 +249,76 @@ def _convert_hyphen_spelling(raw_match: str) -> str:
     parts = clean.split("-")
     if any(not p for p in parts):
         return clean
-    short_count = sum(1 for p in parts if len(p) <= 2)
+    if all(p.lower() in PED_NUMBER_WORDS for p in parts):
+        return clean
+    if (
+        len(parts) == 2
+        and not raw_match.startswith("«")
+        and len(parts[0]) >= 3
+        and parts[1].lower() in {"je", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "moi", "toi", "là"}
+    ):
+        return clean
+    all_short = all(len(p) <= 2 for p in parts)
     has_caps = any(len(p) >= 2 and re.match(r"^[A-Z]+$", p) for p in parts)
     has_iso_e = any(re.match(r"^[éèêÉ]$", p) for p in parts)
     has_mid_vowel = len(parts) == 3 and len(parts[1]) == 1
-    if len(parts) == 2 and not raw_match.startswith("«") and not has_caps and not has_iso_e:
-        return clean
-    if len(parts) >= 3 and short_count < 2 and not has_caps and not has_iso_e and not has_mid_vowel:
-        return clean
-    all_short = all(len(p) <= 2 for p in parts)
-    return ", ".join(_spell_single_token(p, all_short) for p in parts)
+    has_single_char = any(len(p) == 1 for p in parts)
+    has_double_cons = any(
+        len(p) == 2 and p[0].lower() == p[1].lower() and p[0].lower() in PED_DOUBLE_CONSONANTS
+        for p in parts
+    )
+    if has_single_char or has_caps or has_iso_e or has_mid_vowel or has_double_cons:
+        return ", ".join(_spell_single_token(p, all_short) for p in parts)
+    return ", ".join(parts)
 
 
 def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     if not text:
         return ""
     s = unicodedata.normalize("NFC", str(text))
-    s = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]", " ", s)
     s = s.replace("•••", "quelque chose")
+    s = re.sub(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]", " ", s)
 
-    def repl_other_son_bracket(m: re.Match[str]) -> str:
+    def repl_son_bracket(m: re.Match[str]) -> str:
         det = (m.group(1) or "").strip().lower()
-        raw = m.group(2)
+        adj = (m.group(2) or "").strip().lower()
+        raw = m.group(3)
         key = raw.lower()
         spoken = PED_PHONETIC_BRACKETS.get(key, f"son {raw}")
+        if adj:
+            return f"{det} {adj} {spoken}"
         if det in ("un", "du", "ce", "au"):
             return f"{det} {spoken}"
         return f"le {spoken}"
 
     s = re.sub(
-        r"\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
-        repl_other_son_bracket,
+        r"\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+\[(?!(?:é|er|ER|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
+        repl_son_bracket,
         s,
     )
+
+    def repl_en_bracket(m: re.Match[str]) -> str:
+        pre = m.group(1) or ""
+        raw = m.group(2)
+        key = raw.lower()
+        if key in PED_PHONETIC_BRACKETS:
+            return f"{pre}avec le {PED_PHONETIC_BRACKETS[key]}"
+        return f"{pre}en {raw}"
+
     s = re.sub(
-        r"\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
-        lambda m: PED_PHONETIC_BRACKETS.get(m.group(1).lower(), f"son {m.group(1)}"),
+        r"(^|[\s(])[Ee]n\s+\[(?!(?:é|er|ER|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]",
+        repl_en_bracket,
         s,
     )
+
+    def repl_other_bracket(m: re.Match[str]) -> str:
+        inner = m.group(1).strip()
+        key = inner.lower()
+        if key in PED_PHONETIC_BRACKETS:
+            return PED_PHONETIC_BRACKETS[key]
+        return inner
+
+    s = re.sub(r"\[(?!(?:é|er|ER|è|ê)\])([^\[\]]+)\]", repl_other_bracket, s)
 
     explained_aigu = skip_example
     explained_grave = skip_example
@@ -235,7 +342,7 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
             return " obligatoire"
         return ""
 
-    # Left-to-right pass for É, é, [é], -é (strictly case-sensitive on É vs é)
+    # Left-to-right pass for É, é, [é], [ER], [er], -é (strictly case-sensitive on É vs é)
     rx_E_quoted = re.compile(
         r"((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?"
         r"«\s*É\s*»"
@@ -256,8 +363,10 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
         r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?"
         r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?"
     )
-    rx_e_bracket = re.compile(r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[é\]")
-    rx_e_suffix = re.compile(r"(^|[\s«(])-é(?=$|[\s»).,;!?])")
+    rx_e_bracket = re.compile(
+        r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+|([Ee]n)\s+)?\[(?:é|ER|er)\]"
+    )
+    rx_e_suffix = re.compile(r"(^|[\s«(])-é(?=$|[\s»).,;!?/])")
 
     def on_E_quoted(m: re.Match[str], built: str) -> str:
         nonlocal explained_aigu
@@ -304,8 +413,17 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
         nonlocal explained_aigu
         full = m.group(0)
         det = (m.group(1) or "").strip().lower()
-        if "son" in full.lower():
-            prefix = f"{det} son " if det in ("un", "du", "ce", "au") else "le son "
+        adj = (m.group(2) or "").strip().lower()
+        en_prep = m.group(3) or ""
+        if en_prep:
+            prefix = "avec le son "
+        elif re.search(r"son", full, re.I):
+            if adj:
+                prefix = f"{det} {adj} son "
+            elif det in ("un", "du", "ce", "au"):
+                prefix = f"{det} son "
+            else:
+                prefix = "le son "
         else:
             prefix = "son "
         if not explained_aigu:
@@ -337,7 +455,9 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
         r"(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Gg]rave|\s+[Aa]ccent\s+[Gg]rave)?"
         r"(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+è(?:\s*,)?\s+comme\s+dans\s+flèche\s*\))?"
     )
-    rx_egrave_bracket = re.compile(r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[[èê]\]")
+    rx_egrave_bracket = re.compile(
+        r"(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+|([Ee]n)\s+)?\[[èê]\]"
+    )
 
     def on_egrave_quoted(m: re.Match[str], _built: str) -> str:
         nonlocal explained_grave
@@ -353,8 +473,17 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
         nonlocal explained_grave
         full = m.group(0)
         det = (m.group(1) or "").strip().lower()
-        if "son" in full.lower():
-            prefix = f"{det} son " if det in ("un", "du", "ce", "au") else "le son "
+        adj = (m.group(2) or "").strip().lower()
+        en_prep = m.group(3) or ""
+        if en_prep:
+            prefix = "avec le son "
+        elif re.search(r"son", full, re.I):
+            if adj:
+                prefix = f"{det} {adj} son "
+            elif det in ("un", "du", "ce", "au"):
+                prefix = f"{det} son "
+            else:
+                prefix = "le son "
         else:
             prefix = "son "
         if not explained_grave:
@@ -395,10 +524,7 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
 
     s = re.sub(r"«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ-]+)\s*»", lambda m: _convert_hyphen_spelling(m.group(0)), s)
     s = re.sub(r"«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)-\s*»", r"\1", s)
-
-    s = re.sub(r"«\s*ées\s*»", "e accent aigu, e, s", s)
-    s = re.sub(r"«\s*ée\s*»", "e accent aigu, e", s)
-    s = re.sub(r"«\s*és\s*»", "e accent aigu, s", s)
+    s = re.sub(r"«\s*œu\s*»(?:\s*\(\s*o\s+et\s+e\s+collés\s*!?\s*\))?", "o et e collés, U", s)
     s = re.sub(r"«\s*œ\s*»", "o et e collés", s)
 
     def repl_double(m: re.Match[str]) -> str:
@@ -408,29 +534,67 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"(?:deux|2|double)\s+«\s*([lnmrstpfcai])\1\s*»", repl_double, s, flags=re.I)
     s = re.sub(r"«\s*([lnmrstpfcai])\1\s*»", repl_double, s, flags=re.I)
 
+    # Tier 1a: Hyphenated endings (-ER, -IR, -té/-tié, -eau/-au/-eu, -iss-, etc.)
+    s = re.sub(r"(^|[\s«(])-iss-(?=$|[\s»).,;!?])", r"\1I, deux S", s, flags=re.I)
+
+    def repl_hyphen_ending(m: re.Match[str]) -> str:
+        pre = m.group(1)
+        body = m.group(2)
+        chunks = [p.lstrip("-") for p in body.split("/") if p.lstrip("-")]
+        if not chunks:
+            return m.group(0)
+        return pre + "; ".join(_spell_grapheme(c) for c in chunks)
+
     s = re.sub(
-        r"(^|[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,6}(?:-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,8}){1,12})(?=[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]|$)",
-        lambda m: m.group(1) + _convert_hyphen_spelling(m.group(2)),
+        r"(^|[\s«(])(-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+(?:/-?[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)*)(?=$|[\s»).,;!?])",
+        repl_hyphen_ending,
         s,
     )
 
-    s = re.sub(r"(^|[\s«(])-ées(?=$|[\s»).,;!?])", r"\1e accent aigu, e, s", s)
-    s = re.sub(r"(^|[\s«(])-ée(?=$|[\s»).,;!?])", r"\1e accent aigu, e", s)
-    s = re.sub(r"(^|[\s«(])-és(?=$|[\s»).,;!?])", r"\1e accent aigu, s", s)
-    for suf, rep in [
-        ("-er", "e r"), ("-ir", "i r"), ("-re", "r e"), ("-ger", "g e r"), ("-cer", "c e r"),
-        ("-ier", "i e r"), ("-dre", "d r e"), ("-aient", "a i e n t"), ("-ait", "a i t"),
-        ("-ais", "a i s"), ("-ai", "a i"), ("-rons", "r o n s"), ("-rez", "r e z"),
-        ("-ront", "r o n t"), ("-ras", "r a s"), ("-ra", "r a"), ("-as", "a s"),
-        ("-èrent", "e accent grave, r e n t"), ("-ère", "e accent grave, r e"),
-        ("-âmes", "a accent circonflexe, m e s"), ("-ons", "o n s"), ("-ez", "e z"),
-        ("-ent", "e n t"), ("-es", "e s"), ("-ds", "d s"), ("-iss-", "i, deux S"),
-    ]:
-        s = re.sub(rf"(^|[\s«(]){re.escape(suf)}(?=$|[\s»).,;!?])", rf"\1{rep}", s)
-    s = re.sub(r"(^|[\s«(])-([stxd])(?=$|[\s»).,;!?])", lambda m: f"{m.group(1)}{m.group(2).upper()}", s, flags=re.I)
+    # Hyphenated letter-by-letter or syllabic words outside quotes
+    s = re.sub(
+        r"(^|[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,8}(?:-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,10}){1,12})(?=[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ'’]|$)",
+        lambda m: m.group(1) + _convert_hyphen_spelling(m.group(2)),
+        s,
+    )
     s = re.sub(r"(^|[\s«(])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{2,})-(?=$|[\s»),.;!?])", r"\1\2", s)
 
-    s = re.sub(r"en\s+3\s+lettres\s+«\s*eau\s*»", "en 3 lettres e, a, u", s, flags=re.I)
+    # Tier 1b + Tier 2: Quoted orthographic graphemes « ... »
+    tier2_cue_rx = re.compile(
+        r"(?:"
+        r"(?:s['’]écrit|écrit)(?:\s+avec(?:\s+«\s*[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+\s*»\s+(?:et|ou))?)?"
+        r"|finit\s+(?:en|par)"
+        r"|termine\s+(?:en|par)"
+        r"|terminaison(?:\s+en)?"
+        r"|finale(?:\s+en)?"
+        r"|fin\s+en"
+        r"|en\s+[23]\s+lettres"
+        r"|lettres"
+        r"|suivi\s+de"
+        r"|devant"
+        r"|avant"
+        r"|entre(?:\s+«\s*[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+\s*»\s+et)?"
+        r"|change\s+en"
+        r"|ajoute"
+        r")\s*(?:\([^)]{0,25}\)\s*)?(?:un\s+|une\s+|le\s+|la\s+|l['’]\s*|en\s+)?$",
+        re.I,
+    )
+
+    def repl_quoted_grapheme(m: re.Match[str]) -> str:
+        tok = m.group(1)
+        low = tok.lower()
+        pre = s[max(0, m.start() - 60):m.start()]
+        if low in PED_GRAPHEME_TIER1B:
+            if low == "re" and re.search(r"pr[ée]fixe\s+$", pre, re.I):
+                return m.group(0)
+            return _spell_grapheme(tok)
+        if low in PED_GRAPHEME_TIER2 and tier2_cue_rx.search(pre):
+            return _spell_grapheme(tok)
+        return m.group(0)
+
+    s = re.sub(r"«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{2,})\s*»", repl_quoted_grapheme, s)
+
+    # Single quoted letters
     s = re.sub(r"«\s*y\s*»\s+[Gg]rec", "i grec", s)
 
     def repl_quoted_letter(m: re.Match[str]) -> str:
@@ -451,6 +615,7 @@ def prepare_french_for_tts(text: str, skip_example: bool = False) -> str:
     s = re.sub(r"\s*→\s*(?:donc\b\s*)?", ", donc ", s, flags=re.I)
     s = re.sub(r"\(\s*=\s*", "(soit ", s)
     s = re.sub(r"\s*=\s*", " égale ", s)
+    s = re.sub(r"\s*\+\s*", " plus ", s)
     s = re.sub(r"Attribut du sujet\s*\(AdS\)", "Attribut du sujet", s, flags=re.I)
     s = re.sub(r"Compl[ée]ment du nom\s*\(CdN\)", "Complément du nom", s, flags=re.I)
     s = re.sub(r"Compl[ée]ment circonstanciel de temps\s*\(CCT\)", "Complément circonstanciel de temps", s, flags=re.I)

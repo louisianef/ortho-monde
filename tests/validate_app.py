@@ -104,6 +104,18 @@ REQUIRED_KEY_DOM_IDS = {
     "lesson-detail-pane",
     "ld-quiz-wrap",
     "ld-quiz-result",
+    "top-streak-pill",
+    "top-streak-days",
+    "defis-streak-card",
+    "house-drawer-handle",
+    "house-drawer-summary",
+    "house-drawer-snap-btn",
+    "house-slot-context",
+    "azerty-kbd",
+    "azerty-kbd-label",
+    "azerty-sys-toggle",
+    "azerty-kbd-submit",
+    "azerty-restore-btn",
 }
 REQUIRED_LESSON_IDS = {
     "screen-lessons", "lessons-next-banner", "lessons-progress-text", "lessons-progress-fill",
@@ -838,6 +850,9 @@ def validate_js_and_css_modules() -> None:
     assert not placeholder_re.search(css), "Residual placeholder found in src/styles.css"
     assert ".screen:not(#" not in css, "CSS regression: .screen:not(#...) overrides .overlay-screen.active"
     assert ".overlay-screen {" in css and ".overlay-screen.active {" in css, "Missing .overlay-screen or .overlay-screen.active in src/styles.css"
+    assert "is-in-house .topbar" not in css, "CSS regression: global .topbar must remain visible inside Ma Maison"
+    assert "transition: height" not in css, "CSS regression: sheets/drawers must animate with GPU translate3d, not transition: height"
+    assert "translate3d(" in css, "Missing GPU translate3d transform in src/styles.css"
 
     stripped_by_file: dict[str, str] = {}
     decls_owner: dict[str, str] = {}
@@ -864,7 +879,7 @@ def validate_js_and_css_modules() -> None:
         "throw", "await", "of", "in",
         "Array", "Object", "String", "Number", "Boolean", "Set", "Map", "WeakMap", "WeakSet",
         "RegExp", "Date", "Math", "JSON", "Promise", "Blob", "FileReader", "SpeechSynthesisUtterance",
-        "Audio", "Image", "Event", "CustomEvent", "HTMLCanvasElement", "HTMLElement",
+        "Audio", "Image", "Event", "CustomEvent", "KeyboardEvent", "HTMLCanvasElement", "HTMLElement",
         "Error", "TypeError", "SyntaxError", "URL", "Intl",
         "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame",
         "cancelAnimationFrame", "confirm", "alert", "prompt", "parseInt", "parseFloat",
@@ -899,6 +914,10 @@ def validate_js_and_css_modules() -> None:
     tpl_src = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
     for tok in FORBIDDEN_LEGACY_TOKENS:
         assert tok not in tpl_src, f"Legacy 3D token '{tok}' found in src/template.html"
+    for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
+        assert slow_tok not in tpl_src, f"Removed slow button '{slow_tok}' still present in src/template.html"
+    assert "btn-toggle-speed" in tpl_src, "Missing #btn-toggle-speed in src/template.html"
+    assert "azerty-kbd" in tpl_src, "Missing #azerty-kbd in src/template.html"
 
     world_src = (ROOT / "src" / "world25d.js").read_text(encoding="utf-8")
     assert "door_dojo" not in world_src, "Duplicate dojo node 'door_dojo' must be removed from src/world25d.js"
@@ -908,6 +927,9 @@ def validate_js_and_css_modules() -> None:
         assert atlas_tok in world_src, f"Missing Option 1 Atlas token '{atlas_tok}' in src/world25d.js"
     for med_tok in ("ARTWORKS_DATA", "<clipPath", "clip-path=", "<image "):
         assert med_tok in world_src, f"Missing circular artwork medallion token '{med_tok}' in src/world25d.js"
+    assert "translate3d(" in world_src and ".style.height" not in world_src, (
+        "src/world25d.js must animate sheet with translate3d and have 0 .style.height mutations"
+    )
 
     house_src = (ROOT / "src" / "house.js").read_text(encoding="utf-8")
     assert "minY" in house_src and "maxY" in house_src, "src/house.js must implement 2D vertical panning (minY/maxY)"
@@ -915,15 +937,27 @@ def validate_js_and_css_modules() -> None:
     assert "<filter" not in house_src and "feGaussianBlur" not in house_src, (
         "Heavy SVG <filter>/feGaussianBlur must not exist in src/house.js"
     )
+    assert "translate3d(" in house_src and ".style.height" not in house_src, (
+        "src/house.js must animate drawer with translate3d and have 0 .style.height mutations"
+    )
 
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
+    for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
+        assert slow_tok not in app_src, f"Removed slow button '{slow_tok}' still referenced in src/app.js"
+    assert "btn-toggle-speed" in app_src, "Missing btn-toggle-speed handler in src/app.js"
+    assert "configureSpellingInput" in app_src and '"inputmode", isAzertyModeActive() ? "none"' in app_src, (
+        "Missing integrated AZERTY inputmode='none' handling in src/app.js"
+    )
     ped_src = (ROOT / "src" / "pedagogy.js").read_text(encoding="utf-8")
     assert "PED_AUXILIARIES" in ped_src, "Missing PED_AUXILIARIES helper in src/pedagogy.js"
     for tts_tok in ("prepareFrenchForTts", "_pedApplyOrderedPatterns", "comme dans fusée", "comme dans flèche"):
         assert tts_tok in ped_src, f"Missing TTS normalization token '{tts_tok}' in src/pedagogy.js"
     belts_src = (ROOT / "src" / "belts_engine.js").read_text(encoding="utf-8")
+    assert "configureSpellingInput" in belts_src and "showAzertyKeyboard" in belts_src and "hideAzertyKeyboard" in belts_src, (
+        "Missing integrated AZERTY wiring in src/belts_engine.js"
+    )
     for tok in ("seenKeys", "missedKeys"):
         assert tok in app_src, f"Missing smart exam tracking '{tok}' in src/app.js"
         assert tok in belts_src, f"Missing smart exam tracking '{tok}' in src/belts_engine.js"
@@ -963,6 +997,9 @@ def validate_html_outputs(word_list_ids: set[str]) -> None:
             assert f'id="{sid}"' in html, f"Missing screen id '{sid}' in {rel}"
         for kid in REQUIRED_KEY_DOM_IDS | {"dc-input-main"}:
             assert f'id="{kid}"' in html, f"Missing key id '{kid}' in {rel}"
+        for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
+            assert slow_tok not in html, f"Removed slow button '{slow_tok}' still present in {rel}"
+        assert 'id="btn-toggle-speed"' in html, f"Missing #btn-toggle-speed in {rel}"
         assert 'autocomplete="off"' in html and 'spellcheck="false"' in html
 
         for var_name in DATASET_VARS:
@@ -1030,8 +1067,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v12" in sw_txt, "sw.js cache version must be bumped to azuria-v12"
-    for stale in ("azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v13" in sw_txt, "sw.js cache version must be bumped to azuria-v13"
+    for stale in ("azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -1049,7 +1086,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v12 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v13 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:
@@ -1058,6 +1095,17 @@ def validate_tts_tips_regression() -> None:
     assert spec and spec.loader, f"Unable to load {ga_path}"
     ga_mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ga_mod)
+
+    # Unit regressions for phonetic brackets and quoted grapheme spelling
+    unit_expected = {
+        "[ER]": "son é, comme dans fusée",
+        "« qu »": "Q, U",
+        "« er »": "E, R",
+        "« tion »": "T, I, O, N",
+    }
+    for raw_in, expected_out in unit_expected.items():
+        actual_out = ga_mod.prepare_french_for_tts(raw_in)
+        assert actual_out == expected_out, f"TTS unit mismatch for {raw_in!r}: {actual_out!r} != {expected_out!r}"
 
     words_data = json.loads((ROOT / "data" / "words.json").read_text(encoding="utf-8"))
     tips: list[tuple[str, str]] = []
@@ -1086,33 +1134,81 @@ def validate_tts_tips_regression() -> None:
             assert "flèche" in tts.lower(), f"Expected 'flèche' for è/ê tip on {wid}: {tts!r}"
             fleche_count += 1
 
+    # Check all 955 pre-generated audio jobs (words, tips, belt rules, lessons, fx)
+    _manifest, all_jobs = ga_mod.build_all_jobs()
+    assert len(all_jobs) == 955, f"Expected 955 total audio jobs, got {len(all_jobs)}"
+    forbidden_leaks = ("son câlin", "son fatigué", "son la", "son lui")
+    for kind, spoken, out_path in all_jobs:
+        low_spoken = spoken.lower()
+        for leak in forbidden_leaks:
+            assert leak not in low_spoken, f"Grammar bracket leak '{leak}' in {kind} {out_path.name}: {spoken!r}"
+        assert "+" not in spoken, f"Literal '+' leaked in {kind} {out_path.name}: {spoken!r}"
+        assert not re.search(r"\bmajuscule\b[^.!?]*\bmajuscule\b", spoken, re.I), (
+            f"Doubled 'majuscule' in {kind} {out_path.name}: {spoken!r}"
+        )
+
+    # Raw inputs for full Python-vs-JS parity across all 955 jobs + unit samples
+    raw_parity_inputs: list[tuple[str, str]] = [("unit", k) for k in unit_expected]
+    for wid, tip in tips:
+        raw_parity_inputs.append((f"tip:{wid}", tip))
+    for pack_file in ("belts_homophones.json", "belts_conjugaison.json", "belts_grammaire.json"):
+        pack = json.loads((ROOT / "data" / pack_file).read_text(encoding="utf-8"))
+        for belt in pack["belts"]:
+            examples = ". ".join((belt.get("examples") or [])[:2])
+            rule_text = f"{belt['label']}, {belt['shortTitle']}. {belt['rule']}"
+            if examples:
+                rule_text += f" Par exemple : {examples}."
+            raw_parity_inputs.append((f"rule:{belt['id']}", rule_text))
+    lessons_data = json.loads((ROOT / "data" / "lessons.json").read_text(encoding="utf-8"))
+    for les in lessons_data.get("lessons", []):
+        l_parts = [f"{les.get('code') or les['id']}. {les.get('title', '')}."]
+        if les.get("summary"):
+            l_parts.append(les["summary"])
+        l_parts.extend(les.get("points") or [])
+        if isinstance(les.get("callout"), dict) and les["callout"].get("text"):
+            l_parts.append(les["callout"]["text"])
+        if les.get("tip"):
+            l_parts.append(f"Astuce : {les['tip']}")
+        raw_parity_inputs.append((f"lesson:{les['id']}", " ".join(p for p in l_parts if p)))
+
     # Structural + optional Node runtime parity check against src/pedagogy.js prepareFrenchForTts
     ped_src = (ROOT / "src" / "pedagogy.js").read_text(encoding="utf-8")
     assert 'ctx.includes("majuscule")' in ped_src, "src/pedagogy.js missing majuscule context dedupe"
     assert "comme dans fusée" in ped_src and "comme dans flèche" in ped_src, (
         "src/pedagogy.js missing 'fusée'/'flèche' oral anchors"
     )
+    for ped_tok in (
+        "PED_PHONETIC_BRACKETS",
+        "PED_GRAPHEME_TIER1B",
+        "PED_GRAPHEME_TIER2",
+        "PED_COMPOUND_HYPHEN_WORDS",
+        "_pedSpellGrapheme",
+        '" plus "',
+    ):
+        assert ped_tok in ped_src, f"src/pedagogy.js missing TTS token {ped_tok}"
+
     node_bin = shutil.which("node")
     parity_note = "structural parity"
     if node_bin:
+        py_all = [ga_mod.prepare_french_for_tts(txt) for _k, txt in raw_parity_inputs]
         js_harness = (
             ped_src
-            + "\nconst tips = "
-            + json.dumps([t for _wid, t in tips], ensure_ascii=False)
-            + ";\nprocess.stdout.write(JSON.stringify(tips.map((t) => prepareFrenchForTts(t))));\n"
+            + "\nconst inputs = "
+            + json.dumps([txt for _k, txt in raw_parity_inputs], ensure_ascii=False)
+            + ";\nprocess.stdout.write(JSON.stringify(inputs.map((t) => prepareFrenchForTts(t))));\n"
         )
         res = subprocess.run([node_bin, "-e", js_harness], capture_output=True, text=True, encoding="utf-8", check=True)
         js_outputs = json.loads(res.stdout)
         diffs = [
-            (tips[i][0], py_outputs[i], js_outputs[i])
-            for i in range(len(tips))
-            if py_outputs[i] != js_outputs[i]
+            (raw_parity_inputs[i][0], py_all[i], js_outputs[i])
+            for i in range(len(raw_parity_inputs))
+            if py_all[i] != js_outputs[i]
         ]
-        assert not diffs, f"Python/JS TTS parity mismatch on {len(diffs)} tips, first={diffs[0]}"
-        parity_note = "full Node V8 445/445 parity"
+        assert not diffs, f"Python/JS TTS parity mismatch on {len(diffs)} inputs, first={diffs[0]}"
+        parity_note = f"full Node V8 {len(raw_parity_inputs)}/{len(raw_parity_inputs)} parity"
 
     print(
-        f"[PASS] TTS tip regression verified (445/445 tips, 0 majuscule doublings, "
+        f"[PASS] TTS regression verified (955 jobs, 445 tips, 0 leaks/+/doublings, "
         f"{fusee_count} fusée / {fleche_count} flèche anchors, {parity_note})"
     )
 

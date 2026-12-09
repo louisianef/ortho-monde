@@ -249,6 +249,37 @@ const World25D = (() => {
   let _suppressSheetClickUntil = 0;
   let _resizeObserver = null;
 
+  let _sheetMetrics = {
+    stageH: 600,
+    sheetH: 504,
+    snapOffsets: {
+      high: 0,
+      mid: 222,
+      low: 396
+    }
+  };
+  let _sheetCurrentY = 0;
+  let _sheetDragRafId = 0;
+  let _sheetPendingY = null;
+
+  const _sheetDrag = {
+    active: false,
+    dragging: false,
+    zone: "",
+    sourceEl: null,
+    pointerId: undefined,
+    startX: 0,
+    startY: 0,
+    lastY: 0,
+    prevY: 0,
+    startT: 0,
+    lastT: 0,
+    prevT: 0,
+    sheetStartY: 0,
+    startScrollTop: 0,
+    gestureLockedOut: false
+  };
+
   const _cam = {
     x: WORLD_X,
     y: WORLD_Y,
@@ -270,7 +301,9 @@ const World25D = (() => {
   }
 
   function _isWideViewport() {
-    return (window.innerWidth || 1024) >= WIDE_BREAKPOINT;
+    const w = window.innerWidth || 1024;
+    const h = window.innerHeight || 768;
+    return w >= WIDE_BREAKPOINT || (h <= 520 && w >= 640);
   }
 
   function _clamp(val, min, max) {
@@ -1005,8 +1038,56 @@ const World25D = (() => {
     return dictees;
   }
 
+  function _computeSheetMetrics() {
+    if (!_stageEl || !_sheetEl) return _sheetMetrics;
+    const stageRect = _stageEl.getBoundingClientRect();
+    const sheetRect = _sheetEl.getBoundingClientRect();
+    const stageH = (stageRect && stageRect.height > 40) ? stageRect.height : _stageEl.clientHeight;
+    const sheetH = (sheetRect && sheetRect.height > 40) ? sheetRect.height : _sheetEl.offsetHeight;
+    if (stageH <= 40 || sheetH <= 40) {
+      return _sheetMetrics;
+    }
+    const snapOffsets = {
+      high: 0,
+      mid: Math.max(0, sheetH - stageH * (SNAP_PCT.mid / 100)),
+      low: Math.max(0, sheetH - stageH * (SNAP_PCT.low / 100))
+    };
+    _sheetMetrics = { stageH, sheetH, snapOffsets };
+    return _sheetMetrics;
+  }
+
+  function _cancelSheetDragRaf() {
+    if (_sheetDragRafId) {
+      cancelAnimationFrame(_sheetDragRafId);
+      _sheetDragRafId = 0;
+    }
+    _sheetPendingY = null;
+  }
+
+  function _flushSheetTransform() {
+    _sheetDragRafId = 0;
+    if (_sheetPendingY === null || !_sheetEl || _isWideViewport()) return;
+    const y = _sheetPendingY;
+    _sheetPendingY = null;
+    _sheetCurrentY = y;
+    _sheetEl.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
+  }
+
+  function _scheduleSheetTransform(y) {
+    _sheetCurrentY = y;
+    _sheetPendingY = y;
+    if (!_sheetDragRafId) {
+      _sheetDragRafId = requestAnimationFrame(_flushSheetTransform);
+    }
+  }
+
   function _syncSheetSnapsUi() {
+    _cancelSheetDragRaf();
     const wide = _isWideViewport();
+    const offsets = _sheetMetrics.snapOffsets || { high: 0, mid: 0, low: 0 };
+    const snapY = wide ? 0 : (typeof offsets[_sheetSnap] === "number" ? offsets[_sheetSnap] : offsets.mid);
+    _sheetCurrentY = snapY;
+
     if (_sheetEl) {
       _sheetEl.classList.remove("dragging");
       _sheetEl.dataset.snap = _sheetSnap;
@@ -1014,9 +1095,16 @@ const World25D = (() => {
       _sheetEl.classList.toggle("snap-mid", _sheetSnap === "mid");
       _sheetEl.classList.toggle("snap-high", _sheetSnap === "high");
       if (wide) {
-        _sheetEl.style.height = "";
+        _sheetEl.style.transform = "";
       } else {
-        _sheetEl.style.height = `${SNAP_PCT[_sheetSnap] || 47}%`;
+        _sheetEl.style.transform = `translate3d(0, ${snapY.toFixed(1)}px, 0)`;
+      }
+    }
+    if (_cardsPaneEl) {
+      if (wide) {
+        _cardsPaneEl.style.paddingBottom = "";
+      } else {
+        _cardsPaneEl.style.paddingBottom = `${Math.max(24, Math.round(snapY) + 28)}px`;
       }
     }
     if (_backMapBtnEl) {
@@ -1369,6 +1457,252 @@ const World25D = (() => {
     }, { passive: false });
   }
 
+  function _bindSheetDragEvents() {
+    if (!_sheetEl) return;
+
+    if (_regionBarEl) {
+      _regionBarEl.style.touchAction = "pan-x";
+    }
+
+    const getMaxDragY = () => {
+      const lowOff = (_sheetMetrics.snapOffsets && typeof _sheetMetrics.snapOffsets.low === "number")
+        ? _sheetMetrics.snapOffsets.low
+        : 0;
+      const fallback = Math.max(0, (_sheetMetrics.sheetH || 0) - (_sheetMetrics.stageH || 0) * 0.12);
+      return Math.max(lowOff, fallback);
+    };
+
+    const engageSheetDrag = (e) => {
+      _sheetDrag.dragging = true;
+      _sheetEl.classList.add("dragging");
+      if (_sheetDrag.sourceEl && _sheetDrag.sourceEl.setPointerCapture && _sheetDrag.pointerId !== undefined) {
+        try { _sheetDrag.sourceEl.setPointerCapture(_sheetDrag.pointerId); } catch (_err) {}
+      }
+      if (e && e.cancelable) {
+        try { e.preventDefault(); } catch (_err) {}
+      }
+    };
+
+    const startTrack = (e, zone, sourceEl) => {
+      if (_isWideViewport()) return;
+      if (e.button && e.button !== 0) return;
+      if (_sheetDrag.active) {
+        if (e.isPrimary === false || _sheetDrag.dragging) return;
+      }
+      if (zone === "handle" && e.target && e.target.closest && e.target.closest("button, a")) return;
+
+      _computeSheetMetrics();
+      const now = performance.now();
+      _sheetDrag.active = true;
+      _sheetDrag.dragging = false;
+      _sheetDrag.zone = zone;
+      _sheetDrag.sourceEl = sourceEl;
+      _sheetDrag.pointerId = e.pointerId;
+      _sheetDrag.startX = e.clientX;
+      _sheetDrag.startY = e.clientY;
+      _sheetDrag.lastY = e.clientY;
+      _sheetDrag.prevY = e.clientY;
+      _sheetDrag.startT = now;
+      _sheetDrag.lastT = now;
+      _sheetDrag.prevT = now;
+      _sheetDrag.sheetStartY = _sheetCurrentY;
+      _sheetDrag.startScrollTop = zone === "cardsPane" && _cardsPaneEl ? _cardsPaneEl.scrollTop : 0;
+      _sheetDrag.gestureLockedOut = false;
+    };
+
+    if (_sheetHandleEl) {
+      _sheetHandleEl.addEventListener("pointerdown", (e) => startTrack(e, "handle", _sheetHandleEl));
+    }
+
+    if (_regionBarEl) {
+      _regionBarEl.addEventListener("pointerdown", (e) => startTrack(e, "regionBar", _regionBarEl));
+      _regionBarEl.addEventListener("touchmove", (e) => {
+        if (!_sheetDrag.active || _sheetDrag.zone !== "regionBar" || _sheetDrag.gestureLockedOut) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        if (_sheetDrag.dragging) {
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+        const t = e.touches[0];
+        const adx = Math.abs(t.clientX - _sheetDrag.startX);
+        const ady = Math.abs(t.clientY - _sheetDrag.startY);
+        if (ady > adx * 1.25 && ady > 4 && e.cancelable) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
+
+    if (_cardsPaneEl) {
+      _cardsPaneEl.addEventListener("pointerdown", (e) => startTrack(e, "cardsPane", _cardsPaneEl));
+      _cardsPaneEl.addEventListener("touchmove", (e) => {
+        if (!_sheetDrag.active || _sheetDrag.zone !== "cardsPane" || _sheetDrag.gestureLockedOut) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        if (_sheetDrag.dragging) {
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+        const atTop = _cardsPaneEl.scrollTop < 1 && _sheetDrag.startScrollTop < 1;
+        if (!atTop) return;
+        const t = e.touches[0];
+        const dy = t.clientY - _sheetDrag.startY;
+        const adx = Math.abs(t.clientX - _sheetDrag.startX);
+        if (dy > 4 && Math.abs(dy) > adx * 1.25 && e.cancelable) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      if (!_sheetDrag.active) return;
+      if (_sheetDrag.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== _sheetDrag.pointerId) return;
+      if (_isWideViewport()) return;
+
+      const dx = e.clientX - _sheetDrag.startX;
+      const dy = e.clientY - _sheetDrag.startY;
+      const adx = Math.abs(dx);
+      const ady = Math.abs(dy);
+
+      if (!_sheetDrag.dragging) {
+        if (_sheetDrag.gestureLockedOut) return;
+        if (_sheetDrag.zone === "handle") {
+          if (ady > 6) {
+            engageSheetDrag(e);
+          } else {
+            return;
+          }
+        } else if (_sheetDrag.zone === "regionBar") {
+          if (ady > adx * 1.25 && ady > 8) {
+            engageSheetDrag(e);
+          } else {
+            if (adx > 8) _sheetDrag.gestureLockedOut = true;
+            return;
+          }
+        } else if (_sheetDrag.zone === "cardsPane") {
+          const atTop = _cardsPaneEl && _cardsPaneEl.scrollTop < 1 && _sheetDrag.startScrollTop < 1;
+          if (atTop && dy > 8 && ady > adx * 1.25) {
+            engageSheetDrag(e);
+          } else {
+            if (!atTop || dy < -8 || adx > 8) _sheetDrag.gestureLockedOut = true;
+            return;
+          }
+        }
+      }
+
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      if (now - _sheetDrag.lastT >= 12) {
+        _sheetDrag.prevY = _sheetDrag.lastY;
+        _sheetDrag.prevT = _sheetDrag.lastT;
+        _sheetDrag.lastY = e.clientY;
+        _sheetDrag.lastT = now;
+      }
+
+      const maxDragY = getMaxDragY();
+      const nextY = _clamp(_sheetDrag.sheetStartY + dy, 0, maxDragY);
+      _scheduleSheetTransform(nextY);
+    }, { passive: false });
+
+    const finishSheetDrag = (e) => {
+      if (!_sheetDrag.active) return;
+      if (_sheetDrag.pointerId !== undefined && e.pointerId !== undefined && e.pointerId !== _sheetDrag.pointerId) return;
+
+      const wasDragging = _sheetDrag.dragging;
+      const zone = _sheetDrag.zone;
+      const sourceEl = _sheetDrag.sourceEl;
+      const startY = _sheetDrag.startY;
+      const startT = _sheetDrag.startT;
+      const prevY = _sheetDrag.prevY;
+      const prevT = _sheetDrag.prevT;
+      const lastY = _sheetDrag.lastY;
+
+      _sheetDrag.active = false;
+      _sheetDrag.dragging = false;
+      _sheetDrag.zone = "";
+      _sheetDrag.sourceEl = null;
+      _sheetDrag.pointerId = undefined;
+      _sheetDrag.gestureLockedOut = false;
+
+      if (sourceEl && sourceEl.releasePointerCapture && e.pointerId !== undefined) {
+        try {
+          if (!sourceEl.hasPointerCapture || sourceEl.hasPointerCapture(e.pointerId)) {
+            sourceEl.releasePointerCapture(e.pointerId);
+          }
+        } catch (_err) {}
+      }
+
+      _cancelSheetDragRaf();
+      _sheetEl.classList.remove("dragging");
+
+      if (_isWideViewport()) return;
+
+      if (wasDragging) {
+        _suppressSheetClickUntil = performance.now() + 220;
+
+        const now = performance.now();
+        const endClientY = typeof e.clientY === "number" ? e.clientY : lastY;
+        const recentDt = now - prevT;
+        let velDown = 0;
+        if (recentDt > 8 && recentDt < 180) {
+          velDown = (endClientY - prevY) / recentDt;
+        } else {
+          const totalDt = Math.max(16, now - startT);
+          velDown = (endClientY - startY) / totalDt;
+        }
+
+        const offsets = _sheetMetrics.snapOffsets || { high: 0, mid: 0, low: 0 };
+        let bestKey = "mid";
+        let bestDiff = Infinity;
+        ["high", "mid", "low"].forEach((k) => {
+          const diff = Math.abs(_sheetCurrentY - offsets[k]);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            bestKey = k;
+          }
+        });
+
+        let targetKey = bestKey;
+        if (e.type !== "pointercancel") {
+          if (velDown < -0.42) {
+            if (bestKey === "high" || _sheetCurrentY <= offsets.mid * 0.5) {
+              targetKey = "high";
+            } else {
+              targetKey = (_sheetSnap === "low" && _sheetCurrentY > offsets.mid) ? "mid" : "high";
+            }
+          } else if (velDown > 0.42) {
+            if (bestKey === "low" || _sheetCurrentY >= (offsets.mid + offsets.low) * 0.5) {
+              targetKey = "low";
+            } else {
+              targetKey = (_sheetSnap === "high" && _sheetCurrentY < offsets.mid) ? "mid" : "low";
+            }
+          }
+        }
+
+        snapSheet(targetKey);
+      } else if (
+        zone === "handle" &&
+        e.type === "pointerup" &&
+        !(e.target && e.target.closest && e.target.closest("button, a"))
+      ) {
+        const nextSnap = _sheetSnap === "low" ? "mid" : (_sheetSnap === "mid" ? "high" : "mid");
+        if (typeof sfx !== "undefined") sfx.tap();
+        snapSheet(nextSnap);
+      }
+    };
+
+    window.addEventListener("pointerup", finishSheetDrag);
+    window.addEventListener("pointercancel", finishSheetDrag);
+
+    const suppressPostDragClick = (e) => {
+      if (performance.now() < _suppressSheetClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    if (_sheetHandleEl) _sheetHandleEl.addEventListener("click", suppressPostDragClick, true);
+    if (_regionBarEl) _regionBarEl.addEventListener("click", suppressPostDragClick, true);
+    if (_cardsPaneEl) _cardsPaneEl.addEventListener("click", suppressPostDragClick, true);
+  }
+
   function _bindEvents() {
     if (_eventsBound) return;
     _eventsBound = true;
@@ -1428,83 +1762,7 @@ const World25D = (() => {
       });
     }
 
-    if (_sheetHandleEl && _sheetEl) {
-      let dragging = false;
-      let startY = 0;
-      let startT = 0;
-      let startHeightPx = 0;
-      let containerH = 600;
-
-      _sheetHandleEl.addEventListener("pointerdown", (e) => {
-        if (_isWideViewport()) return;
-        if (e.target && e.target.closest && e.target.closest("button, a")) return;
-        dragging = false;
-        startY = e.clientY;
-        startT = performance.now();
-        startHeightPx = _sheetEl.getBoundingClientRect().height;
-        containerH = Math.max(300, (_stageEl && _stageEl.clientHeight) ? _stageEl.clientHeight : (window.innerHeight || 640));
-        if (_sheetHandleEl.setPointerCapture) {
-          try { _sheetHandleEl.setPointerCapture(e.pointerId); } catch (_err) {}
-        }
-      });
-
-      _sheetHandleEl.addEventListener("pointermove", (e) => {
-        if (_isWideViewport() || startHeightPx <= 0) return;
-        const dy = startY - e.clientY;
-        if (!dragging && Math.abs(dy) > 6) {
-          dragging = true;
-          _sheetEl.classList.add("dragging");
-        }
-        if (!dragging) return;
-        e.preventDefault();
-        const nextPx = _clamp(startHeightPx + dy, containerH * 0.14, containerH * 0.88);
-        const pct = (nextPx / containerH) * 100;
-        _sheetEl.style.height = `${pct.toFixed(2)}%`;
-      });
-
-      const finishSheetDrag = (e) => {
-        if (startHeightPx <= 0) return;
-        const wasDragging = dragging;
-        const dy = startY - e.clientY;
-        const dt = Math.max(16, performance.now() - startT);
-        const curPx = _sheetEl.getBoundingClientRect().height;
-        const pct = (curPx / Math.max(1, containerH)) * 100;
-
-        dragging = false;
-        startHeightPx = 0;
-        _sheetEl.classList.remove("dragging");
-
-        if (_isWideViewport()) return;
-
-        if (wasDragging) {
-          _suppressSheetClickUntil = performance.now() + 160;
-          const vel = dy / dt;
-          if (vel > 0.45) {
-            snapSheet(_sheetSnap === "low" ? "mid" : "high");
-          } else if (vel < -0.45) {
-            snapSheet(_sheetSnap === "high" ? "mid" : "low");
-          } else {
-            let bestKey = "mid";
-            let bestDiff = 999;
-            ["low", "mid", "high"].forEach((k) => {
-              const diff = Math.abs(pct - SNAP_PCT[k]);
-              if (diff < bestDiff) {
-                bestDiff = diff;
-                bestKey = k;
-              }
-            });
-            snapSheet(bestKey);
-          }
-        } else if (!(e.target && e.target.closest && e.target.closest("button, a"))) {
-          const nextSnap = _sheetSnap === "low" ? "mid" : (_sheetSnap === "mid" ? "high" : "mid");
-          if (typeof sfx !== "undefined") sfx.tap();
-          snapSheet(nextSnap);
-        }
-      };
-
-      _sheetHandleEl.addEventListener("pointerup", finishSheetDrag);
-      _sheetHandleEl.addEventListener("pointercancel", finishSheetDrag);
-    }
+    _bindSheetDragEvents();
 
     if (_sheetSummaryEl) {
       _sheetSummaryEl.addEventListener("click", (e) => {
@@ -1587,12 +1845,17 @@ const World25D = (() => {
     }
 
     window.addEventListener("resize", () => {
+      _computeSheetMetrics();
       _syncSheetSnapsUi();
       _syncAspectOnResize();
     });
 
     if (typeof window.ResizeObserver === "function" && _mapPaneEl && !_resizeObserver) {
       _resizeObserver = new window.ResizeObserver(() => {
+        if (!_paused && _sceneMode === "world" && !_sheetDrag.dragging) {
+          _computeSheetMetrics();
+          _syncSheetSnapsUi();
+        }
         _syncAspectOnResize();
       });
       _resizeObserver.observe(_mapPaneEl);
@@ -1704,6 +1967,15 @@ const World25D = (() => {
 
     _mountMapSvg();
     _setActiveRegionChip(_activeRegion);
+    _computeSheetMetrics();
+    if (_sheetEl && !_isWideViewport()) {
+      _sheetEl.classList.add("dragging");
+      const initY = (_sheetMetrics.snapOffsets && typeof _sheetMetrics.snapOffsets[_sheetSnap] === "number")
+        ? _sheetMetrics.snapOffsets[_sheetSnap]
+        : 0;
+      _sheetEl.style.transform = `translate3d(0, ${initY.toFixed(1)}px, 0)`;
+      void _sheetEl.offsetHeight;
+    }
     _syncSheetSnapsUi();
     _renderCards();
     _panToRegion("all", true);
@@ -1716,7 +1988,12 @@ const World25D = (() => {
     _paused = Boolean(paused);
     if (_paused) {
       _stopRaf();
+      _cancelSheetDragRaf();
     } else if (_sceneMode === "world") {
+      if (!_sheetDrag.dragging) {
+        _computeSheetMetrics();
+        _syncSheetSnapsUi();
+      }
       _syncAspectOnResize();
       _ensureRaf();
     }
@@ -1735,6 +2012,7 @@ const World25D = (() => {
     if (typeof syncMobileNavState === "function") syncMobileNavState();
     if (next === "house") {
       _stopRaf();
+      _cancelSheetDragRaf();
     } else {
       refreshWorldState();
     }
@@ -1766,6 +2044,9 @@ const World25D = (() => {
       const medLayer = _svgEl.querySelector("[data-w25-layer='medallions']");
       if (medLayer) medLayer.innerHTML = _buildMedallionsMarkup(dictees, recD ? recD.id : null);
       refreshAvatarAndPet();
+    }
+    if (!_sheetDrag.dragging) {
+      _computeSheetMetrics();
     }
     _setActiveRegionChip(_activeRegion);
     _renderCards();

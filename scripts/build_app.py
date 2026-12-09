@@ -70,7 +70,7 @@ def sync_capacitor_assets() -> int:
 
 
 def build() -> None:
-    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.7").strip() or "1.0.7"
+    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.8").strip() or "1.0.8"
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
     styles = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
 

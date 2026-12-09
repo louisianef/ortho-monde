@@ -19,28 +19,44 @@ const pedFailedAudioPaths = new Set();
 
 const PED_PHONETIC_BRACKETS = {
   "é": "son é",
+  "er": "son é",
   "ié": "son yé",
   "è": "son è",
   "ê": "son è",
+  "ai": "son è",
+  "ei": "son è",
   "s": "son sse",
+  "ss": "son sse",
   "z": "son zze",
   "f": "son ffe",
   "k": "son ke",
+  "kt": "son kte",
   "j": "son je",
   "g": "son gue",
+  "m": "son mme",
+  "gn": "son gne",
   "o": "son eau",
   "an": "son en",
   "en": "son en",
   "in": "son un",
   "on": "son on",
+  "oin": "son oin",
   "eu": "son eux",
-  "y": "son ille",
-  "sion": "son ssion",
-  "tion": "son ssion",
+  "eur": "son eur",
+  "oir": "son oir",
   "ou": "son ou",
   "oi": "son oua",
+  "oua": "son oua",
   "ui": "son ui",
-  "gn": "son gne"
+  "y": "son ille",
+  "aille": "son aille",
+  "eil": "son eille",
+  "ieu": "son yeu",
+  "sion": "son ssion",
+  "tion": "son ssion",
+  "té": "son té",
+  "tié": "son tié",
+  "fame": "son fame"
 };
 
 const PED_LETTER_SPOKEN = {
@@ -68,17 +84,56 @@ const PED_COMPOUND_HYPHEN_WORDS = new Set([
   "grand-mère", "grand-père", "grands-parents", "arrière-plan", "arc-en-ciel",
   "avant-hier", "cache-cache", "porte-monnaie", "rez-de-chaussée", "gratte-ciel",
   "après-midi", "saute-mouton", "contre-sens", "peut-être", "c'est-à-dire",
-  "tout-à-fait", "là-bas", "là-haut", "celui-ci", "celui-là", "celles-ci",
-  "celles-là", "ceux-là", "chose-là", "feutres-là", "vingt-huit", "soixante-cinq",
-  "soixante-treize", "petit-déjeuner", "petits-enfants", "tee-shirt", "week-end",
+  "tout-à-fait", "là-bas", "là-haut", "là-dedans", "celui-ci", "celui-là", "celles-ci",
+  "celles-là", "ceux-là", "chose-là", "feutres-là", "jour-là", "arbres-là",
+  "petit-déjeuner", "petits-enfants", "tee-shirt", "week-end",
   "au-dessus", "au-dessous", "par-dessus", "couvre-chef", "savoir-faire",
   "tout-puissant", "plus-que-parfait", "afin-de", "mets-la",
+  "bien-aimée", "main-forte", "pique-niqué", "soleil-levant", "sud-est",
   "est-ce", "est-il", "est-elle", "sont-ils", "sont-elles", "a-t-il", "a-t-elle",
   "peux-tu", "peut-on", "as-tu", "vas-tu", "ont-ils", "penses-tu", "pourrais-tu",
   "veux-tu", "préfères-tu", "pars-tu", "es-tu", "sommes-nous", "avez-vous",
   "fais-tu", "dort-il", "dorment-ils", "joue-t-il", "jouent-ils", "arrête-t-il",
-  "restons-nous", "sortent-elles", "mont-saint-michel", "cale-pieds", "chat-bus"
+  "restons-nous", "sortent-elles", "faut-il", "prend-il", "écrit-on", "reconnaît-on",
+  "appelle-moi", "déplace-toi", "dépêche-toi", "mont-saint-michel", "cale-pieds", "chat-bus",
+  "vingt-et-un", "vingt-deux", "vingt-trois", "vingt-quatre", "vingt-cinq", "vingt-six",
+  "vingt-sept", "vingt-huit", "vingt-neuf", "trente-deux", "quarante-deux",
+  "cinquante-cinq", "soixante-cinq", "soixante-dix", "soixante-treize",
+  "dix-sept", "dix-huit", "dix-neuf",
+  "quatre-vingt", "quatre-vingts", "quatre-vingt-un", "quatre-vingt-trois",
+  "quatre-vingts-trois", "quatres-vingt-trois", "quatre-vingt-dix",
+  "deux-cents", "trois-cents", "quatre-cents", "cinq-cent", "cinq-cents",
+  "cinqs-cents", "cinq-cent-deux", "six-cents", "sept-cents", "huit-cents",
+  "huit-cent-vingt-huit", "neuf-cents",
+  "deux-mille", "trois-mille", "dix-mille", "dix-milles", "dixs-mille"
 ]);
+
+const PED_NUMBER_WORDS = new Set([
+  "zéro", "un", "une", "deux", "trois", "quatre", "quatres", "cinq", "cinqs",
+  "six", "sept", "huit", "neuf", "dix", "dixs", "onze", "douze", "treize",
+  "quatorze", "quinze", "seize", "vingt", "vingts", "trente", "quarante",
+  "cinquante", "soixante", "cent", "cents", "mille", "milles", "million", "millions", "et"
+]);
+
+const PED_GRAPHEME_TIER1B = new Set([
+  "er", "qu", "ch", "ph", "gn", "cl", "pt", "ct", "tr", "sc",
+  "tion", "sion", "ation", "ssion",
+  "eur", "euse", "eure", "oir", "oire", "oin", "ain", "ein",
+  "eille", "aille", "ouille", "eil", "ill", "iau", "ieu", "ier",
+  "ière", "ère", "cle", "ple", "ble", "ile", "uire", "ique", "ence", "iste", "ture", "able",
+  "em", "am", "om", "im", "ei", "œu",
+  "ais", "ait", "aient", "ions", "iez", "rai", "té", "tié",
+  "als", "al", "ail", "ir", "re", "ez", "es", "ent", "ant", "ment", "age", "if", "ur", "uis", "uir",
+  "eux", "aux", "ine", "aine",
+  "th", "xc", "ien", "emm", "omp", "ui", "ie", "el", "ée", "és", "ées"
+]);
+
+const PED_GRAPHEME_TIER2 = new Set([
+  "au", "eau", "ai", "eu", "ou", "oi", "an", "en", "in", "on", "et", "un",
+  "se", "ce", "ge", "de", "me", "si", "co", "con"
+]);
+
+const PED_DOUBLE_CONSONANTS = new Set("bcdfghjklmnpqrstvwxz");
 
 function _pedNormSpaces(s) {
   return String(s || "").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim();
@@ -208,6 +263,26 @@ function stopSpeech() {
   }
 }
 
+function _pedSpellGrapheme(tok) {
+  const low = String(tok || "").toLowerCase();
+  if (!low) return "";
+  const parts = [];
+  let i = 0;
+  const n = low.length;
+  while (i < n) {
+    const ch = low[i];
+    const spoken = ch === "e" ? "E" : (PED_LETTER_SPOKEN[ch] || ch.toUpperCase());
+    if (i + 1 < n && low[i + 1] === ch && PED_DOUBLE_CONSONANTS.has(ch)) {
+      parts.push("deux " + spoken);
+      i += 2;
+    } else {
+      parts.push(spoken);
+      i += 1;
+    }
+  }
+  return parts.join(", ");
+}
+
 function _pedSpellSingleToken(seg, allShort) {
   const low = seg.toLowerCase();
   if (seg.length === 1) {
@@ -215,7 +290,7 @@ function _pedSpellSingleToken(seg, allShort) {
     if (PED_LETTER_SPOKEN[low]) return PED_LETTER_SPOKEN[low];
     return seg.toUpperCase();
   }
-  if (seg.length === 2 && low[0] === low[1] && /[a-z]/.test(low[0])) {
+  if (seg.length === 2 && low[0] === low[1] && PED_DOUBLE_CONSONANTS.has(low[0])) {
     return "deux " + (PED_LETTER_SPOKEN[low[0]] || low[0].toUpperCase());
   }
   if (seg.length === 2 && /^[A-Z]{2}$/.test(seg)) {
@@ -267,23 +342,31 @@ function _pedConvertHyphenSpelling(match) {
   if (PED_COMPOUND_HYPHEN_WORDS.has(lowFull)) return clean;
   if (/-t-(?:il|elle|on|en)$/i.test(lowFull)) return clean;
 
-  const rawParts = clean.split("-");
-  if (rawParts.some((p) => !p)) return clean;
-  const parts = rawParts;
-  const shortCount = parts.filter((p) => p.length <= 2).length;
-  const hasCapsMark = parts.some((p) => p.length >= 2 && /^[A-Z]+$/.test(p));
-  const hasIsolatedEAccent = parts.some((p) => /^[éèêÉ]$/.test(p));
-  const hasSingleMidVowel = parts.length === 3 && parts[1].length === 1;
-
-  if (parts.length === 2 && !match.startsWith("«") && !hasCapsMark && !hasIsolatedEAccent) {
-    return clean;
-  }
-  if (parts.length >= 3 && shortCount < 2 && !hasCapsMark && !hasIsolatedEAccent && !hasSingleMidVowel) {
+  const parts = clean.split("-");
+  if (parts.some((p) => !p)) return clean;
+  if (parts.every((p) => PED_NUMBER_WORDS.has(p.toLowerCase()))) return clean;
+  if (
+    parts.length === 2
+    && !match.startsWith("«")
+    && parts[0].length >= 3
+    && /^(?:je|tu|il|elle|on|nous|vous|ils|elles|moi|toi|là)$/i.test(parts[1])
+  ) {
     return clean;
   }
 
   const allShort = parts.every((p) => p.length <= 2);
-  return parts.map((p) => _pedSpellSingleToken(p, allShort)).join(", ");
+  const hasCapsMark = parts.some((p) => p.length >= 2 && /^[A-Z]+$/.test(p));
+  const hasIsolatedEAccent = parts.some((p) => /^[éèêÉ]$/.test(p));
+  const hasSingleMidVowel = parts.length === 3 && parts[1].length === 1;
+  const hasSingleChar = parts.some((p) => p.length === 1);
+  const hasDoubleCons = parts.some(
+    (p) => p.length === 2 && p[0].toLowerCase() === p[1].toLowerCase() && PED_DOUBLE_CONSONANTS.has(p[0].toLowerCase())
+  );
+
+  if (hasSingleChar || hasCapsMark || hasIsolatedEAccent || hasSingleMidVowel || hasDoubleCons) {
+    return parts.map((p) => _pedSpellSingleToken(p, allShort)).join(", ");
+  }
+  return parts.join(", ");
 }
 
 function prepareFrenchForTts(text, opts = {}) {
@@ -291,23 +374,39 @@ function prepareFrenchForTts(text, opts = {}) {
   let s = String(text).normalize("NFC");
 
   // Strip emojis and UI symbols that confuse French TTS
+  s = s.replace(/•••/g, "quelque chose");
   s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, " ");
   s = s.replace(/[✅❌⚡🎯🔥🔔🔇🐢🐇🔒⭐☆💡🔎💬✍️📘✨🏆🥋🎁🪙💎⚠️•]/g, " ");
-  s = s.replace(/•••/g, "quelque chose");
 
-  // Convert non-é/è/ê phonetic brackets without duplicating "son"
-  s = s.replace(/\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g, (_, rawDet, p) => {
-    const det = String(rawDet || "").trim().toLowerCase();
-    const key = p.toLowerCase();
-    const spoken = PED_PHONETIC_BRACKETS[key] || `son ${p}`;
-    if (det === "un" || det === "du" || det === "ce" || det === "au") {
-      return `${det} ${spoken}`;
+  // Convert phonetic brackets [x] vs grammar highlight brackets [...]
+  s = s.replace(
+    /\b(?:([Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+\[(?!(?:é|er|ER|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g,
+    (_, rawDet, rawAdj, p) => {
+      const det = String(rawDet || "").trim().toLowerCase();
+      const adj = String(rawAdj || "").trim().toLowerCase();
+      const key = p.toLowerCase();
+      const spoken = PED_PHONETIC_BRACKETS[key] || `son ${p}`;
+      if (adj) return `${det} ${adj} ${spoken}`;
+      if (det === "un" || det === "du" || det === "ce" || det === "au") {
+        return `${det} ${spoken}`;
+      }
+      return `le ${spoken}`;
     }
-    return `le ${spoken}`;
-  });
-  s = s.replace(/\[(?!(?:é|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g, (_, p) => {
-    const key = p.toLowerCase();
-    return PED_PHONETIC_BRACKETS[key] || `son ${p}`;
+  );
+  s = s.replace(
+    /(^|[\s(])[Ee]n\s+\[(?!(?:é|er|ER|è|ê)\])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)\]/g,
+    (_, pre, p) => {
+      const key = p.toLowerCase();
+      if (PED_PHONETIC_BRACKETS[key]) {
+        return `${pre}avec le ${PED_PHONETIC_BRACKETS[key]}`;
+      }
+      return `${pre}en ${p}`;
+    }
+  );
+  s = s.replace(/\[(?!(?:é|er|ER|è|ê)\])([^\[\]]+)\]/g, (_, rawInner) => {
+    const inner = String(rawInner || "").trim();
+    const key = inner.toLowerCase();
+    return PED_PHONETIC_BRACKETS[key] || inner;
   });
 
   let explainedAiguOnce = Boolean(opts && opts.skipExample);
@@ -328,13 +427,13 @@ function prepareFrenchForTts(text, opts = {}) {
     return (accPre && /obligatoire/i.test(accPre)) ? " obligatoire" : "";
   };
 
-  // Left-to-right pass for É, é, [é], -é (strictly case-sensitive on É vs é)
+  // Left-to-right pass for É, é, [é], [ER], [er], -é (strictly case-sensitive on É vs é)
   const rxEQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*É\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
   const rxEBare = /(^|[\s:(])É(?=$|[\s.,;:!?)])(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
   const rxDeuxAigu = /([Dd](?:eux|EUX))\s+accents\s+aigus(?:\s+sur\s+(?:les\s+)?deux)?(?:\s*«\s*é\s*»)?(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu)?/g;
   const rxLowerEQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Aa]igu(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*-?é\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Aa]igu|\s+[Aa]ccent\s+[Aa]igu)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+é(?:\s*,)?\s+comme\s+dans\s+(?:fusée|été)\s*\))?/g;
-  const rxEBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[é\]/g;
-  const rxESuffix = /(^|[\s«(])-é(?=$|[\s»).,;!?])/g;
+  const rxEBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+|([Ee]n)\s+)?\[(?:é|ER|er)\]/g;
+  const rxESuffix = /(^|[\s«(])-é(?=$|[\s»).,;!?\/])/g;
 
   const onEQuoted = (m, built) => {
     const ctxParts = built.slice(-100).toLowerCase().split(/[.!?]/);
@@ -386,9 +485,17 @@ function prepareFrenchForTts(text, opts = {}) {
   const onEBracket = (m) => {
     const full = m[0] || "";
     const det = String(m[1] || "").trim().toLowerCase();
+    const adj = String(m[2] || "").trim().toLowerCase();
+    const enPrep = m[3] || "";
     let prefix = "son ";
-    if (/son/i.test(full)) {
-      prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+    if (enPrep) {
+      prefix = "avec le son ";
+    } else if (/son/i.test(full)) {
+      if (adj) {
+        prefix = `${det} ${adj} son `;
+      } else {
+        prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+      }
     }
     if (!explainedAiguOnce) {
       explainedAiguOnce = true;
@@ -417,7 +524,7 @@ function prepareFrenchForTts(text, opts = {}) {
 
   // Left-to-right pass for è, [è], [ê]
   const rxEGraveQuoted = /((?:[Uu]n\s+|[Ll]')?[Aa]ccent\s+[Gg]rave(?:\s+(?:[Oo]bligatoire|OBLIGATOIRE))?(?:\s+[Ss]ur(?:\s+(?:le|la|l'))?(?:\s+(?:premier|second|deuxième|dernier))?)?\s+)?«\s*è\s*»(?:\s+avec\s+(?:un\s+|l')?[Aa]ccent\s+[Gg]rave|\s+[Aa]ccent\s+[Gg]rave)?(?:\s*\(\s*(?:[Ll]e\s+)?[Ss]on\s+è(?:\s*,)?\s+comme\s+dans\s+flèche\s*\))?/g;
-  const rxEGraveBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)\s+)?[Ss]on\s+)?\[[èê]\]/g;
+  const rxEGraveBracket = /(?:((?:[Ll]e|[Dd]u|[Uu]n|[Cc]e|[Aa]u)(?:\s+(doux|vrai|bon|seul|même|autre))?\s+)?[Ss]on\s+|([Ee]n)\s+)?\[[èê]\]/g;
 
   const onEGraveQuoted = (m) => {
     const accPre = m[1] || "";
@@ -433,9 +540,17 @@ function prepareFrenchForTts(text, opts = {}) {
   const onEGraveBracket = (m) => {
     const full = m[0] || "";
     const det = String(m[1] || "").trim().toLowerCase();
+    const adj = String(m[2] || "").trim().toLowerCase();
+    const enPrep = m[3] || "";
     let prefix = "son ";
-    if (/son/i.test(full)) {
-      prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+    if (enPrep) {
+      prefix = "avec le son ";
+    } else if (/son/i.test(full)) {
+      if (adj) {
+        prefix = `${det} ${adj} son `;
+      } else {
+        prefix = (det === "un" || det === "du" || det === "ce" || det === "au") ? `${det} son ` : "le son ";
+      }
     }
     if (!explainedGraveOnce) {
       explainedGraveOnce = true;
@@ -478,13 +593,8 @@ function prepareFrenchForTts(text, opts = {}) {
 
   s = s.replace(/«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ-]+)\s*»/g, (m) => _pedConvertHyphenSpelling(m));
   s = s.replace(/«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)-\s*»/g, "$1");
-
-  // Quoted multi-letter endings & special vowels
-  s = s.replace(/«\s*ées\s*»/g, "e accent aigu, e, s");
-  s = s.replace(/«\s*ée\s*»/g, "e accent aigu, e");
-  s = s.replace(/«\s*és\s*»/g, "e accent aigu, s");
+  s = s.replace(/«\s*œu\s*»(?:\s*\(\s*o\s+et\s+e\s+collés\s*!?\s*\))?/g, "o et e collés, U");
   s = s.replace(/«\s*œ\s*»/g, "o et e collés");
-  s = s.replace(/«\s*-([aei])\s*»/gi, "$1");
 
   // Double letters (avoiding "deux deux L")
   s = s.replace(/(?:deux|2|double)\s+«\s*([lnmrstpfcai])\1\s*»/gi, (_, ch) => {
@@ -496,44 +606,40 @@ function prepareFrenchForTts(text, opts = {}) {
     return "deux " + (PED_LETTER_SPOKEN[low] || low.toUpperCase());
   });
 
-  // Hyphenated letter-by-letter or chunk spellings outside quotes (Unicode boundaries)
-  s = s.replace(/(^|[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,6}(?:-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,8}){1,12})(?=[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]|$)/g, (_, pre, tok) => pre + _pedConvertHyphenSpelling(tok));
+  // Tier 1a: Hyphenated endings (-ER, -IR, -té/-tié, -eau/-au/-eu, -iss-, etc.)
+  s = s.replace(/(^|[\s«(])-iss-(?=$|[\s»).,;!?])/gi, "$1I, deux S");
+  s = s.replace(
+    /(^|[\s«(])(-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+(?:\/-?[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+)*)(?=$|[\s»).,;!?])/g,
+    (full, pre, body) => {
+      const chunks = body.split("/").map((p) => p.replace(/^-+/, "")).filter(Boolean);
+      if (!chunks.length) return full;
+      return pre + chunks.map((c) => _pedSpellGrapheme(c)).join("; ");
+    }
+  );
 
-  // Grammatical/conjugation suffix markers (-er, -ait, -aient, -ent, -ons, -ez, etc.)
-  s = s.replace(/(^|[\s«(])-ées(?=$|[\s»).,;!?])/g, "$1e accent aigu, e, s");
-  s = s.replace(/(^|[\s«(])-ée(?=$|[\s»).,;!?])/g, "$1e accent aigu, e");
-  s = s.replace(/(^|[\s«(])-és(?=$|[\s»).,;!?])/g, "$1e accent aigu, s");
-  s = s.replace(/(^|[\s«(])-er(?=$|[\s»).,;!?])/g, "$1e r");
-  s = s.replace(/(^|[\s«(])-ir(?=$|[\s»).,;!?])/g, "$1i r");
-  s = s.replace(/(^|[\s«(])-re(?=$|[\s»).,;!?])/g, "$1r e");
-  s = s.replace(/(^|[\s«(])-ger(?=$|[\s»).,;!?])/g, "$1g e r");
-  s = s.replace(/(^|[\s«(])-cer(?=$|[\s»).,;!?])/g, "$1c e r");
-  s = s.replace(/(^|[\s«(])-ier(?=$|[\s»).,;!?])/g, "$1i e r");
-  s = s.replace(/(^|[\s«(])-dre(?=$|[\s»).,;!?])/g, "$1d r e");
-  s = s.replace(/(^|[\s«(])-aient(?=$|[\s»).,;!?])/g, "$1a i e n t");
-  s = s.replace(/(^|[\s«(])-ait(?=$|[\s»).,;!?])/g, "$1a i t");
-  s = s.replace(/(^|[\s«(])-ais(?=$|[\s»).,;!?])/g, "$1a i s");
-  s = s.replace(/(^|[\s«(])-ai(?=$|[\s»).,;!?])/g, "$1a i");
-  s = s.replace(/(^|[\s«(])-rons(?=$|[\s»).,;!?])/g, "$1r o n s");
-  s = s.replace(/(^|[\s«(])-rez(?=$|[\s»).,;!?])/g, "$1r e z");
-  s = s.replace(/(^|[\s«(])-ront(?=$|[\s»).,;!?])/g, "$1r o n t");
-  s = s.replace(/(^|[\s«(])-ras(?=$|[\s»).,;!?])/g, "$1r a s");
-  s = s.replace(/(^|[\s«(])-ra(?=$|[\s»).,;!?])/g, "$1r a");
-  s = s.replace(/(^|[\s«(])-as(?=$|[\s»).,;!?])/g, "$1a s");
-  s = s.replace(/(^|[\s«(])-èrent(?=$|[\s»).,;!?])/g, "$1e accent grave, r e n t");
-  s = s.replace(/(^|[\s«(])-ère(?=$|[\s»).,;!?])/g, "$1e accent grave, r e");
-  s = s.replace(/(^|[\s«(])-âmes(?=$|[\s»).,;!?])/g, "$1a accent circonflexe, m e s");
-  s = s.replace(/(^|[\s«(])-ons(?=$|[\s»).,;!?])/g, "$1o n s");
-  s = s.replace(/(^|[\s«(])-ez(?=$|[\s»).,;!?])/g, "$1e z");
-  s = s.replace(/(^|[\s«(])-ent(?=$|[\s»).,;!?])/g, "$1e n t");
-  s = s.replace(/(^|[\s«(])-es(?=$|[\s»).,;!?])/g, "$1e s");
-  s = s.replace(/(^|[\s«(])-ds(?=$|[\s»).,;!?])/g, "$1d s");
-  s = s.replace(/(^|[\s«(])-iss-(?=$|[\s»).,;!?])/g, "$1i, deux S");
-  s = s.replace(/(^|[\s«(])-([stxd])(?=$|[\s»).,;!?])/gi, (_, pre, ch) => `${pre}${ch.toUpperCase()}`);
+  // Hyphenated letter-by-letter or syllabic words outside quotes
+  s = s.replace(
+    /(^|[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,8}(?:-[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{1,10}){1,12})(?=[^A-Za-zÀ-ÖØ-öø-ÿœŒæÆ'’]|$)/g,
+    (_, pre, tok) => pre + _pedConvertHyphenSpelling(tok)
+  );
   s = s.replace(/(^|[\s«(])([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{2,})-(?=$|[\s»),.;!?])/g, "$1$2");
 
-  // Quoted multi-letter spellings & single quoted letters
-  s = s.replace(/en\s+3\s+lettres\s+«\s*eau\s*»/gi, "en 3 lettres e, a, u");
+  // Tier 1b + Tier 2: Quoted orthographic graphemes « ... »
+  const tier2CueRx = /(?:(?:s['’]écrit|écrit)(?:\s+avec(?:\s+«\s*[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+\s*»\s+(?:et|ou))?)?|finit\s+(?:en|par)|termine\s+(?:en|par)|terminaison(?:\s+en)?|finale(?:\s+en)?|fin\s+en|en\s+[23]\s+lettres|lettres|suivi\s+de|devant|avant|entre(?:\s+«\s*[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+\s*»\s+et)?|change\s+en|ajoute)\s*(?:\([^)]{0,25}\)\s*)?(?:un\s+|une\s+|le\s+|la\s+|l['’]\s*|en\s+)?$/i;
+  s = s.replace(/«\s*([A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]{2,})\s*»/g, (full, tok, offset, whole) => {
+    const low = tok.toLowerCase();
+    const pre = whole.slice(Math.max(0, offset - 60), offset);
+    if (PED_GRAPHEME_TIER1B.has(low)) {
+      if (low === "re" && /pr[ée]fixe\s+$/i.test(pre)) return full;
+      return _pedSpellGrapheme(tok);
+    }
+    if (PED_GRAPHEME_TIER2.has(low) && tier2CueRx.test(pre)) {
+      return _pedSpellGrapheme(tok);
+    }
+    return full;
+  });
+
+  // Single quoted letters
   s = s.replace(/«\s*y\s*»\s+[Gg]rec/g, "i grec");
   s = s.replace(/«\s*([a-zA-Z])\s*»/g, (_, ch) => {
     const low = ch.toLowerCase();
@@ -544,11 +650,12 @@ function prepareFrenchForTts(text, opts = {}) {
     return ch;
   });
 
-  // Arrows, equality hints, and grammar abbreviations
+  // Arrows, equality hints, plus signs, and grammar abbreviations
   s = s.replace(/([.!?])\s*→\s*(?:donc\b\s*)?/gi, "$1 Donc ");
   s = s.replace(/\s*→\s*(?:donc\b\s*)?/gi, ", donc ");
   s = s.replace(/\(\s*=\s*/g, "(soit ");
   s = s.replace(/\s*=\s*/g, " égale ");
+  s = s.replace(/\s*\+\s*/g, " plus ");
   s = s.replace(/Attribut du sujet\s*\(AdS\)/gi, "Attribut du sujet");
   s = s.replace(/Compl[ée]ment du nom\s*\(CdN\)/gi, "Complément du nom");
   s = s.replace(/Compl[ée]ment circonstanciel de temps\s*\(CCT\)/gi, "Complément circonstanciel de temps");

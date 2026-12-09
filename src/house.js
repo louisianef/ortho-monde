@@ -57,10 +57,45 @@ const ROOM_SLOT_ANCHORS = {
   }
 };
 
+const HOUSE_WIDE_BREAKPOINT = 960;
+
 let activeHouseCat = "furniture";
 let houseUiMode = "visit"; // "visit" | "decorate"
 let activeHouseSlotKey = null;
 let lastPlacedHouseSlot = null;
+let houseDrawerSnap = "mid"; // "low" | "mid" | "high"
+let lastRenderedHouseCat = "furniture";
+let lastRenderedHouseRoom = null;
+let lastRenderedHouseSlot = null;
+let pendingHouseGridResetScroll = false;
+let houseDrawerWinBound = false;
+let houseDrawerSuppressClickUntil = 0;
+
+const houseDrawerMetrics = {
+  stageH: 0,
+  drawerH: 0,
+  yHigh: 0,
+  yMid: 0,
+  yLow: 0,
+  currentY: 0
+};
+
+const houseDrawerDrag = {
+  active: false,
+  source: "",
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  startTime: 0,
+  startTranslateY: 0,
+  lastY: 0,
+  lastTime: 0,
+  vy: 0,
+  moved: false,
+  intentDecided: false,
+  pendingY: 0,
+  rafId: 0
+};
 
 // House 2.5D live character + heart/tap-ring animations + true 2D free pan/zoom camera
 const HOUSE_WORLD_W = 920;
@@ -184,6 +219,10 @@ function _getHouseCameraBaseSize(sw, sh) {
   return { baseW: baseH * aspect, baseH };
 }
 
+function _isHouseWideViewport() {
+  return (window.innerWidth || document.documentElement.clientWidth || 0) >= HOUSE_WIDE_BREAKPOINT;
+}
+
 function _getHouseCameraBounds(w, h) {
   const overscanW = HOUSE_OVERSCAN_MAX_X - HOUSE_OVERSCAN_MIN_X;
   let minX;
@@ -197,7 +236,7 @@ function _getHouseCameraBounds(w, h) {
     maxX = cx;
   }
 
-  const maxBotY = houseUiMode === "decorate"
+  const maxBotY = (houseUiMode === "decorate" && !_isHouseWideViewport())
     ? HOUSE_OVERSCAN_MAX_Y + Math.round(h * 0.34)
     : HOUSE_OVERSCAN_MAX_Y;
   const overscanH = maxBotY - HOUSE_OVERSCAN_MIN_Y;
@@ -2111,10 +2150,10 @@ function renderHouse25DSvg() {
 }
 
 function _renderHouseZoomControlsHtml() {
-  return `<div class="house-zoom-controls" role="group" aria-label="Zoom de la pièce" style="position:absolute; left:max(10px, env(safe-area-inset-left)); top:max(58px, calc(env(safe-area-inset-top) + 54px)); z-index:14; display:inline-flex; align-items:center; gap:4px; padding:4px; border-radius:999px; background:rgba(250,246,236,0.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border:1.5px solid rgba(181,167,136,0.92); border-bottom:3px solid #B5A788; box-shadow:0 5px 16px rgba(19,43,39,0.18); pointer-events:auto;">
-    <button type="button" data-house-zoom="in" title="Zoomer" aria-label="Zoomer" style="width:34px; height:34px; border-radius:999px; border:1px solid rgba(200,155,60,0.45); background:#FAF6EC; color:#134E41; font-size:1.05rem; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation;">+</button>
-    <button type="button" data-house-zoom="out" title="Dézoomer" aria-label="Dézoomer" style="width:34px; height:34px; border-radius:999px; border:1px solid rgba(200,155,60,0.45); background:#FAF6EC; color:#134E41; font-size:1.05rem; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation;">−</button>
-    <button type="button" data-house-zoom="reset" title="Recentrer la vue" aria-label="Recentrer la vue" style="width:34px; height:34px; border-radius:999px; border:1px solid rgba(31,110,92,0.35); background:#E3F2ED; color:#134E41; font-size:0.95rem; font-weight:900; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation;">◎</button>
+  return `<div class="house-zoom-bar" role="group" aria-label="Zoom de Ma Maison">
+    <button type="button" class="house-zoom-btn" data-house-zoom="in" title="Zoomer" aria-label="Zoomer">+</button>
+    <button type="button" class="house-zoom-btn" data-house-zoom="out" title="Dézoomer" aria-label="Dézoomer">−</button>
+    <button type="button" class="house-zoom-btn" data-house-zoom="reset" title="Recentrer la vue" aria-label="Recentrer la vue">◎</button>
   </div>`;
 }
 
@@ -2356,11 +2395,12 @@ function focusHouseCameraOnRoomPoint(targetRoom, slotKey) {
     }
   }
   if (houseCam.maxY > houseCam.minY) {
-    const visFrac = houseUiMode === "decorate" ? 0.56 : 0.94;
+    const isOverlayDrawer = houseUiMode === "decorate" && !_isHouseWideViewport();
+    const visFrac = isOverlayDrawer ? 0.56 : 0.94;
     const padTop = Math.min(60, houseCam.h * 0.12);
     const padBot = Math.min(48, houseCam.h * 0.08);
     if (anch.y < houseCam.y + padTop || anch.y > houseCam.y + houseCam.h * visFrac - padBot) {
-      const yRatio = houseUiMode === "decorate" ? (anch.y >= 315 ? 0.36 : 0.25) : 0.46;
+      const yRatio = isOverlayDrawer ? (anch.y >= 315 ? 0.36 : 0.25) : 0.46;
       houseCam.targetY = _houseClamp(anch.y - houseCam.h * yRatio, houseCam.minY, houseCam.maxY);
     }
   }
@@ -2370,6 +2410,7 @@ function focusHouseCameraOnRoomPoint(targetRoom, slotKey) {
 function selectHouseSlot(slotKey, roomKey) {
   if (!slotKey) return;
   sfx.tap();
+  if (activeHouseSlotKey !== slotKey) pendingHouseGridResetScroll = true;
   activeHouseSlotKey = slotKey;
   lastPlacedHouseSlot = slotKey;
   if (slotKey === "wall" || slotKey === "floor" || slotKey === "window") activeHouseCat = "shell";
@@ -2379,7 +2420,11 @@ function selectHouseSlot(slotKey, roomKey) {
 
   state.house = state.house || {};
   const targetRoom = roomKey || state.house.activeRoom || "salon";
+  const roomChanged = state.house.activeRoom !== targetRoom;
   state.house.activeRoom = targetRoom;
+  if (houseUiMode !== "decorate" || houseDrawerSnap === "low") {
+    houseDrawerSnap = "mid";
+  }
   houseUiMode = "decorate";
 
   const placedId = getRoomSlotItem(targetRoom, slotKey);
@@ -2392,6 +2437,7 @@ function selectHouseSlot(slotKey, roomKey) {
     3000
   );
   renderHouseScreen();
+  if (roomChanged && typeof syncMobileNavState === "function") syncMobileNavState();
   requestAnimationFrame(() => {
     computeHouseCameraBounds(false);
     focusHouseCameraOnRoomPoint(targetRoom, slotKey);
@@ -2435,6 +2481,7 @@ function bindHouseStageEvents(stageEl) {
       state.house = state.house || {};
       state.house.activeRoom = targetRoom;
       activeHouseSlotKey = null;
+      pendingHouseGridResetScroll = true;
       houseTapRings.length = 0;
       houseHearts.length = 0;
       if (targetRoom === "trophies") activeHouseCat = "trophies";
@@ -2442,6 +2489,7 @@ function bindHouseStageEvents(stageEl) {
       else activeHouseCat = "furniture";
       saveState();
       renderHouseScreen();
+      if (typeof syncMobileNavState === "function") syncMobileNavState();
       requestAnimationFrame(() => computeHouseCameraBounds(true));
     });
   });
@@ -2706,13 +2754,14 @@ function bindHouseStageEvents(stageEl) {
       }
       if (houseCam.maxY > houseCam.minY) {
         const marginY = Math.min(85, houseCam.h * 0.22);
-        const visBottom = houseUiMode === "decorate"
+        const isOverlayDrawer = houseUiMode === "decorate" && !_isHouseWideViewport();
+        const visBottom = isOverlayDrawer
           ? houseCam.y + houseCam.h * 0.56
           : houseCam.y + houseCam.h - marginY;
         if (houseHeroPos.ty - 55 < houseCam.y + marginY) {
           houseCam.targetY = _houseClamp(houseHeroPos.ty - 55 - houseCam.h * 0.25, houseCam.minY, houseCam.maxY);
         } else if (houseHeroPos.ty + 18 > visBottom) {
-          const anchorRatio = houseUiMode === "decorate" ? 0.46 : 0.72;
+          const anchorRatio = isOverlayDrawer ? 0.46 : 0.72;
           houseCam.targetY = _houseClamp(houseHeroPos.ty - houseCam.h * anchorRatio, houseCam.minY, houseCam.maxY);
         }
       }
@@ -2721,15 +2770,437 @@ function bindHouseStageEvents(stageEl) {
   }
 }
 
+function _measureHouseDrawerMetrics() {
+  const layoutEl = document.getElementById("house-layout-body");
+  const drawerEl = document.getElementById("house-editor-drawer");
+  if (!drawerEl) return null;
+  const stageH = Math.max(240, layoutEl?.clientHeight || window.innerHeight || 640);
+  const drawerH = Math.max(120, drawerEl.offsetHeight || Math.round(stageH * 0.84));
+  const visHigh = Math.min(drawerH, Math.round(stageH * 0.84));
+  const yHigh = drawerH <= Math.round(stageH * 0.86) ? 0 : Math.max(0, drawerH - visHigh);
+  const visMid = Math.min(drawerH, Math.max(88, Math.round(stageH * 0.46)));
+  const yMid = Math.max(yHigh, drawerH - visMid);
+  const visLow = Math.min(drawerH, Math.max(76, Math.round(stageH * 0.18)));
+  const yLow = Math.max(yMid, drawerH - visLow);
+  houseDrawerMetrics.stageH = stageH;
+  houseDrawerMetrics.drawerH = drawerH;
+  houseDrawerMetrics.yHigh = yHigh;
+  houseDrawerMetrics.yMid = yMid;
+  houseDrawerMetrics.yLow = yLow;
+  return houseDrawerMetrics;
+}
+
+function _getHouseDrawerSnapY(snapKey) {
+  if (snapKey === "high") return houseDrawerMetrics.yHigh;
+  if (snapKey === "low") return houseDrawerMetrics.yLow;
+  return houseDrawerMetrics.yMid;
+}
+
+function _syncHouseDrawerUi() {
+  const summaryEl = document.getElementById("house-drawer-summary");
+  const snapBtnEl = document.getElementById("house-drawer-snap-btn");
+  const activeRoom = (typeof state !== "undefined" && state?.house?.activeRoom) ? state.house.activeRoom : "salon";
+  const roomMeta = HOUSE_ROOMS_META.find((r) => r.id === activeRoom) || HOUSE_ROOMS_META[0];
+  if (summaryEl) {
+    summaryEl.textContent = `🛠️ Décorer · ${roomMeta.short}`;
+  }
+  if (snapBtnEl) {
+    const wide = _isHouseWideViewport();
+    snapBtnEl.classList.toggle("hidden", wide);
+    if (!wide) {
+      if (houseDrawerSnap === "low") {
+        snapBtnEl.textContent = "↑ Catalogue";
+        snapBtnEl.setAttribute("aria-label", "Agrandir le catalogue");
+      } else if (houseDrawerSnap === "mid") {
+        snapBtnEl.textContent = "⇕ Agrandir";
+        snapBtnEl.setAttribute("aria-label", "Agrandir le catalogue");
+      } else {
+        snapBtnEl.textContent = "↓ Réduire";
+        snapBtnEl.setAttribute("aria-label", "Réduire le catalogue");
+      }
+    }
+  }
+}
+
+function snapHouseDrawer(snapKey, immediate = false) {
+  const nextSnap = (snapKey === "low" || snapKey === "high") ? snapKey : "mid";
+  houseDrawerSnap = nextSnap;
+  const drawerEl = document.getElementById("house-editor-drawer");
+  const gridEl = document.getElementById("house-shop-grid");
+  if (!drawerEl) return;
+
+  drawerEl.dataset.snap = nextSnap;
+  drawerEl.classList.remove("snap-low", "snap-mid", "snap-high");
+  drawerEl.classList.add(`snap-${nextSnap}`);
+
+  if (houseUiMode !== "decorate" || _isHouseWideViewport()) {
+    drawerEl.classList.remove("is-dragging", "dragging");
+    drawerEl.style.transform = "";
+    houseDrawerMetrics.currentY = 0;
+    if (gridEl) gridEl.style.paddingBottom = "";
+    _syncHouseDrawerUi();
+    return;
+  }
+
+  _measureHouseDrawerMetrics();
+  const snapY = Math.round(_getHouseDrawerSnapY(nextSnap));
+  houseDrawerMetrics.currentY = snapY;
+
+  if (immediate) {
+    drawerEl.classList.add("is-dragging", "dragging");
+    drawerEl.style.transform = `translate3d(0, ${snapY}px, 0)`;
+    void drawerEl.offsetWidth;
+    drawerEl.classList.remove("is-dragging", "dragging");
+  } else {
+    drawerEl.classList.remove("is-dragging", "dragging");
+    drawerEl.style.transform = `translate3d(0, ${snapY}px, 0)`;
+  }
+
+  if (gridEl) {
+    gridEl.style.paddingBottom = `${Math.max(24, Math.round(snapY) + 28)}px`;
+  }
+  _syncHouseDrawerUi();
+}
+
+function _cancelHouseDrawerDrag() {
+  if (houseDrawerDrag.rafId) {
+    cancelAnimationFrame(houseDrawerDrag.rafId);
+    houseDrawerDrag.rafId = 0;
+  }
+  houseDrawerDrag.active = false;
+  houseDrawerDrag.pointerId = null;
+  houseDrawerDrag.moved = false;
+  houseDrawerDrag.intentDecided = false;
+  houseDrawerDrag.source = "";
+}
+
+function _scheduleHouseDrawerTransform(yPx) {
+  houseDrawerDrag.pendingY = yPx;
+  if (houseDrawerDrag.rafId) return;
+  houseDrawerDrag.rafId = requestAnimationFrame(() => {
+    houseDrawerDrag.rafId = 0;
+    if (!houseDrawerDrag.active) return;
+    const dEl = document.getElementById("house-editor-drawer");
+    if (dEl) {
+      dEl.style.transform = `translate3d(0, ${houseDrawerDrag.pendingY.toFixed(1)}px, 0)`;
+    }
+    houseDrawerMetrics.currentY = houseDrawerDrag.pendingY;
+  });
+}
+
+function _startHouseDrawerDrag(source, e) {
+  if (_isHouseWideViewport() || houseUiMode !== "decorate") return false;
+  if (e.pointerType === "mouse" && e.button !== 0) return false;
+  _measureHouseDrawerMetrics();
+  if (houseDrawerDrag.rafId) {
+    cancelAnimationFrame(houseDrawerDrag.rafId);
+    houseDrawerDrag.rafId = 0;
+  }
+  const now = performance.now();
+  houseDrawerDrag.active = true;
+  houseDrawerDrag.source = source;
+  houseDrawerDrag.pointerId = e.pointerId;
+  houseDrawerDrag.startX = e.clientX;
+  houseDrawerDrag.startY = e.clientY;
+  houseDrawerDrag.startTime = now;
+  houseDrawerDrag.startTranslateY = houseDrawerMetrics.currentY;
+  houseDrawerDrag.lastY = e.clientY;
+  houseDrawerDrag.lastTime = now;
+  houseDrawerDrag.vy = 0;
+  houseDrawerDrag.moved = false;
+  houseDrawerDrag.intentDecided = source === "handle";
+  houseDrawerDrag.pendingY = houseDrawerMetrics.currentY;
+  return true;
+}
+
+function _moveHouseDrawerDrag(e) {
+  if (!houseDrawerDrag.active || e.pointerId !== houseDrawerDrag.pointerId) return;
+  if (_isHouseWideViewport() || houseUiMode !== "decorate") {
+    _cancelHouseDrawerDrag();
+    return;
+  }
+  const dx = e.clientX - houseDrawerDrag.startX;
+  const dy = e.clientY - houseDrawerDrag.startY;
+
+  if (!houseDrawerDrag.intentDecided) {
+    if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+    if (Math.abs(dx) >= Math.abs(dy)) {
+      _cancelHouseDrawerDrag();
+      return;
+    }
+    if (houseDrawerDrag.source === "grid") {
+      const gridEl = document.getElementById("house-shop-grid");
+      if (!gridEl || gridEl.scrollTop > 0 || dy <= 0) {
+        _cancelHouseDrawerDrag();
+        return;
+      }
+      houseDrawerDrag.startY = e.clientY;
+      houseDrawerDrag.lastY = e.clientY;
+    }
+    houseDrawerDrag.intentDecided = true;
+  }
+
+  if (!houseDrawerDrag.moved) {
+    if (houseDrawerDrag.source === "handle" && Math.abs(e.clientY - houseDrawerDrag.startY) < 5) {
+      return;
+    }
+    houseDrawerDrag.moved = true;
+    const dEl = document.getElementById("house-editor-drawer");
+    if (dEl) dEl.classList.add("is-dragging", "dragging");
+    const capId = houseDrawerDrag.source === "handle"
+      ? "house-drawer-handle"
+      : houseDrawerDrag.source === "tabs"
+        ? "house-cat-tabs"
+        : "house-shop-grid";
+    const capEl = document.getElementById(capId);
+    if (capEl && capEl.setPointerCapture) {
+      try { capEl.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+  }
+
+  if (e.cancelable) e.preventDefault();
+  const now = performance.now();
+  const dtMs = Math.max(4, now - houseDrawerDrag.lastTime);
+  const instVy = (e.clientY - houseDrawerDrag.lastY) / dtMs;
+  houseDrawerDrag.vy = houseDrawerDrag.vy * 0.45 + instVy * 0.55;
+  houseDrawerDrag.lastY = e.clientY;
+  houseDrawerDrag.lastTime = now;
+
+  const dragDy = e.clientY - houseDrawerDrag.startY;
+  const nextY = _houseClamp(
+    houseDrawerDrag.startTranslateY + dragDy,
+    houseDrawerMetrics.yHigh,
+    houseDrawerMetrics.yLow
+  );
+  _scheduleHouseDrawerTransform(nextY);
+}
+
+function _finishHouseDrawerDrag(e, isCancel = false) {
+  if (!houseDrawerDrag.active || e.pointerId !== houseDrawerDrag.pointerId) return;
+  if (houseDrawerDrag.rafId) {
+    cancelAnimationFrame(houseDrawerDrag.rafId);
+    houseDrawerDrag.rafId = 0;
+  }
+  const wasMoved = houseDrawerDrag.moved;
+  const source = houseDrawerDrag.source;
+  const finalY = houseDrawerDrag.pendingY;
+  const stale = (performance.now() - houseDrawerDrag.lastTime) > 100;
+  const vy = stale ? 0 : houseDrawerDrag.vy;
+
+  const capId = source === "handle"
+    ? "house-drawer-handle"
+    : source === "tabs"
+      ? "house-cat-tabs"
+      : "house-shop-grid";
+  const capEl = document.getElementById(capId);
+  if (capEl && capEl.hasPointerCapture && capEl.hasPointerCapture(e.pointerId)) {
+    try { capEl.releasePointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  houseDrawerDrag.active = false;
+  houseDrawerDrag.pointerId = null;
+  houseDrawerDrag.moved = false;
+  houseDrawerDrag.intentDecided = false;
+  houseDrawerDrag.source = "";
+
+  if (_isHouseWideViewport() || houseUiMode !== "decorate") {
+    const dEl = document.getElementById("house-editor-drawer");
+    if (dEl) dEl.classList.remove("is-dragging", "dragging");
+    return;
+  }
+
+  if (wasMoved) {
+    houseDrawerSuppressClickUntil = Date.now() + 200;
+    let targetSnap;
+    if (vy < -0.36) {
+      targetSnap = finalY <= (houseDrawerMetrics.yHigh + houseDrawerMetrics.yMid) * 0.5
+        ? "high"
+        : (houseDrawerSnap === "low" ? "mid" : "high");
+    } else if (vy > 0.36) {
+      targetSnap = finalY >= (houseDrawerMetrics.yMid + houseDrawerMetrics.yLow) * 0.5
+        ? "low"
+        : (houseDrawerSnap === "high" ? "mid" : "low");
+    } else {
+      const opts = [
+        { key: "high", y: houseDrawerMetrics.yHigh },
+        { key: "mid", y: houseDrawerMetrics.yMid },
+        { key: "low", y: houseDrawerMetrics.yLow }
+      ];
+      targetSnap = opts.reduce((best, cur) => (Math.abs(finalY - cur.y) < Math.abs(finalY - best.y) ? cur : best)).key;
+    }
+    snapHouseDrawer(targetSnap, false);
+    return;
+  }
+
+  if (!isCancel && source === "handle" && !(e.target && e.target.closest && e.target.closest("button, a"))) {
+    if (typeof sfx !== "undefined") sfx.tap();
+    const nextSnap = houseDrawerSnap === "low" ? "mid" : (houseDrawerSnap === "mid" ? "high" : "mid");
+    snapHouseDrawer(nextSnap, false);
+  }
+}
+
+function _bindHouseDrawerEvents() {
+  const drawerEl = document.getElementById("house-editor-drawer");
+  if (drawerEl && !drawerEl.dataset.houseBound) {
+    drawerEl.dataset.houseBound = "1";
+    drawerEl.addEventListener("click", (e) => {
+      if (Date.now() < houseDrawerSuppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  }
+
+  const handleEl = document.getElementById("house-drawer-handle");
+  if (handleEl && !handleEl.dataset.houseBound) {
+    handleEl.dataset.houseBound = "1";
+    handleEl.addEventListener("pointerdown", (e) => {
+      if (e.target && e.target.closest && e.target.closest("button, a")) return;
+      _startHouseDrawerDrag("handle", e);
+    });
+  }
+
+  const snapBtnEl = document.getElementById("house-drawer-snap-btn");
+  if (snapBtnEl && !snapBtnEl.dataset.houseBound) {
+    snapBtnEl.dataset.houseBound = "1";
+    snapBtnEl.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+    });
+    snapBtnEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (typeof sfx !== "undefined") sfx.tap();
+      const nextSnap = houseDrawerSnap === "low" ? "mid" : (houseDrawerSnap === "mid" ? "high" : "low");
+      snapHouseDrawer(nextSnap, false);
+    });
+  }
+
+  const tabsEl = document.getElementById("house-cat-tabs");
+  if (tabsEl && !tabsEl.dataset.houseBound) {
+    tabsEl.dataset.houseBound = "1";
+    tabsEl.addEventListener("pointerdown", (e) => {
+      _startHouseDrawerDrag("tabs", e);
+    });
+    let tabsTouchStartX = 0;
+    let tabsTouchStartY = 0;
+    let tabsTouchMode = "";
+    tabsEl.addEventListener("touchstart", (e) => {
+      if (_isHouseWideViewport() || houseUiMode !== "decorate" || e.touches.length !== 1) {
+        tabsTouchMode = "";
+        return;
+      }
+      tabsTouchStartX = e.touches[0].clientX;
+      tabsTouchStartY = e.touches[0].clientY;
+      tabsTouchMode = "";
+    }, { passive: true });
+    tabsEl.addEventListener("touchmove", (e) => {
+      if (_isHouseWideViewport() || houseUiMode !== "decorate" || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - tabsTouchStartX;
+      const dy = t.clientY - tabsTouchStartY;
+      if (!tabsTouchMode) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        tabsTouchMode = Math.abs(dy) > Math.abs(dx) ? "y" : "x";
+      }
+      if (tabsTouchMode === "y" && e.cancelable) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
+  const gridEl = document.getElementById("house-shop-grid");
+  if (gridEl && !gridEl.dataset.houseBound) {
+    gridEl.dataset.houseBound = "1";
+    gridEl.addEventListener("pointerdown", (e) => {
+      _startHouseDrawerDrag("grid", e);
+    });
+    let gridTouchStartX = 0;
+    let gridTouchStartY = 0;
+    let gridTouchAllowPull = false;
+    gridEl.addEventListener("touchstart", (e) => {
+      if (_isHouseWideViewport() || houseUiMode !== "decorate" || e.touches.length !== 1) {
+        gridTouchAllowPull = false;
+        return;
+      }
+      gridTouchStartX = e.touches[0].clientX;
+      gridTouchStartY = e.touches[0].clientY;
+      gridTouchAllowPull = gridEl.scrollTop <= 0;
+    }, { passive: true });
+    gridEl.addEventListener("touchmove", (e) => {
+      if (!gridTouchAllowPull || _isHouseWideViewport() || houseUiMode !== "decorate" || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - gridTouchStartX;
+      const dy = t.clientY - gridTouchStartY;
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (gridEl.scrollTop <= 0 && dy > 0 && Math.abs(dy) > Math.abs(dx)) {
+        if (e.cancelable) e.preventDefault();
+      } else {
+        gridTouchAllowPull = false;
+      }
+    }, { passive: false });
+  }
+
+  const slotCtxEl = document.getElementById("house-slot-context");
+  if (slotCtxEl && !slotCtxEl.dataset.houseBound) {
+    slotCtxEl.dataset.houseBound = "1";
+    slotCtxEl.addEventListener("click", (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest("[data-house-ctx]") : null;
+      if (!btn) return;
+      const action = btn.dataset.houseCtx;
+      if (action === "rotate") {
+        rotateActiveHouseSlot();
+      } else if (action === "remove") {
+        if (!activeHouseSlotKey) return;
+        ensureHouseRoomSlots();
+        const activeRoom = state.house?.activeRoom || "salon";
+        const removedId = getRoomSlotItem(activeRoom, activeHouseSlotKey);
+        if (!removedId) return;
+        const removedItem = getHouseItem(removedId);
+        setRoomSlotItem(activeRoom, activeHouseSlotKey, null);
+        sfx.tap();
+        saveState();
+        showHouseToast(`🧹 <strong>${escHtml(removedItem?.name || HOUSE_SLOT_LABELS[activeHouseSlotKey] || activeHouseSlotKey)}</strong> retiré(e) !`, 2200);
+        renderHouseScreen();
+      } else if (action === "clear") {
+        sfx.tap();
+        activeHouseSlotKey = null;
+        pendingHouseGridResetScroll = true;
+        renderHouseScreen();
+      }
+    });
+  }
+
+  if (!houseDrawerWinBound) {
+    houseDrawerWinBound = true;
+    window.addEventListener("pointermove", (e) => {
+      if (houseDrawerDrag.active) _moveHouseDrawerDrag(e);
+    }, { passive: false });
+    window.addEventListener("pointerup", (e) => {
+      if (houseDrawerDrag.active) _finishHouseDrawerDrag(e, false);
+    });
+    window.addEventListener("pointercancel", (e) => {
+      if (houseDrawerDrag.active) _finishHouseDrawerDrag(e, true);
+    });
+  }
+}
+
 function setHouseModeUi(mode) {
-  houseUiMode = mode === "decorate" ? "decorate" : "visit";
+  const nextMode = mode === "decorate" ? "decorate" : "visit";
+  const wasDecorating = houseUiMode === "decorate";
+  houseUiMode = nextMode;
   if (houseUiMode === "decorate") {
+    if (!wasDecorating) {
+      houseDrawerSnap = "mid";
+      pendingHouseGridResetScroll = true;
+    }
     showHouseToast("🛠️ Touche une pastille sur le décor ou choisis un objet ci-dessous !", 2800);
   } else {
     activeHouseSlotKey = null;
+    houseDrawerSnap = "mid";
+    _cancelHouseDrawerDrag();
     hideHouseToast();
   }
   renderHouseScreen();
+  if (typeof syncMobileNavState === "function") syncMobileNavState();
   requestAnimationFrame(() => computeHouseCameraBounds(false));
 }
 
@@ -2737,6 +3208,7 @@ function renderHouseScreen() {
   if (typeof updateTopbar === "function") updateTopbar();
   ensureHouseRoomSlots();
   renderHouseBarVisibility();
+  _bindHouseDrawerEvents();
 
   const isDecorating = houseUiMode === "decorate";
   const btnDeco = document.getElementById("btn-house-mode-decorate");
@@ -2779,9 +3251,9 @@ function renderHouseScreen() {
       const unlocked = unlockedRooms[rm.id] !== false;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `chip-btn ${activeRoom === rm.id ? "active" : ""}`;
+      btn.className = `chip-btn ${activeRoom === rm.id ? "active" : ""}${unlocked ? "" : " is-locked"}`;
       btn.title = rm.label;
-      btn.innerHTML = `<span class="rm-ico">${unlocked ? rm.icon : "🔒"}</span><span class="rm-lbl">${escHtml(rm.short)}</span>`;
+      btn.innerHTML = `<span class="rm-ico">${rm.icon}</span><span class="rm-lbl">${escHtml(rm.short)}</span>${unlocked ? "" : `<span class="rm-lock">🔒</span>`}`;
       btn.addEventListener("click", () => {
         if (!unlocked) {
           sfx.ko();
@@ -2794,6 +3266,7 @@ function renderHouseScreen() {
         state.house = state.house || {};
         state.house.activeRoom = rm.id;
         activeHouseSlotKey = null;
+        pendingHouseGridResetScroll = true;
         houseTapRings.length = 0;
         houseHearts.length = 0;
         if (rm.id === "trophies") activeHouseCat = "trophies";
@@ -2801,20 +3274,50 @@ function renderHouseScreen() {
         else if (activeHouseCat === "trophies") activeHouseCat = "furniture";
         saveState();
         renderHouseScreen();
+        if (typeof syncMobileNavState === "function") syncMobileNavState();
         requestAnimationFrame(() => computeHouseCameraBounds(true));
       });
       roomTabsEl.appendChild(btn);
     });
   }
 
-  // Slot filter chip
+  const slotCtxEl = document.getElementById("house-slot-context");
   const slotFilterBtn = document.getElementById("house-slot-filter-chip");
   if (slotFilterBtn) {
-    if (activeHouseSlotKey) {
+    if (activeHouseSlotKey && !slotCtxEl) {
       slotFilterBtn.classList.remove("hidden");
       slotFilterBtn.textContent = `🎯 ${HOUSE_SLOT_LABELS[activeHouseSlotKey] || activeHouseSlotKey} ✕`;
     } else {
       slotFilterBtn.classList.add("hidden");
+    }
+  }
+  if (slotCtxEl) {
+    if (activeHouseSlotKey) {
+      const slotLabel = HOUSE_SLOT_LABELS[activeHouseSlotKey] || activeHouseSlotKey;
+      const isShellSlot = activeHouseSlotKey === "wall" || activeHouseSlotKey === "floor" || activeHouseSlotKey === "window";
+      const placedId = isShellSlot ? (state.house?.[activeHouseSlotKey] || null) : getRoomSlotItem(activeRoom, activeHouseSlotKey);
+      const placedItem = placedId ? getHouseItem(placedId) : null;
+      slotCtxEl.classList.remove("hidden");
+      if (placedItem) {
+        slotCtxEl.innerHTML = `
+          <div class="house-slot-ctx-label">🎯 <strong>${escHtml(slotLabel)}</strong> : ${escHtml(placedItem.emoji || "✨")} ${escHtml(placedItem.name)}</div>
+          <div class="house-slot-ctx-actions">
+            ${isShellSlot ? "" : `<button type="button" class="btn btn-soft btn-sm" data-house-ctx="rotate">🔄 Retourner</button>`}
+            ${isShellSlot ? "" : `<button type="button" class="btn btn-soft btn-sm" data-house-ctx="remove">✕ Retirer</button>`}
+            <button type="button" class="chip-btn warn-chip" data-house-ctx="clear">Tout voir ✕</button>
+          </div>
+        `;
+      } else {
+        slotCtxEl.innerHTML = `
+          <div class="house-slot-ctx-label">🎯 <strong>${escHtml(slotLabel)}</strong> — choisis un objet</div>
+          <div class="house-slot-ctx-actions">
+            <button type="button" class="chip-btn warn-chip" data-house-ctx="clear">Tout voir ✕</button>
+          </div>
+        `;
+      }
+    } else {
+      slotCtxEl.classList.add("hidden");
+      slotCtxEl.innerHTML = "";
     }
   }
 
@@ -2829,9 +3332,11 @@ function renderHouseScreen() {
       btn.className = `chip-btn ${activeHouseCat === c.id ? "active" : ""}`;
       btn.textContent = `${c.emoji} ${c.label}`;
       btn.addEventListener("click", () => {
+        if (Date.now() < houseDrawerSuppressClickUntil) return;
         sfx.tap();
         activeHouseCat = c.id;
         activeHouseSlotKey = null;
+        pendingHouseGridResetScroll = true;
         renderHouseScreen();
       });
       tabsEl.appendChild(btn);
@@ -2839,8 +3344,43 @@ function renderHouseScreen() {
   }
 
   const gridEl = document.getElementById("house-shop-grid");
-  if (!gridEl) return;
+  if (!gridEl) {
+    if (isDecorating) snapHouseDrawer(houseDrawerSnap, true);
+    else _syncHouseDrawerUi();
+    return;
+  }
+
+  const prevScrollTop = gridEl.scrollTop;
+  const sameView = !pendingHouseGridResetScroll
+    && lastRenderedHouseCat === activeHouseCat
+    && lastRenderedHouseRoom === activeRoom
+    && lastRenderedHouseSlot === activeHouseSlotKey;
+  pendingHouseGridResetScroll = false;
+
   gridEl.innerHTML = "";
+
+  const finalizeGridAndDrawer = () => {
+    lastRenderedHouseCat = activeHouseCat;
+    lastRenderedHouseRoom = activeRoom;
+    lastRenderedHouseSlot = activeHouseSlotKey;
+    if (isDecorating) {
+      snapHouseDrawer(houseDrawerSnap, true);
+      if (drawerEl && (!drawerEl.offsetHeight || !layoutBody?.clientHeight)) {
+        requestAnimationFrame(() => {
+          if (houseUiMode === "decorate") {
+            snapHouseDrawer(houseDrawerSnap, true);
+            gridEl.scrollTop = sameView ? prevScrollTop : 0;
+          }
+        });
+      }
+    } else if (drawerEl) {
+      drawerEl.classList.remove("is-dragging", "dragging");
+      drawerEl.style.transform = "";
+      gridEl.style.paddingBottom = "";
+      _syncHouseDrawerUi();
+    }
+    gridEl.scrollTop = sameView ? prevScrollTop : 0;
+  };
 
   if (activeHouseCat === "trophies") {
     const trophies = (typeof HOUSE_DATA !== "undefined" && HOUSE_DATA?.trophies) ? HOUSE_DATA.trophies : [];
@@ -2856,6 +3396,7 @@ function renderHouseScreen() {
       `;
       gridEl.appendChild(card);
     });
+    finalizeGridAndDrawer();
     return;
   }
 
@@ -2873,13 +3414,34 @@ function renderHouseScreen() {
     return aMatch - bMatch;
   });
 
+  const isShellSlot = (slot) => slot === "wall" || slot === "floor" || slot === "window";
+  const groupByRoom = activeHouseCat !== "shell" && items.some((it) => !isShellSlot(it.slot));
+  let addedCurrentSection = false;
+  let addedOtherSection = false;
+
   items.forEach((it) => {
     const owned = it.starter || Boolean(state.ownedHouseItems && state.ownedHouseItems[it.id]);
     const equipped = isHouseItemEquipped(it);
     const canAfford = (state.coins >= (it.coins || 0)) && (state.gems >= (it.gems || 0));
     const isWished = state.wishlistItemId === it.id;
-    const isShell = it.slot === "wall" || it.slot === "floor" || it.slot === "window";
+    const isShell = isShellSlot(it.slot);
     const roomMatch = !isShell && it.room === activeRoom;
+
+    if (groupByRoom) {
+      if (roomMatch && !addedCurrentSection) {
+        addedCurrentSection = true;
+        const secHdr = document.createElement("div");
+        secHdr.className = "house-shop-section-title";
+        secHdr.textContent = "📍 Pour cette pièce";
+        gridEl.appendChild(secHdr);
+      } else if (!roomMatch && !addedOtherSection) {
+        addedOtherSection = true;
+        const secHdr = document.createElement("div");
+        secHdr.className = "house-shop-section-title";
+        secHdr.textContent = "🏡 Autres pièces";
+        gridEl.appendChild(secHdr);
+      }
+    }
 
     const card = document.createElement("div");
     card.className = `shop-item-card ${equipped ? "equipped" : owned ? "owned" : ""} ${roomMatch ? "is-room-match" : ""}`;
@@ -2922,6 +3484,7 @@ function renderHouseScreen() {
     }
 
     card.addEventListener("click", () => {
+      if (Date.now() < houseDrawerSuppressClickUntil) return;
       ensureHouseRoomSlots();
       const targetRoom = isShell ? activeRoom : (it.room || activeRoom);
 
@@ -2961,13 +3524,13 @@ function renderHouseScreen() {
       else {
         setRoomSlotItem(targetRoom, it.slot, it.id);
         lastPlacedHouseSlot = it.slot;
-        activeHouseSlotKey = it.slot;
       }
 
       let switchedRoom = false;
-      if (it.room && !isShell && unlockedRooms[it.room] !== false) {
+      if (it.room && !isShell && unlockedRooms[it.room] !== false && it.room !== activeRoom) {
         state.house.activeRoom = it.room;
         switchedRoom = true;
+        pendingHouseGridResetScroll = true;
       }
 
       const petId = state.avatar?.pet;
@@ -2983,6 +3546,7 @@ function renderHouseScreen() {
       saveState();
       renderWorldHudMeta();
       renderHouseScreen();
+      if (switchedRoom && typeof syncMobileNavState === "function") syncMobileNavState();
       if (!isShell) {
         requestAnimationFrame(() => focusHouseCameraOnRoomPoint(targetRoom, it.slot));
       }
@@ -2990,6 +3554,8 @@ function renderHouseScreen() {
 
     gridEl.appendChild(card);
   });
+
+  finalizeGridAndDrawer();
 }
 
 function rotateActiveHouseSlot() {
@@ -3025,11 +3591,14 @@ function rotateActiveHouseSlot() {
 
 function initHouseModule() {
   const exitBtn = document.getElementById("btn-house-exit");
-  if (exitBtn) {
+  if (exitBtn && !exitBtn.dataset.houseBound) {
+    exitBtn.dataset.houseBound = "1";
     exitBtn.addEventListener("click", () => {
       sfx.tap();
       houseUiMode = "visit";
       activeHouseSlotKey = null;
+      houseDrawerSnap = "mid";
+      _cancelHouseDrawerDrag();
       houseCamHasOpened = false;
       houseCam.zoom = 1;
       houseCam.targetZoom = 1;
@@ -3049,29 +3618,47 @@ function initHouseModule() {
   }
 
   const decoBtn = document.getElementById("btn-house-mode-decorate");
-  if (decoBtn) decoBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("decorate"); });
+  if (decoBtn && !decoBtn.dataset.houseBound) {
+    decoBtn.dataset.houseBound = "1";
+    decoBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("decorate"); });
+  }
 
   const doneBtn = document.getElementById("btn-house-done");
-  if (doneBtn) doneBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("visit"); });
+  if (doneBtn && !doneBtn.dataset.houseBound) {
+    doneBtn.dataset.houseBound = "1";
+    doneBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("visit"); });
+  }
 
   const rotateBtn = document.getElementById("btn-house-rotate");
-  if (rotateBtn) rotateBtn.addEventListener("click", rotateActiveHouseSlot);
+  if (rotateBtn && !rotateBtn.dataset.houseBound) {
+    rotateBtn.dataset.houseBound = "1";
+    rotateBtn.addEventListener("click", rotateActiveHouseSlot);
+  }
 
   const slotChip = document.getElementById("house-slot-filter-chip");
-  if (slotChip) {
+  if (slotChip && !slotChip.dataset.houseBound) {
+    slotChip.dataset.houseBound = "1";
     slotChip.addEventListener("click", () => {
       sfx.tap();
       activeHouseSlotKey = null;
+      pendingHouseGridResetScroll = true;
       renderHouseScreen();
     });
   }
+
+  _bindHouseDrawerEvents();
 
   window.addEventListener("resize", () => {
     const isHouseMode = typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function"
       ? World25D.getSceneMode() === "house"
       : false;
     if (isHouseMode) {
-      requestAnimationFrame(() => computeHouseCameraBounds(false));
+      requestAnimationFrame(() => {
+        if (houseUiMode === "decorate") {
+          snapHouseDrawer(houseDrawerSnap, true);
+        }
+        computeHouseCameraBounds(false);
+      });
     }
   });
 
@@ -3083,7 +3670,8 @@ function initHouseModule() {
   });
 
   const visitTrophiesBtn = document.getElementById("btn-parcours-visit-trophies");
-  if (visitTrophiesBtn) {
+  if (visitTrophiesBtn && !visitTrophiesBtn.dataset.houseBound) {
+    visitTrophiesBtn.dataset.houseBound = "1";
     visitTrophiesBtn.addEventListener("click", () => {
       sfx.tap();
       if (typeof closeModal === "function") closeModal("modal-quests");

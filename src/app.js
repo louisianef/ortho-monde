@@ -22,7 +22,11 @@ const BADGES_DEF = [
   { id: "belt-first", emoji: "🥋", title: "Première ceinture", desc: "Obtenir ta première ceinture Charivari." },
   { id: "belt-10", emoji: "🏆", title: "Guerrière des mots", desc: "Obtenir 10 ceintures au Dojo." },
   { id: "belt-black", emoji: "🖤", title: "Ceinture noire !", desc: "Décrocher au moins une ceinture noire." },
-  { id: "shop-fan", emoji: "🛍️", title: "Styliste d'Azuria", desc: "Débloquer 5 objets pour ton avatar." }
+  { id: "shop-fan", emoji: "🛍️", title: "Styliste d'Azuria", desc: "Débloquer 5 objets pour ton avatar." },
+  { id: "streak-3", emoji: "🔥", title: "Première flamme", desc: "Maintenir une série de 3 jours." },
+  { id: "streak-7", emoji: "🌟", title: "Semaine en feu", desc: "Maintenir une série de 7 jours." },
+  { id: "streak-14", emoji: "💫", title: "Flamme tenace", desc: "Maintenir une série de 14 jours." },
+  { id: "streak-30", emoji: "👑", title: "Flamme éternelle", desc: "Maintenir une série de 30 jours." }
 ];
 
 const THEME_SVGS = {
@@ -40,6 +44,64 @@ const ACCENTS = ["é", "è", "ê", "ë", "à", "â", "ç", "î", "ï", "ô", "ù
 
 // Clé historique conservée impérativement pour préserver les sauvegardes existantes lors de la migration vers Azuria
 const STORAGE_KEY = "orthomonde_state_v1";
+const STREAK_FREEZE_COST = 40;
+const STREAK_FREEZE_MAX = 2;
+const STREAK_MILESTONES = [
+  { days: 3, coins: 35, gems: 0, freezes: 1, label: "3 jours", badgeId: "streak-3" },
+  { days: 7, coins: 60, gems: 2, freezes: 0, label: "7 jours", badgeId: "streak-7" },
+  { days: 14, coins: 100, gems: 3, freezes: 1, label: "14 jours", badgeId: "streak-14" },
+  { days: 30, coins: 200, gems: 5, freezes: 0, label: "30 jours", badgeId: "streak-30" }
+];
+
+function parseIsoLocal(iso) {
+  if (typeof iso !== "string") return null;
+  const m = iso.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(y, mo - 1, day, 12, 0, 0, 0);
+  if (d.getFullYear() !== y || d.getMonth() !== (mo - 1) || d.getDate() !== day) return null;
+  return d;
+}
+
+function formatIsoLocal(dateObj) {
+  if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return "";
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function offsetIsoDate(iso, deltaDays = 0) {
+  const d = parseIsoLocal(iso);
+  if (!d) return "";
+  d.setDate(d.getDate() + Math.trunc(Number(deltaDays) || 0));
+  return formatIsoLocal(d);
+}
+
+function isoDaysBetween(isoA, isoB) {
+  const a = parseIsoLocal(isoA);
+  const b = parseIsoLocal(isoB);
+  if (!a || !b) return 0;
+  const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((utcB - utcA) / 86400000);
+}
+
+function getCurrentWeekIsoDates() {
+  const today = todayIso();
+  const d = parseIsoLocal(today) || new Date();
+  const dow = d.getDay();
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
+  const mondayIso = offsetIsoDate(today, mondayOffset);
+  const labels = ["L", "M", "M", "J", "V", "S", "D"];
+  return labels.map((shortLabel, idx) => {
+    const iso = offsetIsoDate(mondayIso, idx);
+    const diff = isoDaysBetween(today, iso);
+    return { iso, shortLabel, isToday: diff === 0, isFuture: diff > 0 };
+  });
+}
 
 function todayIso() {
   const d = new Date();
@@ -134,9 +196,24 @@ function defaultState() {
     unlockedTrophies: {},
     wishlistItemId: null,
     beltsProgress: {},
-    dailyQuest: { date: todayIso(), target: 10, progress: 0, claimed: false },
+    dailyQuest: { date: todayIso(), target: 15, progress: 0, claimed: false },
+    dailyGoals: {
+      date: todayIso(),
+      correctCount: 0,
+      sessionsCount: 0,
+      claimed: { flame: false, momentum: false, chest: false }
+    },
     weeklyQuest: { weekKey: currentWeekIso(), target: 5, progress: 0, claimed: false },
-    streakDays: { count: 0, lastDate: "" },
+    streakDays: {
+      count: 0,
+      best: 0,
+      lastDate: "",
+      freezes: 1,
+      maxFreezes: STREAK_FREEZE_MAX,
+      history: {},
+      claimedMilestones: {},
+      pendingFreezeNotice: null
+    },
     mastered: {},
     seen: {},
     reviewQueue: {},
@@ -169,6 +246,87 @@ function getHeroLevelInfo(xpOverride = null) {
     currentXp: remaining,
     nextXp: needed,
     pct
+  };
+}
+
+function normalizeStreakDaysObj(rawSd) {
+  const sdSrc = rawSd && typeof rawSd === "object" ? rawSd : {};
+  const count = Math.max(0, Math.floor(Number(sdSrc.count || 0)) || 0);
+  const best = Math.max(count, Math.floor(Number(sdSrc.best || 0)) || 0);
+  const freezes = sdSrc.freezes === undefined
+    ? 1
+    : Math.max(0, Math.min(STREAK_FREEZE_MAX, Math.floor(Number(sdSrc.freezes) || 0)));
+  const lastDate = (typeof sdSrc.lastDate === "string" && parseIsoLocal(sdSrc.lastDate)) ? sdSrc.lastDate : "";
+  const history = {};
+  if (sdSrc.history && typeof sdSrc.history === "object") {
+    Object.keys(sdSrc.history).forEach((iso) => {
+      const val = sdSrc.history[iso];
+      if (parseIsoLocal(iso) && (val === "done" || val === "frozen")) {
+        history[iso] = val;
+      }
+    });
+  }
+  if (lastDate && !history[lastDate]) {
+    history[lastDate] = "done";
+  }
+  const claimedMilestones = {};
+  if (sdSrc.claimedMilestones && typeof sdSrc.claimedMilestones === "object") {
+    Object.keys(sdSrc.claimedMilestones).forEach((k) => {
+      if (sdSrc.claimedMilestones[k]) claimedMilestones[String(k)] = true;
+    });
+  }
+  let pendingFreezeNotice = null;
+  if (sdSrc.pendingFreezeNotice && typeof sdSrc.pendingFreezeNotice === "object") {
+    const missed = Math.max(0, Math.floor(Number(sdSrc.pendingFreezeNotice.missed || 0)) || 0);
+    const noticeCount = Math.max(0, Math.floor(Number(sdSrc.pendingFreezeNotice.count || count)) || 0);
+    if (missed > 0) {
+      pendingFreezeNotice = { missed, count: noticeCount };
+    }
+  }
+  return {
+    count,
+    best,
+    lastDate,
+    freezes,
+    maxFreezes: STREAK_FREEZE_MAX,
+    history,
+    claimedMilestones,
+    pendingFreezeNotice
+  };
+}
+
+function normalizeDailyGoalsObj(rawDg, rawDq) {
+  const today = todayIso();
+  if (rawDg && typeof rawDg === "object" && rawDg.date === today) {
+    const cl = rawDg.claimed && typeof rawDg.claimed === "object" ? rawDg.claimed : {};
+    return {
+      date: today,
+      correctCount: Math.max(0, Math.floor(Number(rawDg.correctCount || 0)) || 0),
+      sessionsCount: Math.max(0, Math.floor(Number(rawDg.sessionsCount || 0)) || 0),
+      claimed: {
+        flame: Boolean(cl.flame),
+        momentum: Boolean(cl.momentum),
+        chest: Boolean(cl.chest)
+      }
+    };
+  }
+  if (!rawDg && rawDq && typeof rawDq === "object" && rawDq.date === today) {
+    return {
+      date: today,
+      correctCount: Math.max(0, Math.floor(Number(rawDq.progress || 0)) || 0),
+      sessionsCount: 0,
+      claimed: {
+        flame: false,
+        momentum: false,
+        chest: Boolean(rawDq.claimed)
+      }
+    };
+  }
+  return {
+    date: today,
+    correctCount: 0,
+    sessionsCount: 0,
+    claimed: { flame: false, momentum: false, chest: false }
   };
 }
 
@@ -258,13 +416,17 @@ function normalizeLoadedState(parsed) {
     bp.missedKeys = Array.isArray(bp.missedKeys) ? Array.from(new Set(bp.missedKeys.map(String))) : [];
   });
 
-  if (!merged.dailyQuest || merged.dailyQuest.date !== todayIso()) {
-    merged.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
-  }
+  merged.dailyGoals = normalizeDailyGoalsObj(src.dailyGoals, src.dailyQuest);
+  merged.dailyQuest = {
+    date: merged.dailyGoals.date,
+    target: 15,
+    progress: Math.min(15, merged.dailyGoals.correctCount),
+    claimed: Boolean(merged.dailyGoals.claimed.chest)
+  };
   if (!merged.weeklyQuest || merged.weeklyQuest.weekKey !== currentWeekIso()) {
     merged.weeklyQuest = { weekKey: currentWeekIso(), target: 5, progress: 0, claimed: false };
   }
-  merged.streakDays = Object.assign({}, def.streakDays, src.streakDays || {});
+  merged.streakDays = normalizeStreakDaysObj(src.streakDays);
   if (merged.voiceEnabled === undefined) merged.voiceEnabled = true;
   if (merged.autoReadTip === undefined) merged.autoReadTip = true;
   if (merged.preferredVoiceName === undefined) merged.preferredVoiceName = "";
@@ -494,31 +656,207 @@ function addXp(amount = 0) {
   return { leveledUp: info.level > prevLvl, level: info.level, info };
 }
 
-function recordDailyActivity() {
+function ensureStreakState() {
+  if (!state.streakDays || typeof state.streakDays !== "object" || state.streakDays.freezes === undefined || !state.streakDays.history || !state.streakDays.claimedMilestones) {
+    state.streakDays = normalizeStreakDaysObj(state.streakDays);
+  } else {
+    state.streakDays.count = Math.max(0, Math.floor(Number(state.streakDays.count || 0)) || 0);
+    state.streakDays.best = Math.max(state.streakDays.count, Math.floor(Number(state.streakDays.best || 0)) || 0);
+    state.streakDays.freezes = Math.max(0, Math.min(STREAK_FREEZE_MAX, Math.floor(Number(state.streakDays.freezes) || 0)));
+    state.streakDays.maxFreezes = STREAK_FREEZE_MAX;
+  }
+  return state.streakDays;
+}
+
+function ensureDailyGoalsState() {
   const today = todayIso();
-  const sd = state.streakDays || { count: 0, lastDate: "" };
-  if (sd.lastDate === today) {
-    if (!sd.count || sd.count < 1) {
-      sd.count = 1;
-      state.streakDays = sd;
+  if (!state.dailyGoals || typeof state.dailyGoals !== "object" || state.dailyGoals.date !== today) {
+    state.dailyGoals = {
+      date: today,
+      correctCount: 0,
+      sessionsCount: 0,
+      claimed: { flame: false, momentum: false, chest: false }
+    };
+  } else {
+    state.dailyGoals.correctCount = Math.max(0, Math.floor(Number(state.dailyGoals.correctCount || 0)) || 0);
+    state.dailyGoals.sessionsCount = Math.max(0, Math.floor(Number(state.dailyGoals.sessionsCount || 0)) || 0);
+    const cl = state.dailyGoals.claimed && typeof state.dailyGoals.claimed === "object" ? state.dailyGoals.claimed : {};
+    state.dailyGoals.claimed = {
+      flame: Boolean(cl.flame),
+      momentum: Boolean(cl.momentum),
+      chest: Boolean(cl.chest)
+    };
+  }
+  return state.dailyGoals;
+}
+
+function syncDailyQuestMirror() {
+  const dg = ensureDailyGoalsState();
+  state.dailyQuest = {
+    date: dg.date,
+    target: 15,
+    progress: Math.min(15, dg.correctCount),
+    claimed: Boolean(dg.claimed && dg.claimed.chest)
+  };
+}
+
+function reconcileStreakState() {
+  const sd = ensureStreakState();
+  const today = todayIso();
+  let changed = false;
+
+  if (sd.lastDate && !parseIsoLocal(sd.lastDate)) {
+    sd.lastDate = "";
+    sd.count = 0;
+    changed = true;
+  }
+
+  if (sd.count > 0 && sd.lastDate) {
+    const gap = isoDaysBetween(sd.lastDate, today);
+    if (gap >= 2) {
+      const missed = gap - 1;
+      if (missed <= (sd.freezes || 0)) {
+        sd.freezes -= missed;
+        for (let i = 1; i <= missed; i++) {
+          const missedIso = offsetIsoDate(sd.lastDate, i);
+          if (missedIso) sd.history[missedIso] = "frozen";
+        }
+        sd.lastDate = offsetIsoDate(today, -1);
+        sd.pendingFreezeNotice = { missed, count: sd.count };
+        changed = true;
+      } else {
+        sd.count = 0;
+        changed = true;
+      }
+    }
+  }
+
+  if (sd.best < sd.count) {
+    sd.best = sd.count;
+    changed = true;
+  }
+
+  Object.keys(sd.history || {}).forEach((iso) => {
+    if (!parseIsoLocal(iso) || isoDaysBetween(iso, today) > 40) {
+      delete sd.history[iso];
+      changed = true;
+    }
+  });
+
+  if (changed) saveState();
+  return sd;
+}
+
+let streakToastTimer = null;
+let streakToastPending = null;
+let streakToastAt = 0;
+
+function clearStreakCelebrationToast() {
+  if (streakToastTimer) {
+    clearTimeout(streakToastTimer);
+    streakToastTimer = null;
+  }
+  streakToastPending = null;
+  streakToastAt = 0;
+  const toast = document.getElementById("exercise-ok-toast");
+  if (toast && toast.classList.contains("is-streak-toast")) {
+    toast.classList.remove("is-streak-toast");
+    toast.classList.add("hidden");
+    toast.textContent = "";
+  }
+}
+
+function flashStreakCelebrationToast(msg) {
+  if (!msg) return;
+  const now = Date.now();
+  streakToastPending = { text: msg, at: now };
+  streakToastAt = now;
+  if (streakToastTimer) {
+    clearTimeout(streakToastTimer);
+    streakToastTimer = null;
+  }
+  const toast = document.getElementById("exercise-ok-toast");
+  if (toast) {
+    toast.textContent = msg;
+    toast.classList.add("is-streak-toast");
+    toast.classList.remove("hidden");
+  }
+  streakToastTimer = setTimeout(() => {
+    streakToastTimer = null;
+    streakToastPending = null;
+    const t = document.getElementById("exercise-ok-toast");
+    if (t && t.classList.contains("is-streak-toast") && !exerciseAutoAdvanceFn) {
+      t.classList.remove("is-streak-toast");
+      t.classList.add("hidden");
+      t.textContent = "";
+    }
+  }, 3200);
+}
+
+function recordDailyActivity() {
+  reconcileStreakState();
+  const dg = ensureDailyGoalsState();
+  const sd = ensureStreakState();
+  const today = todayIso();
+
+  if ((dg.sessionsCount || 0) < 1 && (dg.correctCount || 0) < 5) {
+    syncQuestsDot();
+    updateTopbar();
+    return false;
+  }
+
+  const alreadyDoneToday = sd.lastDate === today && sd.history?.[today] === "done" && (sd.count || 0) >= 1;
+  if (alreadyDoneToday) {
+    if ((sd.best || 0) < sd.count) {
+      sd.best = sd.count;
       saveState();
     }
-    return;
+    syncQuestsDot();
+    updateTopbar();
+    return false;
   }
-  const yDate = new Date();
-  yDate.setDate(yDate.getDate() - 1);
-  const yIso = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, "0")}-${String(yDate.getDate()).padStart(2, "0")}`;
-  sd.count = sd.lastDate === yIso ? ((sd.count || 0) + 1) : 1;
+
+  const yesterday = offsetIsoDate(today, -1);
+  if (sd.lastDate === today) {
+    sd.count = Math.max(1, sd.count || 0);
+  } else if (sd.lastDate === yesterday && (sd.count || 0) > 0) {
+    sd.count = sd.count + 1;
+  } else {
+    sd.count = 1;
+  }
+
   sd.lastDate = today;
+  sd.history = sd.history || {};
+  sd.history[today] = "done";
+  sd.best = Math.max(sd.best || 0, sd.count);
   state.streakDays = sd;
+
   saveState();
+  checkBadges();
+  updateTopbar();
+  syncQuestsDot();
+
+  const dayWord = sd.count > 1 ? "jours" : "jour";
+  flashStreakCelebrationToast(`🔥 Flamme allumée ! Série de ${sd.count} ${dayWord} !`);
+  return true;
+}
+
+function hasClaimableDefi() {
+  const dg = ensureDailyGoalsState();
+  const sd = ensureStreakState();
+  const wq = state.weeklyQuest || { target: 5, progress: 0, claimed: false };
+  const flameReady = !dg.claimed.flame && (dg.sessionsCount >= 1 || dg.correctCount >= 5);
+  const momentumReady = !dg.claimed.momentum && dg.correctCount >= 15;
+  const chestReady = !dg.claimed.chest && dg.sessionsCount >= 2;
+  const weeklyReady = !wq.claimed && (wq.progress || 0) >= (wq.target || 5);
+  const milestoneReady = STREAK_MILESTONES.some((m) =>
+    !sd.claimedMilestones?.[String(m.days)] && (sd.count || 0) >= m.days
+  );
+  return flameReady || momentumReady || chestReady || weeklyReady || milestoneReady;
 }
 
 function syncQuestsDot() {
-  const dq = state.dailyQuest || { target: 10, progress: 0, claimed: false };
-  const wq = state.weeklyQuest || { target: 5, progress: 0, claimed: false };
-  const canClaim = (!dq.claimed && (dq.progress || 0) >= (dq.target || 10)) ||
-    (!wq.claimed && (wq.progress || 0) >= (wq.target || 5));
+  const canClaim = hasClaimableDefi();
   const mbnDot = document.getElementById("mbn-quests-dot");
   if (mbnDot) mbnDot.classList.toggle("hidden", !canClaim);
   const hudDot = document.getElementById("hud-quests-dot");
@@ -526,47 +864,156 @@ function syncQuestsDot() {
 }
 
 function addQuestProgress(n = 1) {
-  if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
-    state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
-  }
-  if (!state.dailyQuest.claimed) {
-    state.dailyQuest.progress = Math.min(state.dailyQuest.target, (state.dailyQuest.progress || 0) + n);
-  }
+  const delta = Math.max(0, Number(n) || 0);
+  const dg = ensureDailyGoalsState();
+  dg.correctCount += delta;
+  syncDailyQuestMirror();
   recordDailyActivity();
   saveState();
   syncQuestsDot();
+  if (currentScreen === "screen-defis") renderDefisScreen();
 }
 
 function addWeeklySessionProgress(n = 1) {
+  const delta = Math.max(0, Number(n) || 0);
+  const dg = ensureDailyGoalsState();
+  dg.sessionsCount += delta;
+  syncDailyQuestMirror();
   const wk = currentWeekIso();
   if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) {
     state.weeklyQuest = { weekKey: wk, target: 5, progress: 0, claimed: false };
   }
   if (!state.weeklyQuest.claimed) {
-    state.weeklyQuest.progress = Math.min(state.weeklyQuest.target, (state.weeklyQuest.progress || 0) + n);
+    state.weeklyQuest.progress = Math.min(state.weeklyQuest.target || 5, (state.weeklyQuest.progress || 0) + delta);
   }
   recordDailyActivity();
   saveState();
   syncQuestsDot();
+  if (currentScreen === "screen-defis") renderDefisScreen();
 }
 
-let pendingChestReward = { coins: 50, gems: 1, trophyObj: null };
+function claimDailyGoal(goalKey) {
+  const dg = ensureDailyGoalsState();
+  if (goalKey === "flame") {
+    const eligible = dg.sessionsCount >= 1 || dg.correctCount >= 5;
+    if (dg.claimed.flame || !eligible) return false;
+    dg.claimed.flame = true;
+    awardCoinsGems(10, 0);
+    saveState();
+    sfx.win();
+    launchConfetti();
+    updateTopbar();
+    syncQuestsDot();
+    if (typeof World25D !== "undefined" && typeof World25D.refreshWorldState === "function") World25D.refreshWorldState();
+    if (currentScreen === "screen-defis") renderDefisScreen();
+    return true;
+  }
+  if (goalKey === "momentum") {
+    if (dg.claimed.momentum || dg.correctCount < 15) return false;
+    dg.claimed.momentum = true;
+    awardCoinsGems(20, 0);
+    addXp(15);
+    saveState();
+    sfx.win();
+    launchConfetti();
+    updateTopbar();
+    syncQuestsDot();
+    if (typeof World25D !== "undefined" && typeof World25D.refreshWorldState === "function") World25D.refreshWorldState();
+    if (currentScreen === "screen-defis") renderDefisScreen();
+    return true;
+  }
+  if (goalKey === "chest") {
+    if (dg.claimed.chest || dg.sessionsCount < 2) return false;
+    openTreasureChest(
+      "daily_chest",
+      "Tu as terminé 2 sessions aujourd'hui ! Clique sur le coffre du jour :",
+      30,
+      1,
+      null,
+      0
+    );
+    return true;
+  }
+  return false;
+}
+
+function claimStreakMilestone(days) {
+  const targetDays = Math.floor(Number(days) || 0);
+  const ms = STREAK_MILESTONES.find((m) => m.days === targetDays);
+  if (!ms) return false;
+  const sd = ensureStreakState();
+  if (sd.claimedMilestones[String(ms.days)]) return false;
+  if ((sd.count || 0) < ms.days) return false;
+
+  sd.claimedMilestones[String(ms.days)] = true;
+  saveState();
+  syncQuestsDot();
+
+  const extraFreezes = ms.freezes || 0;
+  const atFreezeCap = extraFreezes > 0 && (sd.freezes || 0) >= STREAK_FREEZE_MAX;
+  const desc = atFreezeCap
+    ? `Bravo pour ta série de ${ms.days} jours ! Tes Gels sont déjà au max (2/2) : tu gagnes +20 🪙 bonus !`
+    : `Bravo pour ta série de ${ms.days} jours d'affilée ! Clique sur le coffre :`;
+
+  openTreasureChest(
+    `🔥 Palier ${ms.days} jours atteint !`,
+    desc,
+    ms.coins || 0,
+    ms.gems || 0,
+    null,
+    extraFreezes
+  );
+  return true;
+}
+
+function buyStreakFreeze() {
+  const sd = ensureStreakState();
+  if ((sd.freezes || 0) >= STREAK_FREEZE_MAX) return false;
+  if ((state.coins || 0) < STREAK_FREEZE_COST) {
+    sfx.ko();
+    return false;
+  }
+  state.coins -= STREAK_FREEZE_COST;
+  sd.freezes = (sd.freezes || 0) + 1;
+  saveState();
+  sfx.win();
+  updateTopbar();
+  if (typeof World25D !== "undefined" && typeof World25D.refreshWorldState === "function") World25D.refreshWorldState();
+  if (currentScreen === "screen-defis") renderDefisScreen();
+  return true;
+}
+
+let pendingChestReward = { coins: 50, gems: 1, trophyObj: null, freezes: 0 };
 let chestOpened = false;
 
-function openTreasureChest(title, desc, coins = 50, gems = 1, trophyObj = null) {
+function openTreasureChest(title, desc, coins = 50, gems = 1, trophyObj = null, freezes = 0) {
   if (title === "daily") {
-    if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
-      state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
-    }
-    if (state.dailyQuest.claimed || (state.dailyQuest.progress || 0) < (state.dailyQuest.target || 10)) return;
-    state.dailyQuest.claimed = true;
+    const dg = ensureDailyGoalsState();
+    syncDailyQuestMirror();
+    if (state.dailyQuest.claimed || (state.dailyQuest.progress || 0) < (state.dailyQuest.target || 15)) return;
+    dg.claimed.chest = true;
+    syncDailyQuestMirror();
     addXp(25);
     saveState();
     title = "Quête du jour réussie ! 🎁";
     desc = "Tu as rempli ton objectif quotidien ! Clique sur le coffre :";
-    coins = 60;
+    coins = 30;
     gems = 1;
     trophyObj = null;
+    freezes = 0;
+  } else if (title === "daily_chest") {
+    const dg = ensureDailyGoalsState();
+    if (dg.claimed.chest || (dg.sessionsCount || 0) < 2) return;
+    dg.claimed.chest = true;
+    syncDailyQuestMirror();
+    addXp(25);
+    saveState();
+    title = "Coffre du jour débloqué ! 🎁";
+    desc = desc || "2 sessions terminées aujourd'hui ! Clique sur le coffre :";
+    coins = 30;
+    gems = 1;
+    trophyObj = null;
+    freezes = 0;
   } else if (title === "weekly") {
     const wk = currentWeekIso();
     if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) return;
@@ -579,8 +1026,9 @@ function openTreasureChest(title, desc, coins = 50, gems = 1, trophyObj = null) 
     coins = 90;
     gems = 2;
     trophyObj = null;
+    freezes = 0;
   }
-  pendingChestReward = { coins, gems, trophyObj };
+  pendingChestReward = { coins, gems, trophyObj, freezes: Math.max(0, Number(freezes) || 0) };
   chestOpened = false;
   document.getElementById("chest-title").textContent = title;
   document.getElementById("chest-desc").textContent = desc;
@@ -727,17 +1175,26 @@ let exerciseAutoAdvanceFn = null;
 let exerciseAutoAdvanceToken = 0;
 let exerciseAutoAdvanceAt = 0;
 
-function cancelExerciseAutoAdvance() {
+function cancelExerciseAutoAdvance(preserveFreshStreakToast = false) {
   exerciseAutoAdvanceToken++;
   if (exerciseAutoAdvanceTimer) {
     clearTimeout(exerciseAutoAdvanceTimer);
     exerciseAutoAdvanceTimer = null;
   }
   exerciseAutoAdvanceFn = null;
-  const toast = document.getElementById("exercise-ok-toast");
-  if (toast) {
-    toast.classList.add("hidden");
-    toast.textContent = "";
+  const keepStreak = Boolean(preserveFreshStreakToast && streakToastAt && (Date.now() - streakToastAt < 1200));
+  if (!keepStreak) {
+    const toast = document.getElementById("exercise-ok-toast");
+    if (toast) {
+      toast.classList.remove("is-streak-toast");
+      toast.classList.add("hidden");
+      toast.textContent = "";
+    }
+    if (streakToastTimer) {
+      clearTimeout(streakToastTimer);
+      streakToastTimer = null;
+    }
+    streakToastPending = null;
   }
   document.querySelectorAll(".is-flash-good").forEach((el) => el.classList.remove("is-flash-good"));
 }
@@ -745,27 +1202,37 @@ function cancelExerciseAutoAdvance() {
 function flushExerciseAutoAdvance() {
   const fn = exerciseAutoAdvanceFn;
   if (!fn) return;
-  cancelExerciseAutoAdvance();
+  cancelExerciseAutoAdvance(Boolean(streakToastAt && (Date.now() - streakToastAt < 1200)));
   fn();
 }
 
 function scheduleExerciseAutoAdvance(screenId, toastText, delayMs, advanceFn, cardEl = null) {
-  cancelExerciseAutoAdvance();
+  const freshStreak = streakToastPending && (Date.now() - streakToastPending.at < 1200)
+    ? streakToastPending.text
+    : null;
+  streakToastPending = null;
+  cancelExerciseAutoAdvance(Boolean(freshStreak));
   const tok = ++exerciseAutoAdvanceToken;
   exerciseAutoAdvanceAt = Date.now();
   const runOnce = () => {
     if (tok !== exerciseAutoAdvanceToken) return;
     if (screenId && currentScreen !== screenId) {
-      cancelExerciseAutoAdvance();
+      cancelExerciseAutoAdvance(false);
       return;
     }
-    cancelExerciseAutoAdvance();
+    cancelExerciseAutoAdvance(Boolean(streakToastAt && (Date.now() - streakToastAt < 1200)));
     if (typeof advanceFn === "function") advanceFn();
   };
   exerciseAutoAdvanceFn = runOnce;
   const toast = document.getElementById("exercise-ok-toast");
   if (toast) {
-    toast.textContent = toastText || "✅ Bravo ! · Suite →";
+    if (freshStreak) {
+      toast.textContent = freshStreak;
+      toast.classList.add("is-streak-toast");
+    } else {
+      toast.textContent = toastText || "✅ Bravo ! · Suite →";
+      toast.classList.remove("is-streak-toast");
+    }
     toast.classList.remove("hidden");
   }
   if (cardEl) {
@@ -782,7 +1249,14 @@ function updateTopLocationPill(inHouse, questsOpen) {
   let txt = "🌍 Planisphère";
 
   if (inHouse) {
-    txt = "🏡 Ma Maison";
+    const rm = state.house?.activeRoom || "salon";
+    const roomLabels = {
+      salon: "🏡 Salon",
+      chambre: "🏡 Chambre",
+      trophies: "🏡 Trophées",
+      jardin: "🏡 Jardin"
+    };
+    txt = roomLabels[rm] || "🏡 Ma Maison";
   } else if (currentScreen === "screen-defis" || questsOpen) {
     txt = "🎯 Défis";
   } else if (currentScreen === "screen-belt-map" || currentScreen === "screen-belt-play") {
@@ -859,7 +1333,7 @@ function syncMobileNavState() {
 }
 
 function showScreen(id) {
-  cancelExerciseAutoAdvance();
+  cancelExerciseAutoAdvance(Boolean(streakToastAt && (Date.now() - streakToastAt < 1200)));
   if (currentScreen !== id && typeof stopSpeech === "function") {
     stopSpeech();
   }
@@ -878,6 +1352,12 @@ function showScreen(id) {
 
   updateBackButtonLabel();
   syncMobileNavState();
+
+  if (id === "screen-dictation" || id === "screen-belt-play") {
+    if (typeof syncAzertyKeyboardForActiveScreen === "function") syncAzertyKeyboardForActiveScreen();
+  } else if (typeof hideAzertyKeyboard === "function") {
+    hideAzertyKeyboard();
+  }
 
   if (!isMap && el) el.scrollTop = 0;
 }
@@ -902,6 +1382,8 @@ function enterLandmark(id) {
     closeModal("modal-quests");
   }
   if (id === "house") {
+    const okToast = document.getElementById("exercise-ok-toast");
+    if (okToast) okToast.classList.add("hidden");
     if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
       World25D.setSceneMode("house");
     }
@@ -1030,6 +1512,11 @@ function checkBadges() {
   if (earnedBeltsTotal >= 10) award("belt-10");
   if (["homo-noire", "conj-noire", "gram-noire"].some((id) => state.beltsProgress?.[id]?.passed)) award("belt-black");
   if (Object.keys(state.ownedItems || {}).length >= 5) award("shop-fan");
+  const bestDays = Math.max(Number(state.streakDays?.best || 0), Number(state.streakDays?.count || 0));
+  if (bestDays >= 3) award("streak-3");
+  if (bestDays >= 7) award("streak-7");
+  if (bestDays >= 14) award("streak-14");
+  if (bestDays >= 30) award("streak-30");
   saveState();
 }
 
@@ -1131,6 +1618,21 @@ function updateTopbar() {
   if (topXpFill) topXpFill.style.width = `${lvlInfo.pct}%`;
   document.getElementById("top-coins").textContent = state.coins || 0;
   document.getElementById("top-gems").textContent = state.gems || 0;
+
+  const sd = ensureStreakState();
+  const today = todayIso();
+  const yesterday = offsetIsoDate(today, -1);
+  const isLitToday = Boolean(sd.history && sd.history[today] === "done");
+  const isFrozenYesterday = !isLitToday && Boolean(sd.history && sd.history[yesterday] === "frozen") && (sd.count || 0) > 0;
+  const topStreakDaysEl = document.getElementById("top-streak-days");
+  if (topStreakDaysEl) topStreakDaysEl.textContent = sd.count || 0;
+  const topStreakPill = document.getElementById("top-streak-pill");
+  if (topStreakPill) {
+    topStreakPill.classList.toggle("is-lit", isLitToday);
+    topStreakPill.classList.toggle("is-frozen", isFrozenYesterday);
+    topStreakPill.title = `Ma série quotidienne : ${sd.count || 0} jour(s) • Record : ${sd.best || 0} j • ❄️ ${sd.freezes || 0}/${STREAK_FREEZE_MAX}`;
+  }
+
   const topStreakEl = document.getElementById("top-streak");
   if (topStreakEl) topStreakEl.textContent = state.bestStreak || 0;
   document.getElementById("top-hero-name").textContent = state.heroName || "Exploratrice";
@@ -1167,11 +1669,24 @@ function openDefisScreen() {
     }
     if (typeof World25D.setPaused === "function") World25D.setPaused(true);
   }
+  reconcileStreakState();
   showScreen("screen-defis");
   renderDefisScreen();
 }
 
+function calcStreakMilestonePct(count) {
+  const c = Math.max(0, Number(count) || 0);
+  if (c <= 3) return Math.round((c / 3) * 25);
+  if (c <= 7) return Math.round(25 + ((c - 3) / 4) * 25);
+  if (c <= 14) return Math.round(50 + ((c - 7) / 7) * 25);
+  return Math.min(100, Math.round(75 + ((c - 14) / 16) * 25));
+}
+
 function renderDefisScreen() {
+  reconcileStreakState();
+  const dg = ensureDailyGoalsState();
+  const sd = ensureStreakState();
+  syncDailyQuestMirror();
   updateTopbar();
   checkBadges();
   syncQuestsDot();
@@ -1204,45 +1719,210 @@ function renderDefisScreen() {
     }
   }
 
-  if (!state.dailyQuest || state.dailyQuest.date !== todayIso()) {
-    state.dailyQuest = { date: todayIso(), target: 10, progress: 0, claimed: false };
+  const streakCard = document.getElementById("defis-streak-card");
+  if (streakCard) {
+    const today = todayIso();
+    const yesterday = offsetIsoDate(today, -1);
+    const curStreak = sd.count || 0;
+    const bestStreakDays = sd.best || 0;
+    const isLitToday = Boolean(sd.history && sd.history[today] === "done");
+    const isFrozenYesterday = !isLitToday && Boolean(sd.history && sd.history[yesterday] === "frozen") && curStreak > 0;
+    const weekDates = getCurrentWeekIsoDates();
+    const msPct = calcStreakMilestonePct(curStreak);
+    const freezeCount = sd.freezes || 0;
+    const canBuyFreeze = freezeCount < STREAK_FREEZE_MAX && (state.coins || 0) >= STREAK_FREEZE_COST;
+    const notice = sd.pendingFreezeNotice;
+
+    const noticeHtml = notice ? `
+      <div class="streak-freeze-notice">
+        <span>❄️ Ouf ! Ton Gel de série a protégé ta flamme de ${notice.count || curStreak} jour${(notice.count || curStreak) > 1 ? "s" : ""} !</span>
+        <button type="button" class="btn btn-soft btn-sm js-dismiss-freeze-notice" style="min-height:30px; padding:3px 9px;">✕</button>
+      </div>
+    ` : "";
+
+    const weekHtml = weekDates.map((d) => {
+      const st = sd.history ? sd.history[d.iso] : "";
+      const orbCls = st === "done"
+        ? "is-done"
+        : st === "frozen"
+          ? "is-frozen"
+          : d.isToday
+            ? "is-today"
+            : d.isFuture
+              ? "is-future"
+              : "is-missed";
+      const orbIcon = st === "done" ? "🔥" : st === "frozen" ? "❄️" : "•";
+      return `
+        <div class="streak-day-cell">
+          <span class="streak-day-lbl ${d.isToday ? "is-today" : ""}">${escHtml(d.shortLabel)}</span>
+          <div class="streak-day-orb ${orbCls}" title="${escHtml(d.iso)}">${orbIcon}</div>
+        </div>
+      `;
+    }).join("");
+
+    const milestonesHtml = STREAK_MILESTONES.map((m) => {
+      const claimed = Boolean(sd.claimedMilestones && sd.claimedMilestones[String(m.days)]);
+      const ready = !claimed && curStreak >= m.days;
+      const rewParts = [`+${m.coins} 🪙`];
+      if (m.gems) rewParts.push(`+${m.gems} 💎`);
+      if (m.freezes) rewParts.push(`+${m.freezes} ❄️`);
+      return `
+        <div class="streak-ms-tile ${claimed ? "is-done" : ready ? "is-claimable" : ""}">
+          <span class="streak-ms-days">🔥 ${m.days} j</span>
+          <span class="streak-ms-rew">${rewParts.join(" · ")}</span>
+          ${claimed
+            ? '<span class="state-pill is-done">✅ Reçu</span>'
+            : ready
+              ? `<button type="button" class="btn btn-warn btn-sm js-claim-streak-milestone" data-days="${m.days}" style="min-height:30px; padding:3px 9px;">🎁 Réclamer</button>`
+              : `<span class="subtle-note">🔒 ${Math.min(curStreak, m.days)}/${m.days} j</span>`}
+        </div>
+      `;
+    }).join("");
+
+    streakCard.innerHTML = `
+      <div class="defis-streak-top">
+        <div class="defis-streak-hero">
+          <div class="defis-streak-orb ${isLitToday ? "is-lit" : isFrozenYesterday ? "is-frozen" : ""}" aria-hidden="true">${isFrozenYesterday ? "❄️" : "🔥"}</div>
+          <div style="min-width:0;">
+            <h3 class="defis-streak-title">🔥 ${curStreak} jour${curStreak > 1 ? "s" : ""} de série</h3>
+            <div class="subtle-note">${isLitToday ? "Bravo, ta flamme brille aujourd'hui !" : "Termine 1 activité ou 5 bonnes réponses pour allumer ta flamme."}</div>
+          </div>
+        </div>
+        <div class="defis-streak-chips">
+          <span class="rank-chip streak-chip">🏆 Record : ${bestStreakDays} j</span>
+          ${isLitToday
+            ? '<span class="state-pill is-done">✅ Flamme du jour</span>'
+            : '<span class="state-pill is-progress">🎯 1 activité ou 5 réponses</span>'}
+        </div>
+      </div>
+
+      ${noticeHtml}
+
+      <div class="streak-week-strip" aria-label="Calendrier de la semaine">${weekHtml}</div>
+
+      <div class="streak-milestones-wrap">
+        <div class="streak-milestones-head">
+          <strong style="font-size:0.9rem; color:#9A3412;">🏅 Paliers de série (3 j · 7 j · 14 j · 30 j)</strong>
+          <span class="subtle-note">${curStreak} / 30 jours</span>
+        </div>
+        <div class="progress-bar" style="height:8px;"><div class="progress-fill" style="width:${msPct}%"></div></div>
+        <div class="streak-milestones-grid">${milestonesHtml}</div>
+      </div>
+
+      <div class="streak-freeze-row">
+        <div class="streak-freeze-info">
+          <strong style="font-size:0.92rem; color:#0369A1;">❄️ ${freezeCount} / ${STREAK_FREEZE_MAX} Gel${freezeCount > 1 ? "s" : ""} de série</strong>
+          <span class="subtle-note">Protège ta flamme automatiquement si tu manques une journée.</span>
+        </div>
+        ${freezeCount >= STREAK_FREEZE_MAX
+          ? '<span class="state-pill is-done">✅ Max (2/2)</span>'
+          : `<button type="button" class="btn btn-primary btn-sm js-buy-streak-freeze" ${canBuyFreeze ? "" : "disabled"}>❄️ Acheter (${STREAK_FREEZE_COST} 🪙)</button>`}
+      </div>
+    `;
+
+    const dismissBtn = streakCard.querySelector(".js-dismiss-freeze-notice");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        sfx.tap();
+        sd.pendingFreezeNotice = null;
+        saveState();
+        renderDefisScreen();
+      });
+    }
+    streakCard.querySelectorAll(".js-claim-streak-milestone").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        sfx.tap();
+        claimStreakMilestone(Number(btn.dataset.days));
+      });
+    });
+    const buyFreezeBtn = streakCard.querySelector(".js-buy-streak-freeze");
+    if (buyFreezeBtn) {
+      buyFreezeBtn.addEventListener("click", () => {
+        buyStreakFreeze();
+      });
+    }
   }
+
   const wk = currentWeekIso();
   if (!state.weeklyQuest || state.weeklyQuest.weekKey !== wk) {
     state.weeklyQuest = { weekKey: wk, target: 5, progress: 0, claimed: false };
   }
-  const dq = state.dailyQuest;
   const wq = state.weeklyQuest;
-  const dqTarget = Math.max(1, Number(dq.target || 10));
   const wqTarget = Math.max(1, Number(wq.target || 5));
-  const dqProg = Math.min(dqTarget, Number(dq.progress || 0));
   const wqProg = Math.min(wqTarget, Number(wq.progress || 0));
-  const dqPct = Math.round((dqProg / dqTarget) * 100);
   const wqPct = Math.round((wqProg / wqTarget) * 100);
-  const dqReady = !dq.claimed && dqProg >= dqTarget;
   const wqReady = !wq.claimed && wqProg >= wqTarget;
+
+  const flameDone = dg.sessionsCount >= 1 || dg.correctCount >= 5;
+  const flameReady = !dg.claimed.flame && flameDone;
+  const flamePct = flameDone ? 100 : Math.min(90, Math.round((dg.correctCount / 5) * 100));
+  const flameText = dg.claimed.flame
+    ? "Récompense récupérée ✅"
+    : flameDone
+      ? "Flamme allumée ! Réclame ta récompense 🔥"
+      : `${Math.min(5, dg.correctCount)} / 5 bonnes réponses (ou 1 session)`;
+
+  const momProg = Math.min(15, dg.correctCount);
+  const momPct = Math.round((momProg / 15) * 100);
+  const momReady = !dg.claimed.momentum && dg.correctCount >= 15;
+  const momText = dg.claimed.momentum ? "Super élan validé ✅" : `${momProg} / 15 bonnes réponses`;
+
+  const chestProg = Math.min(2, dg.sessionsCount);
+  const chestPct = Math.round((chestProg / 2) * 100);
+  const chestReady = !dg.claimed.chest && dg.sessionsCount >= 2;
+  const chestText = dg.claimed.chest ? "Coffre du jour récupéré ✅" : `${chestProg} / 2 sessions terminées`;
 
   const questsBox = document.getElementById("defis-quests-list");
   if (questsBox) {
     questsBox.innerHTML = `
-      <div class="daily-quest-box defis-quest-card ${dqReady ? "is-claimable" : ""}">
+      <div class="daily-quest-box defis-quest-card ${flameReady ? "is-claimable" : ""}">
         <div class="defis-quest-head">
           <div>
-            <strong style="font-size:0.98rem; color:#92400E;">⚡ Quête du jour</strong>
-            <div class="subtle-note">${dq.claimed ? "Coffre du jour récupéré ✅" : `${dqProg} / ${dqTarget} bonnes réponses`}</div>
+            <strong style="font-size:0.96rem; color:#9A3412;">🔥 Objectif 1 : Allumer la flamme</strong>
+            <div class="subtle-note">${flameText}</div>
+            <span class="defis-quest-reward">🎁 +10 🪙</span>
           </div>
-          ${dqReady
-            ? '<button type="button" class="btn btn-warn btn-sm js-defis-claim-daily">🎁 Ouvrir le coffre !</button>'
-            : (!dq.claimed ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
+          ${flameReady
+            ? '<button type="button" class="btn btn-warn btn-sm js-claim-daily-goal" data-goal="flame">🪙 Réclamer +10</button>'
+            : (!dg.claimed.flame ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
         </div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${dqPct}%"></div></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${flamePct}%"></div></div>
+      </div>
+
+      <div class="daily-quest-box defis-quest-card ${momReady ? "is-claimable" : ""}">
+        <div class="defis-quest-head">
+          <div>
+            <strong style="font-size:0.96rem; color:#92400E;">⚡ Objectif 2 : Super élan (15 réponses)</strong>
+            <div class="subtle-note">${momText}</div>
+            <span class="defis-quest-reward">🎁 +20 🪙 · +15 XP</span>
+          </div>
+          ${momReady
+            ? '<button type="button" class="btn btn-warn btn-sm js-claim-daily-goal" data-goal="momentum">⚡ Réclamer +20</button>'
+            : (!dg.claimed.momentum ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${momPct}%"></div></div>
+      </div>
+
+      <div class="daily-quest-box defis-quest-card ${chestReady ? "is-claimable" : ""}">
+        <div class="defis-quest-head">
+          <div>
+            <strong style="font-size:0.96rem; color:#92400E;">🎁 Objectif 3 : Coffre du jour (2 sessions)</strong>
+            <div class="subtle-note">${chestText}</div>
+            <span class="defis-quest-reward">🎁 +30 🪙 · +1 💎 · +25 XP</span>
+          </div>
+          ${chestReady
+            ? '<button type="button" class="btn btn-warn btn-sm js-claim-daily-goal" data-goal="chest">🎁 Ouvrir le coffre !</button>'
+            : (!dg.claimed.chest ? '<button type="button" class="btn btn-soft btn-sm js-defis-quest-go">Y aller →</button>' : '<span class="state-pill is-done">✅ Reçu</span>')}
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${chestPct}%"></div></div>
       </div>
 
       <div class="weekly-quest-box defis-quest-card ${wqReady ? "is-claimable" : ""}">
         <div class="defis-quest-head">
           <div>
-            <strong style="font-size:0.98rem; color:#0369A1;">🗓️ Défi de la semaine</strong>
+            <strong style="font-size:0.96rem; color:#0369A1;">🗓️ Défi de la semaine</strong>
             <div class="subtle-note">${wq.claimed ? "Grand coffre de la semaine ouvert ✅" : `${wqProg} / ${wqTarget} sessions terminées`}</div>
+            <span class="defis-quest-reward">🎁 +90 🪙 · +2 💎 · +50 XP</span>
           </div>
           ${wqReady
             ? '<button type="button" class="btn btn-warn btn-sm js-defis-claim-weekly">🎁 Ouvrir le coffre !</button>'
@@ -1251,13 +1931,12 @@ function renderDefisScreen() {
         <div class="progress-bar"><div class="progress-fill weekly-fill" style="width:${wqPct}%"></div></div>
       </div>
     `;
-    const claimDailyBtn = questsBox.querySelector(".js-defis-claim-daily");
-    if (claimDailyBtn) {
-      claimDailyBtn.addEventListener("click", () => {
+    questsBox.querySelectorAll(".js-claim-daily-goal").forEach((btn) => {
+      btn.addEventListener("click", () => {
         sfx.tap();
-        openTreasureChest("daily");
+        claimDailyGoal(btn.dataset.goal);
       });
-    }
+    });
     const claimWeeklyBtn = questsBox.querySelector(".js-defis-claim-weekly");
     if (claimWeeklyBtn) {
       claimWeeklyBtn.addEventListener("click", () => {
@@ -1566,6 +2245,7 @@ function finalizeLessonQuiz(les, quizItems) {
       updateTopbar();
       saveState();
       if (typeof renderWorldHudMeta === "function") renderWorldHudMeta();
+      syncQuestsDot();
       sfx.win();
       launchConfetti();
       if (typeof World25D !== "undefined" && typeof World25D.refreshWorldState === "function") {
@@ -1582,6 +2262,7 @@ function finalizeLessonQuiz(les, quizItems) {
     } else {
       saveState();
       if (typeof renderWorldHudMeta === "function") renderWorldHudMeta();
+      syncQuestsDot();
       sfx.ok();
       resultBox.className = "feedback-box good";
       resultBox.innerHTML = `
@@ -2619,6 +3300,11 @@ function renderDictationItem() {
   document.getElementById("dc-next").classList.add("hidden");
 
   activeInputEl = mainIn;
+  azertyTargetInputEl = mainIn;
+  configureSpellingInput(mainIn);
+  configureSpellingInput(femIn);
+  showAzertyKeyboard(mainIn, { label: "✍️ Clavier Azuria · Dictée", submitLabel: "✓ Valider" });
+
   const spoke = typeof speakWordObj === "function" ? speakWordObj(w) : false;
   const ttsNote = document.getElementById("dc-tts-note");
   if (!spoke) {
@@ -2627,7 +3313,383 @@ function renderDictationItem() {
       : "🔇 Synthèse vocale indisponible : utilise la définition et la phrase ci-dessous !";
     ttsNote.classList.remove("hidden");
   } else ttsNote.classList.add("hidden");
-  setTimeout(() => mainIn.focus(), 60);
+  setTimeout(() => {
+    try { mainIn.focus({ preventScroll: true }); } catch (e) { mainIn.focus(); }
+  }, 60);
+}
+
+const AZERTY_ACCENTS_LOWER = ["é", "è", "ê", "ë", "à", "â", "ç", "ù", "û", "ô", "î", "ï", "œ"];
+const AZERTY_ACCENTS_UPPER = ["É", "È", "Ê", "Ë", "À", "Â", "Ç", "Ù", "Û", "Ô", "Î", "Ï", "Œ"];
+const AZERTY_ROW1 = ["a", "z", "e", "r", "t", "y", "u", "i", "o", "p"];
+const AZERTY_ROW2 = ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m"];
+const AZERTY_ROW3 = ["w", "x", "c", "v", "b", "n", "'", "-"];
+
+let azertyPreferSystem = false;
+let azertyShiftActive = false;
+let azertyBuilt = false;
+let azertyTargetInputEl = null;
+let azertyCurrentOpts = {};
+let azertyBackDelayTimer = null;
+let azertyBackRepeatTimer = null;
+
+function isAzertyModeActive() {
+  if (azertyPreferSystem) return false;
+  const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+  const touchPts = (typeof navigator !== "undefined" && Number(navigator.maxTouchPoints || 0)) > 0;
+  return Boolean(coarse || touchPts || window.innerWidth <= 960);
+}
+
+function clearAzertyBackspaceTimers() {
+  if (azertyBackDelayTimer) {
+    clearTimeout(azertyBackDelayTimer);
+    azertyBackDelayTimer = null;
+  }
+  if (azertyBackRepeatTimer) {
+    clearInterval(azertyBackRepeatTimer);
+    azertyBackRepeatTimer = null;
+  }
+}
+
+function azertyGetActiveInput() {
+  const candidate = azertyTargetInputEl || activeInputEl;
+  if (candidate && !candidate.disabled && document.contains(candidate)) return candidate;
+  if (currentScreen === "screen-dictation") {
+    const retype = document.getElementById("dc-retype-input");
+    if (retype && !retype.disabled) return retype;
+    const mainIn = document.getElementById("dc-input-main");
+    if (mainIn && !mainIn.disabled) return mainIn;
+  }
+  if (currentScreen === "screen-belt-play") {
+    const conjIn = document.getElementById("bp-conj-input");
+    if (conjIn && !conjIn.disabled) return conjIn;
+  }
+  return null;
+}
+
+function configureSpellingInput(inputEl) {
+  if (!inputEl) return;
+  inputEl.setAttribute("autocomplete", "off");
+  inputEl.setAttribute("autocorrect", "off");
+  inputEl.setAttribute("autocapitalize", "none");
+  inputEl.setAttribute("spellcheck", "false");
+  inputEl.setAttribute("data-gramm", "false");
+  inputEl.setAttribute("inputmode", isAzertyModeActive() ? "none" : "text");
+  if (!inputEl.dataset.azBound) {
+    inputEl.dataset.azBound = "1";
+    inputEl.addEventListener("paste", (e) => {
+      e.preventDefault();
+    });
+    inputEl.addEventListener("drop", (e) => {
+      e.preventDefault();
+    });
+    inputEl.addEventListener("focus", (e) => {
+      activeInputEl = e.target;
+      azertyTargetInputEl = e.target;
+      if (isAzertyModeActive() && !e.target.disabled) {
+        showAzertyKeyboard(e.target, azertyCurrentOpts);
+      } else if (!isAzertyModeActive()) {
+        setTimeout(() => { try { e.target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {} }, 220);
+      }
+    });
+  }
+}
+
+function updateAzertyShiftKeys() {
+  const kbd = document.getElementById("azerty-kbd");
+  if (!kbd) return;
+  kbd.querySelectorAll("[data-az-char]").forEach((btn) => {
+    const ch = azertyShiftActive ? (btn.dataset.azUpper || btn.dataset.azLower) : btn.dataset.azLower;
+    if (ch) btn.textContent = ch;
+  });
+  const shiftBtn = kbd.querySelector('[data-az-act="shift"]');
+  if (shiftBtn) shiftBtn.classList.toggle("is-shifted", azertyShiftActive);
+}
+
+function azertyInsertText(text) {
+  const target = azertyGetActiveInput();
+  if (!target || target.disabled) return;
+  const start = target.selectionStart ?? target.value.length;
+  const end = target.selectionEnd ?? target.value.length;
+  target.value = target.value.slice(0, start) + text + target.value.slice(end);
+  const pos = start + text.length;
+  try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
+  try { target.setSelectionRange(pos, pos); } catch (err) {}
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function azertyBackspaceAtCursor() {
+  const target = azertyGetActiveInput();
+  if (!target || target.disabled) return;
+  const start = target.selectionStart ?? target.value.length;
+  const end = target.selectionEnd ?? target.value.length;
+  if (start === 0 && end === 0) return;
+  let nextPos = start;
+  if (end > start) {
+    target.value = target.value.slice(0, start) + target.value.slice(end);
+    nextPos = start;
+  } else {
+    const chars = Array.from(target.value.slice(0, start));
+    const removed = chars.pop() || "";
+    target.value = chars.join("") + target.value.slice(end);
+    nextPos = Math.max(0, start - removed.length);
+  }
+  try { target.focus({ preventScroll: true }); } catch (err) { target.focus(); }
+  try { target.setSelectionRange(nextPos, nextPos); } catch (err) {}
+  target.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function handleAzertySubmitAction() {
+  const target = azertyGetActiveInput();
+  if (currentScreen === "screen-dictation") {
+    const mainIn = document.getElementById("dc-input-main");
+    const femWrap = document.getElementById("dc-fem-wrap");
+    const femIn = document.getElementById("dc-input-fem");
+    if (!dcResolved && femWrap && !femWrap.classList.contains("hidden") && femIn && !femIn.disabled && !femIn.value.trim() && target === mainIn) {
+      activeInputEl = femIn;
+      azertyTargetInputEl = femIn;
+      sfx.tap();
+      try { femIn.focus({ preventScroll: true }); } catch (err) { femIn.focus(); }
+      return;
+    }
+  }
+  if (target && target.id === "dc-retype-input") {
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+    if (target.disabled && exerciseAutoAdvanceFn) {
+      flushExerciseAutoAdvance();
+    } else {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
+    }
+    return;
+  }
+  if (azertyCurrentOpts && typeof azertyCurrentOpts.onSubmit === "function") {
+    azertyCurrentOpts.onSubmit();
+    return;
+  }
+  const form = target
+    ? (target.form || target.closest("form"))
+    : (currentScreen === "screen-dictation" ? document.getElementById("dc-form") : document.querySelector("#bp-stage form"));
+  if (form) {
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+  }
+}
+
+function createAzertyCharButton(lowerCh, upperCh, extraClass = "") {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `azerty-key${extraClass ? " " + extraClass : ""}`;
+  btn.dataset.azChar = "1";
+  btn.dataset.azLower = lowerCh;
+  btn.dataset.azUpper = upperCh || lowerCh;
+  btn.textContent = lowerCh;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    const out = azertyShiftActive ? btn.dataset.azUpper : btn.dataset.azLower;
+    sfx.tap();
+    azertyInsertText(out);
+    if (azertyShiftActive && btn.dataset.azUpper !== btn.dataset.azLower) {
+      azertyShiftActive = false;
+      updateAzertyShiftKeys();
+    }
+  });
+  btn.addEventListener("click", (e) => e.preventDefault());
+  return btn;
+}
+
+function ensureAzertyKeyboardBuilt() {
+  if (azertyBuilt) return;
+  const kbd = document.getElementById("azerty-kbd");
+  if (!kbd) return;
+  azertyBuilt = true;
+
+  const accRow = kbd.querySelector('[data-az-row="accents"]');
+  const r1 = kbd.querySelector('[data-az-row="row1"]');
+  const r2 = kbd.querySelector('[data-az-row="row2"]');
+  const r3 = kbd.querySelector('[data-az-row="row3"]');
+
+  if (accRow) {
+    AZERTY_ACCENTS_LOWER.forEach((ch, idx) => {
+      accRow.appendChild(createAzertyCharButton(ch, AZERTY_ACCENTS_UPPER[idx], "azerty-key-accent"));
+    });
+  }
+  if (r1) {
+    AZERTY_ROW1.forEach((ch) => r1.appendChild(createAzertyCharButton(ch, ch.toUpperCase())));
+  }
+  if (r2) {
+    AZERTY_ROW2.forEach((ch) => r2.appendChild(createAzertyCharButton(ch, ch.toUpperCase())));
+  }
+  if (r3) {
+    const shiftBtn = document.createElement("button");
+    shiftBtn.type = "button";
+    shiftBtn.className = "azerty-key azerty-key-fn";
+    shiftBtn.dataset.azAct = "shift";
+    shiftBtn.setAttribute("aria-label", "Majuscule");
+    shiftBtn.textContent = "⇧";
+    shiftBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sfx.tap();
+      azertyShiftActive = !azertyShiftActive;
+      updateAzertyShiftKeys();
+    });
+    shiftBtn.addEventListener("click", (e) => e.preventDefault());
+    r3.appendChild(shiftBtn);
+
+    AZERTY_ROW3.forEach((ch) => {
+      const up = /[a-z]/.test(ch) ? ch.toUpperCase() : ch;
+      r3.appendChild(createAzertyCharButton(ch, up));
+    });
+
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "azerty-key azerty-key-fn";
+    backBtn.dataset.azAct = "backspace";
+    backBtn.setAttribute("aria-label", "Effacer");
+    backBtn.textContent = "⌫";
+    backBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      clearAzertyBackspaceTimers();
+      sfx.tap();
+      azertyBackspaceAtCursor();
+      azertyBackDelayTimer = setTimeout(() => {
+        azertyBackRepeatTimer = setInterval(() => {
+          azertyBackspaceAtCursor();
+        }, 65);
+      }, 380);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((evtName) => {
+      backBtn.addEventListener(evtName, clearAzertyBackspaceTimers);
+    });
+    backBtn.addEventListener("click", (e) => e.preventDefault());
+    r3.appendChild(backBtn);
+  }
+
+  const spaceBtn = kbd.querySelector('[data-az-act="space"]');
+  if (spaceBtn) {
+    spaceBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      sfx.tap();
+      azertyInsertText(" ");
+    });
+    spaceBtn.addEventListener("click", (e) => e.preventDefault());
+  }
+
+  const submitBtn = document.getElementById("azerty-kbd-submit");
+  if (submitBtn) {
+    submitBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      handleAzertySubmitAction();
+    });
+    submitBtn.addEventListener("click", (e) => e.preventDefault());
+  }
+
+  const sysBtn = document.getElementById("azerty-sys-toggle");
+  if (sysBtn) {
+    sysBtn.addEventListener("click", () => {
+      sfx.tap();
+      azertyPreferSystem = true;
+      const t = azertyGetActiveInput();
+      document.querySelectorAll("#dc-input-main, #dc-input-fem, #dc-retype-input, #bp-conj-input").forEach((el) => {
+        configureSpellingInput(el);
+      });
+      hideAzertyKeyboard();
+      const restoreBtn = document.getElementById("azerty-restore-btn");
+      if (restoreBtn && t && !t.disabled) restoreBtn.classList.remove("hidden");
+      if (t && !t.disabled) {
+        try { t.focus(); } catch (err) {}
+      }
+    });
+  }
+
+  const restoreBtn = document.getElementById("azerty-restore-btn");
+  if (restoreBtn) {
+    restoreBtn.addEventListener("click", () => {
+      sfx.tap();
+      azertyPreferSystem = false;
+      restoreBtn.classList.add("hidden");
+      syncAzertyKeyboardForActiveScreen();
+      const t = azertyGetActiveInput();
+      if (t && !t.disabled) {
+        try { t.focus({ preventScroll: true }); } catch (err) { t.focus(); }
+      }
+    });
+  }
+}
+
+function showAzertyKeyboard(inputEl, opts = {}) {
+  ensureAzertyKeyboardBuilt();
+  azertyCurrentOpts = opts || {};
+  if (inputEl) {
+    activeInputEl = inputEl;
+    azertyTargetInputEl = inputEl;
+    configureSpellingInput(inputEl);
+  }
+  const kbd = document.getElementById("azerty-kbd");
+  const restoreBtn = document.getElementById("azerty-restore-btn");
+  const isActiveInput = Boolean(inputEl && !inputEl.disabled);
+  if (!isAzertyModeActive() || !isActiveInput) {
+    if (kbd) kbd.classList.add("hidden");
+    document.body.classList.remove("has-azerty-kbd");
+    if (restoreBtn) restoreBtn.classList.toggle("hidden", !(azertyPreferSystem && isActiveInput));
+    return false;
+  }
+
+  const lblEl = document.getElementById("azerty-kbd-label");
+  if (lblEl) lblEl.textContent = azertyCurrentOpts.label || "✍️ Clavier Azuria";
+  const subEl = document.getElementById("azerty-kbd-submit");
+  if (subEl) subEl.textContent = azertyCurrentOpts.submitLabel || "✓ Valider";
+  azertyShiftActive = false;
+  updateAzertyShiftKeys();
+  if (kbd) kbd.classList.remove("hidden");
+  document.body.classList.add("has-azerty-kbd");
+  if (restoreBtn) restoreBtn.classList.add("hidden");
+  return true;
+}
+
+function hideAzertyKeyboard() {
+  clearAzertyBackspaceTimers();
+  azertyShiftActive = false;
+  const kbd = document.getElementById("azerty-kbd");
+  if (kbd) kbd.classList.add("hidden");
+  document.body.classList.remove("has-azerty-kbd");
+  const restoreBtn = document.getElementById("azerty-restore-btn");
+  if (restoreBtn) restoreBtn.classList.add("hidden");
+}
+
+function syncAzertyKeyboardForActiveScreen() {
+  if (currentScreen === "screen-dictation") {
+    const retypeIn = document.getElementById("dc-retype-input");
+    if (retypeIn && !retypeIn.disabled) {
+      configureSpellingInput(retypeIn);
+      showAzertyKeyboard(retypeIn, { label: "✍️ Recopie le mot juste", submitLabel: "✓ Valider" });
+      return;
+    }
+    if (!dcResolved) {
+      const mainIn = document.getElementById("dc-input-main");
+      const femIn = document.getElementById("dc-input-fem");
+      const femWrap = document.getElementById("dc-fem-wrap");
+      const preferFem = activeInputEl === femIn && femWrap && !femWrap.classList.contains("hidden") && femIn && !femIn.disabled;
+      const target = preferFem ? femIn : mainIn;
+      if (mainIn) configureSpellingInput(mainIn);
+      if (femIn) configureSpellingInput(femIn);
+      if (target && !target.disabled) {
+        showAzertyKeyboard(target, { label: "✍️ Clavier Azuria · Dictée", submitLabel: "✓ Valider" });
+        return;
+      }
+    }
+    hideAzertyKeyboard();
+    return;
+  }
+  if (currentScreen === "screen-belt-play") {
+    const conjIn = document.getElementById("bp-conj-input");
+    if (conjIn && !conjIn.disabled) {
+      configureSpellingInput(conjIn);
+      showAzertyKeyboard(conjIn, { label: "✍️ Clavier Azuria · Conjugaison", submitLabel: "✓ Valider" });
+      return;
+    }
+    hideAzertyKeyboard();
+    return;
+  }
+  hideAzertyKeyboard();
 }
 
 function stripAccidentalDet(raw, det) {
@@ -2641,14 +3703,7 @@ function stripAccidentalDet(raw, det) {
 }
 
 function insertCharAtCursor(ch) {
-  const target = activeInputEl && !activeInputEl.disabled ? activeInputEl : document.getElementById("dc-input-main");
-  if (!target || target.disabled) return;
-  const start = target.selectionStart ?? target.value.length;
-  const end = target.selectionEnd ?? target.value.length;
-  target.value = target.value.slice(0, start) + ch + target.value.slice(end);
-  const pos = start + ch.length;
-  target.focus();
-  target.setSelectionRange(pos, pos);
+  azertyInsertText(ch);
 }
 
 function checkDictationAnswer(e) {
@@ -2687,6 +3742,7 @@ function checkDictationAnswer(e) {
   document.getElementById("dc-hint-btn").disabled = true;
 
   if (allOk) {
+    hideAzertyKeyboard();
     mainIn.className = "dict-input state-good";
     if (w.fem) femIn.className = "dict-input state-good";
     let coinsEarned = 0;
@@ -2789,14 +3845,14 @@ function checkDictationAnswer(e) {
     }
     const retypeIn = document.getElementById("dc-retype-input");
     activeInputEl = retypeIn;
-    retypeIn.addEventListener("focus", () => {
-      setTimeout(() => { try { retypeIn.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {} }, 220);
-    });
-    retypeIn.addEventListener("input", () => {
+    azertyTargetInputEl = retypeIn;
+    configureSpellingInput(retypeIn);
+    const checkRetypeMatch = () => {
       const v = stripAccidentalDet(retypeIn.value, w.det);
       if (v === normalizeSpaces(expectedCopy) || (expectedCopy === w.word && Array.isArray(w.alt) && w.alt.includes(v))) {
         retypeIn.className = "dict-input state-good";
         retypeIn.disabled = true;
+        hideAzertyKeyboard();
         sfx.ok();
         scheduleExerciseAutoAdvance(
           "screen-dictation",
@@ -2808,8 +3864,24 @@ function checkDictationAnswer(e) {
           },
           document.querySelector("#screen-dictation .card")
         );
+        return true;
+      }
+      return false;
+    };
+    retypeIn.addEventListener("input", () => {
+      retypeIn.classList.remove("state-warn");
+      checkRetypeMatch();
+    });
+    retypeIn.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (!checkRetypeMatch()) {
+          retypeIn.classList.add("state-warn");
+          sfx.ko();
+        }
       }
     });
+    showAzertyKeyboard(retypeIn, { label: "✍️ Recopie le mot juste", submitLabel: "✓ Valider" });
     showDictationNext();
     dcRecap.push({ wordObj: w, ok: false, note: `Écrit : ${valMain}${w.fem ? " / " + valFem : ""} → ${w.word}${w.fem ? " / " + w.fem : ""}` });
   }
@@ -2831,6 +3903,7 @@ function showDictationNext() {
 let lastMode = "quiz", lastRecap = [];
 
 function finishSession(mode, score, total, maxCombo, recap) {
+  hideAzertyKeyboard();
   lastMode = mode; lastRecap = recap;
   const pct = total ? Math.round((score / total) * 100) : 0;
   let listMasteredNow = false;
@@ -2948,16 +4021,25 @@ function initApp() {
     bar.appendChild(btn);
   });
 
-  document.getElementById("dc-input-main").addEventListener("focus", (e) => {
-    activeInputEl = e.target;
-    setTimeout(() => { try { e.target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {} }, 220);
-  });
-  document.getElementById("dc-input-fem").addEventListener("focus", (e) => {
-    activeInputEl = e.target;
-    setTimeout(() => { try { e.target.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {} }, 220);
+  ensureAzertyKeyboardBuilt();
+  configureSpellingInput(document.getElementById("dc-input-main"));
+  configureSpellingInput(document.getElementById("dc-input-fem"));
+  window.addEventListener("blur", clearAzertyBackspaceTimers);
+  window.addEventListener("resize", () => {
+    if (currentScreen === "screen-dictation" || currentScreen === "screen-belt-play") {
+      syncAzertyKeyboardForActiveScreen();
+    }
   });
 
   // Navigation, Topbar & World 2.5D HUD
+  reconcileStreakState();
+  const topStreakPill = document.getElementById("top-streak-pill");
+  if (topStreakPill) {
+    topStreakPill.addEventListener("click", () => {
+      sfx.tap();
+      openDefisScreen();
+    });
+  }
   document.getElementById("btn-back").addEventListener("click", () => { sfx.tap(); handleBack(); });
   document.getElementById("btn-topbar-avatar").addEventListener("click", () => {
     sfx.tap(); enterLandmark("avatar");
@@ -3163,6 +4245,25 @@ function initApp() {
     if (chestOpened) return;
     chestOpened = true;
     awardCoinsGems(pendingChestReward.coins, pendingChestReward.gems);
+    let grantedFreezes = 0;
+    let freezeBonusCoins = 0;
+    const chestFreezes = Math.max(0, Number(pendingChestReward.freezes || 0));
+    if (chestFreezes > 0) {
+      const sd = ensureStreakState();
+      for (let i = 0; i < chestFreezes; i++) {
+        if ((sd.freezes || 0) < STREAK_FREEZE_MAX) {
+          sd.freezes = (sd.freezes || 0) + 1;
+          grantedFreezes++;
+        } else {
+          freezeBonusCoins += 20;
+        }
+      }
+      if (freezeBonusCoins > 0) {
+        awardCoinsGems(freezeBonusCoins, 0);
+      } else {
+        saveState();
+      }
+    }
     document.getElementById("btn-open-chest").textContent = "✨";
     document.getElementById("btn-open-chest").disabled = true;
     const rew = document.getElementById("chest-rewards");
@@ -3170,6 +4271,8 @@ function initApp() {
     const rewParts = [];
     if (pendingChestReward.coins) rewParts.push(`+${pendingChestReward.coins} 🪙`);
     if (pendingChestReward.gems) rewParts.push(`+${pendingChestReward.gems} 💎`);
+    if (grantedFreezes > 0) rewParts.push(`+${grantedFreezes} ❄️ Gel de série`);
+    if (freezeBonusCoins > 0) rewParts.push(`+${freezeBonusCoins} 🪙 (Gels max 2/2)`);
     const tObj = pendingChestReward.trophyObj;
     const trophyHtml = tObj ? `
       <div class="chest-trophy-card">
@@ -3242,9 +4345,6 @@ function initApp() {
   document.getElementById("fc-speak").addEventListener("click", () => {
     if (typeof speakWordObj === "function") speakWordObj(learnWords[learnIdx], false);
   });
-  document.getElementById("fc-speak-slow").addEventListener("click", () => {
-    if (typeof speakWordObj === "function") speakWordObj(learnWords[learnIdx], true);
-  });
   document.getElementById("fc-speak-tip").addEventListener("click", () => {
     const w = learnWords[learnIdx];
     if (typeof speakWordTip === "function") speakWordTip(w, false);
@@ -3310,7 +4410,11 @@ function initApp() {
   if (okToastBtn) {
     okToastBtn.addEventListener("click", () => {
       sfx.tap();
-      flushExerciseAutoAdvance();
+      if (exerciseAutoAdvanceFn) {
+        flushExerciseAutoAdvance();
+      } else {
+        clearStreakCelebrationToast();
+      }
     });
   }
   document.addEventListener("keydown", (e) => {
@@ -3330,7 +4434,6 @@ function initApp() {
 
   // Scramble
   document.getElementById("sc-speak").addEventListener("click", () => speakWordObj(scItems[scIdx]?.wordObj, false));
-  document.getElementById("sc-speak-slow").addEventListener("click", () => speakWordObj(scItems[scIdx]?.wordObj, true));
   document.getElementById("sc-backspace").addEventListener("click", () => {
     if (scDoneCurrent) return;
     for (let i = scSlots.length - 1; i >= 0; i--) {
@@ -3372,7 +4475,6 @@ function initApp() {
 
   // Dictation
   document.getElementById("dc-speak").addEventListener("click", () => speakWordObj(dcItems[dcIdx], false));
-  document.getElementById("dc-speak-slow").addEventListener("click", () => speakWordObj(dcItems[dcIdx], true));
   document.getElementById("dc-hint-btn").addEventListener("click", () => {
     if (dcResolved) return;
     const w = dcItems[dcIdx]; dcHintLevel++; sfx.tap();
@@ -3447,7 +4549,7 @@ function initApp() {
   const getCurrentAppVersion = () => (
     typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
       ? APP_VERSION.trim()
-      : "1.0.7"
+      : "1.0.8"
   );
   const compareVersions = (a, b) => {
     const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -3573,6 +4675,7 @@ function initApp() {
       try {
         const imported = JSON.parse(String(reader.result));
         state = normalizeLoadedState(imported);
+        reconcileStreakState();
         saveState(); renderQuestMap(); populateVoiceSelector();
         if (typeof renderHouseScreen === "function" && typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house") {
           renderHouseScreen();

@@ -37,6 +37,7 @@
       </div>
 
       <div class="topbar-right">
+        <button id="top-streak-pill" type="button" class="stat-pill streak-pill" title="Ma série quotidienne">🔥 <span id="top-streak-days">0</span></button>
         <div class="stat-pill coins" title="Pièces d'or">🪙 <span id="top-coins">25</span></div>
         <div class="stat-pill gems" title="Gemmes magiques">💎 <span id="top-gems">0</span></div>
         <button id="btn-hud-quests" type="button" class="hud-pill-btn quest-btn" title="Mon Parcours, Quêtes &amp; Ceintures">
@@ -126,9 +127,9 @@
         <div id="house-layout-body" class="house-layout-body">
           <div id="house-25d-stage" class="house-25d-stage"></div>
 
-          <!-- Floating minimalist overlay HUD (top-left back, top-center room switcher) -->
+          <!-- Floating minimalist overlay HUD (top-center room switcher) -->
           <div class="house-float-top">
-            <button id="btn-house-exit" type="button" class="house-glass-btn">← Carte</button>
+            <button id="btn-house-exit" type="button" class="house-glass-btn hidden">← Carte</button>
             <div class="house-room-pill">
               <div id="house-room-tabs" class="house-room-tabs"></div>
               <span id="house-stats-pill" class="house-stats-mini">🛋️ 0 • 🏆 0</span>
@@ -142,17 +143,24 @@
             🛠️ <span>Décorer</span>
           </button>
 
-          <!-- Collapsible bottom-sheet decoration drawer (~40% height on open) -->
-          <div id="house-editor-drawer" class="house-editor-drawer hidden">
-            <div class="house-drawer-head">
-              <div id="house-cat-tabs" class="chips-row"></div>
-              <div class="chips-row house-drawer-actions">
-                <span id="house-drawer-wallet" class="house-wallet-chip">🪙 0 · 💎 0</span>
-                <button id="house-slot-filter-chip" type="button" class="chip-btn warn-chip hidden"></button>
-                <button id="btn-house-rotate" type="button" class="btn btn-soft btn-sm" title="Retourner le meuble">🔄</button>
+          <!-- GPU translate3d bottom-sheet decoration drawer -->
+          <div id="house-editor-drawer" class="house-editor-drawer hidden" data-snap="mid">
+            <div id="house-drawer-handle" class="house-drawer-handle">
+              <div id="house-drawer-summary" class="house-drawer-summary">🛠️ Décorer</div>
+              <div class="house-drawer-top-btns">
+                <button id="house-drawer-snap-btn" type="button" class="atlas-sheet-snap-btn">⇕ Agrandir</button>
                 <button id="btn-house-done" type="button" class="btn btn-good btn-sm">✓ Terminer</button>
               </div>
             </div>
+            <div class="house-drawer-head">
+              <div id="house-cat-tabs" class="chips-row"></div>
+              <div class="chips-row house-drawer-actions">
+                <span id="house-drawer-wallet" class="house-wallet-chip hidden">🪙 0 · 💎 0</span>
+                <button id="house-slot-filter-chip" type="button" class="chip-btn warn-chip hidden"></button>
+                <button id="btn-house-rotate" type="button" class="btn btn-soft btn-sm hidden" title="Retourner le meuble">🔄</button>
+              </div>
+            </div>
+            <div id="house-slot-context" class="house-slot-context hidden"></div>
             <div id="house-shop-grid" class="house-shop-grid"></div>
           </div>
         </div>
@@ -531,7 +539,6 @@
           <div id="fc-word-box" class="word-showcase"></div>
           <div class="chips-row" style="justify-content:center;">
             <button id="fc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
-            <button id="fc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢 Lentement</button>
             <button id="fc-speak-tip" type="button" class="btn btn-soft btn-sm">💡 Écouter l'astuce</button>
             <button id="fc-voice-toggle" type="button" class="btn btn-soft btn-sm">🔊 Voix auto</button>
             <button id="fc-photo-btn" type="button" class="btn btn-warn btn-sm">🙈 Photo mentale</button>
@@ -614,7 +621,6 @@
             <div id="sc-badges" class="meta-badges"></div>
             <div class="chips-row">
               <button id="sc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
-              <button id="sc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢</button>
             </div>
           </div>
           <div id="sc-clue" class="clue-box"></div>
@@ -654,7 +660,6 @@
             <div id="dc-badges" class="meta-badges"></div>
             <div class="chips-row">
               <button id="dc-speak" type="button" class="btn btn-primary btn-sm">🔊 Réécouter</button>
-              <button id="dc-speak-slow" type="button" class="btn btn-soft btn-sm">🐢 Lentement</button>
             </div>
           </div>
           <div id="dc-tts-note" class="subtle-note hidden"></div>
@@ -813,6 +818,8 @@
 
         <div id="defis-coach-card" class="card defis-coach-card"></div>
 
+        <div id="defis-streak-card" class="card defis-streak-card"></div>
+
         <div class="card" style="display:flex; flex-direction:column; gap:12px;">
           <h3 style="margin:0; font-size:1.08rem; font-weight:900;">⚡ Quêtes &amp; Coffres au trésor</h3>
           <div id="defis-quests-list" class="quests-grid"></div>
@@ -853,6 +860,25 @@
         <span class="mbn-lbl">Maison</span>
       </button>
     </nav>
+
+    <button id="azerty-restore-btn" type="button" class="azerty-restore-btn hidden">⌨️ Clavier Azuria</button>
+
+    <div id="azerty-kbd" class="azerty-kbd hidden" role="group" aria-label="Clavier français Azuria">
+      <div class="azerty-kbd-top">
+        <span id="azerty-kbd-label" class="azerty-kbd-label">✍️ Clavier Azuria</span>
+        <button id="azerty-sys-toggle" type="button" class="azerty-sys-btn">⌨️ Clavier système</button>
+      </div>
+      <div class="azerty-kbd-rows">
+        <div class="azerty-row azerty-row-accents" data-az-row="accents"></div>
+        <div class="azerty-row azerty-row-main" data-az-row="row1"></div>
+        <div class="azerty-row azerty-row-main" data-az-row="row2"></div>
+        <div class="azerty-row azerty-row-row3" data-az-row="row3"></div>
+        <div class="azerty-row azerty-row-bottom" data-az-row="bottom">
+          <button type="button" class="azerty-key azerty-key-space" data-az-act="space">Espace</button>
+          <button id="azerty-kbd-submit" type="button" class="azerty-key azerty-key-submit" data-az-act="submit">✓ Valider</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- MODAL: COMPASS FAST TRAVEL -->
@@ -1138,7 +1164,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.7</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.8</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>

@@ -1017,6 +1017,7 @@ function startBeltSession(mode) {
 function renderBeltQuestion() {
   if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
   if (typeof stopSpeech === "function") stopSpeech();
+  if (typeof hideAzertyKeyboard === "function") hideAzertyKeyboard();
   bpAnswered = false;
   bpSelectedChunks = new Set();
   const q = bpQuestions[bpIdx];
@@ -1146,7 +1147,7 @@ function renderBeltQuestion() {
       form.appendChild(input);
 
       const bar = document.createElement("div");
-      bar.className = "accent-bar";
+      bar.className = "accent-bar bp-conj-accent-bar";
       ACCENTS.forEach((ch) => {
         const k = document.createElement("button");
         k.type = "button";
@@ -1160,6 +1161,7 @@ function renderBeltQuestion() {
           input.value = input.value.slice(0, st) + ch + input.value.slice(en);
           input.focus();
           input.setSelectionRange(st + ch.length, st + ch.length);
+          input.dispatchEvent(new Event("input", { bubbles: true }));
         });
         k.addEventListener("click", (e) => e.preventDefault());
         bar.appendChild(k);
@@ -1168,7 +1170,7 @@ function renderBeltQuestion() {
 
       const submitBtn = document.createElement("button");
       submitBtn.type = "submit";
-      submitBtn.className = "btn btn-primary";
+      submitBtn.className = "btn btn-primary bp-conj-submit";
       submitBtn.textContent = "✅ Vérifier le verbe";
       form.appendChild(submitBtn);
 
@@ -1197,7 +1199,13 @@ function renderBeltQuestion() {
         resolveBeltQuestion(ok, q.before + q.answer + q.after, val, q.tip, q._isCurrentBelt, diffHtml);
       });
       stage.appendChild(form);
-      setTimeout(() => input.focus(), 50);
+      if (typeof configureSpellingInput === "function") configureSpellingInput(input);
+      if (typeof showAzertyKeyboard === "function") {
+        showAzertyKeyboard(input, { label: "✍️ Clavier Azuria · Conjugaison", submitLabel: "✓ Valider" });
+      }
+      setTimeout(() => {
+        try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
+      }, 50);
     }
   } else {
     // Grammaire
@@ -1297,6 +1305,7 @@ function renderBeltQuestion() {
 function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, extraHtml = "", opts = {}) {
   if (bpAnswered) return;
   bpAnswered = true;
+  if (typeof hideAzertyKeyboard === "function") hideAzertyKeyboard();
   const q = bpQuestions[bpIdx];
   const srcType = getExerciseSourceType(q);
   const earnedCoins = activeBeltMode === "pass" ? 3 : 2;
@@ -1435,6 +1444,7 @@ function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, ext
 function finishBeltSession() {
   if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
   if (typeof stopSpeech === "function") stopSpeech();
+  if (typeof hideAzertyKeyboard === "function") hideAzertyKeyboard();
 
   document.getElementById("bp-play-card").classList.add("hidden");
   const resCard = document.getElementById("bp-results-card");
