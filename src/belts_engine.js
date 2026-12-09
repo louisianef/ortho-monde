@@ -140,6 +140,8 @@ function ensureBeltProgress(beltId) {
       manualUnlocked: false,
       perfectCards: 0,
       completedCardNums: [],
+      seenKeys: [],
+      missedKeys: [],
       trained: false,
       trainedPassed: false,
       trainBestPct: 0,
@@ -156,6 +158,8 @@ function ensureBeltProgress(beltId) {
   const raw = beltId ? state.beltsProgress[beltId] : null;
   const bp = (raw && typeof raw === "object") ? raw : {};
   if (!Array.isArray(bp.completedCardNums)) bp.completedCardNums = [];
+  bp.seenKeys = Array.isArray(bp.seenKeys) ? Array.from(new Set(bp.seenKeys.map(String))) : [];
+  bp.missedKeys = Array.isArray(bp.missedKeys) ? Array.from(new Set(bp.missedKeys.map(String))) : [];
   bp.perfectCards = Math.max(0, Number(bp.perfectCards || 0) || 0);
   bp.trained = Boolean(bp.trained);
   bp.trainedPassed = Boolean(bp.trainedPassed);
@@ -191,10 +195,159 @@ function getExerciseSourceType(ex) {
   return "generated";
 }
 
-function pickPrioritizedCharivari(pool, count) {
+function _beltNormKeyPart(val) {
+  return String(val || "").replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function getBeltExerciseKey(disc, beltId, ex) {
+  if (!ex) return "";
+  const bid = String(beltId || ex._beltId || "");
+  if (disc === "homophones") {
+    return `${bid}|h|${_beltNormKeyPart(ex.before)}|${_beltNormKeyPart(ex.answer)}|${_beltNormKeyPart(ex.after)}`;
+  }
+  if (disc === "conjugaison") {
+    return `${bid}|c|${_beltNormKeyPart(ex.infinitive)}|${_beltNormKeyPart(ex.tense)}|${_beltNormKeyPart(ex.before)}|${_beltNormKeyPart(ex.answer)}|${_beltNormKeyPart(ex.after)}`;
+  }
+  if (ex.kind === "pick") {
+    const toks = Array.isArray(ex.tokens) ? ex.tokens.map(_beltNormKeyPart).join(" ") : "";
+    const idx = Array.isArray(ex.answerIndices) ? ex.answerIndices.join(",") : "";
+    return `${bid}|gp|${toks}|${idx}`;
+  }
+  return `${bid}|gc|${_beltNormKeyPart(ex.sentenceBefore)}|${_beltNormKeyPart(ex.highlight)}|${_beltNormKeyPart(ex.answer)}`;
+}
+
+function _prioritizeBeltPool(pool) {
   const charivari = shuffleArr((pool || []).filter((e) => getExerciseSourceType(e) === "charivari"));
   const generated = shuffleArr((pool || []).filter((e) => getExerciseSourceType(e) !== "charivari"));
-  return charivari.concat(generated).slice(0, count);
+  return charivari.concat(generated);
+}
+
+function pickPrioritizedCharivari(pool, count) {
+  return _prioritizeBeltPool(pool).slice(0, count);
+}
+
+function pickSmartExamQuestions(disc, beltObj, targetCount, isCurrentBelt, maxReplay = 4) {
+  if (!beltObj || targetCount <= 0) return [];
+  const bid = beltObj.id;
+  const bp = ensureBeltProgress(bid);
+  const seenSet = new Set(bp.seenKeys || []);
+  const missedSet = new Set(bp.missedKeys || []);
+
+  const trainPool = Array.isArray(beltObj.exercises) ? beltObj.exercises : [];
+  const examPool = Array.isArray(beltObj.examExercises) ? beltObj.examExercises : [];
+
+  const tag = (ex, extra = null) => Object.assign({}, ex, {
+    _isCurrentBelt: isCurrentBelt,
+    _beltId: bid,
+    _exKey: getBeltExerciseKey(disc, bid, ex)
+  }, extra || {});
+
+  const taggedExam = examPool.map((e) => tag(e));
+  const taggedTrain = trainPool.map((e) => tag(e));
+  const allByKey = new Map();
+  taggedExam.concat(taggedTrain).forEach((item) => {
+    if (item._exKey && !allByKey.has(item._exKey)) {
+      allByKey.set(item._exKey, item);
+    }
+  });
+
+  const picked = [];
+  const pickedKeys = new Set();
+
+  // 1. Re-inject missed exercises (errors from training / practice / previous exam attempts)
+  const missedCandidates = [];
+  missedSet.forEach((mk) => {
+    if (allByKey.has(mk)) missedCandidates.push(allByKey.get(mk));
+  });
+  const replayLimit = Math.min(targetCount, maxReplay, missedCandidates.length);
+  shuffleArr(missedCandidates).slice(0, replayLimit).forEach((item) => {
+    if (!pickedKeys.has(item._exKey)) {
+      pickedKeys.add(item._exKey);
+      picked.push(Object.assign({}, item, { _isErrorReplay: true }));
+    }
+  });
+
+  // 2. Fresh unseen exercises from dedicated examExercises pool first
+  _prioritizeBeltPool(taggedExam).forEach((item) => {
+    if (picked.length >= targetCount) return;
+    if (!pickedKeys.has(item._exKey) && !seenSet.has(item._exKey)) {
+      pickedKeys.add(item._exKey);
+      picked.push(item);
+    }
+  });
+
+  // 3. Remaining unseen exercises from trainPool
+  _prioritizeBeltPool(taggedTrain).forEach((item) => {
+    if (picked.length >= targetCount) return;
+    if (!pickedKeys.has(item._exKey) && !seenSet.has(item._exKey)) {
+      pickedKeys.add(item._exKey);
+      picked.push(item);
+    }
+  });
+
+  // 4. Fallback after many attempts: examPool first, then trainPool
+  _prioritizeBeltPool(taggedExam).concat(_prioritizeBeltPool(taggedTrain)).forEach((item) => {
+    if (picked.length >= targetCount) return;
+    if (!pickedKeys.has(item._exKey)) {
+      pickedKeys.add(item._exKey);
+      picked.push(item);
+    }
+  });
+
+  return picked.slice(0, targetCount);
+}
+
+function pickSmartEarlierExamQuestions(disc, earlierBelts, targetCount) {
+  if (!Array.isArray(earlierBelts) || !earlierBelts.length || targetCount <= 0) return [];
+  const missedPool = [];
+  const unseenExamPool = [];
+  const unseenTrainPool = [];
+  const fallbackPool = [];
+
+  earlierBelts.forEach((b) => {
+    const bp = ensureBeltProgress(b.id);
+    const seenSet = new Set(bp.seenKeys || []);
+    const missedSet = new Set(bp.missedKeys || []);
+    const tag = (ex) => Object.assign({}, ex, {
+      _isCurrentBelt: false,
+      _beltId: b.id,
+      _exKey: getBeltExerciseKey(disc, b.id, ex)
+    });
+    const examItems = (b.examExercises || []).map(tag);
+    const trainItems = (b.exercises || []).map(tag);
+
+    examItems.concat(trainItems).forEach((it) => {
+      if (missedSet.has(it._exKey)) {
+        missedPool.push(Object.assign({}, it, { _isErrorReplay: true }));
+      }
+    });
+    examItems.forEach((it) => {
+      if (!seenSet.has(it._exKey)) unseenExamPool.push(it);
+      else fallbackPool.push(it);
+    });
+    trainItems.forEach((it) => {
+      if (!seenSet.has(it._exKey)) unseenTrainPool.push(it);
+      else fallbackPool.push(it);
+    });
+  });
+
+  const picked = [];
+  const pickedKeys = new Set();
+  const takeFrom = (arr, limit = targetCount) => {
+    arr.forEach((it) => {
+      if (picked.length >= limit || picked.length >= targetCount) return;
+      if (!pickedKeys.has(it._exKey)) {
+        pickedKeys.add(it._exKey);
+        picked.push(it);
+      }
+    });
+  };
+
+  takeFrom(shuffleArr(missedPool), Math.min(2, targetCount));
+  takeFrom(_prioritizeBeltPool(unseenExamPool));
+  takeFrom(_prioritizeBeltPool(unseenTrainPool));
+  takeFrom(_prioritizeBeltPool(fallbackPool));
+  return picked.slice(0, targetCount);
 }
 
 function pickBeltTrainCardSlice(exercises, cardNum, retryShift = 0) {
@@ -589,11 +742,26 @@ function openBeltMissionModal(disc, beltObj, stepOverride = null) {
     const exListEl = document.getElementById("mbm-examples");
     if (exListEl) {
       exListEl.innerHTML = "";
-      (beltObj.examples || []).slice(0, 3).forEach((ex) => {
+      (beltObj.examples || []).slice(0, 4).forEach((ex) => {
         const li = document.createElement("li");
         li.textContent = ex;
         exListEl.appendChild(li);
       });
+    }
+
+    const pcAstuceEl = document.getElementById("mbm-pc-astuce");
+    if (pcAstuceEl) {
+      if (beltObj.id === "gram-blanche") {
+        pcAstuceEl.classList.remove("hidden");
+        pcAstuceEl.innerHTML = `
+          <strong>⭐ Astuce Passé Composé — Le duo inséparable</strong>
+          <div>Au passé composé, le verbe conjugué est un <strong>duo en 2 mots</strong> : <strong>auxiliaire (être ou avoir) + participe passé</strong> (même si « ne … pas » ou un adverbe se glisse au milieu).</div>
+          <div class="subtle-note" style="margin-top:3px;">✨ Mets la phrase au présent (« Il a pris » → « Il prend ») : tout ce qui fusionne forme le verbe conjugué complet !</div>
+        `;
+      } else {
+        pcAstuceEl.classList.add("hidden");
+        pcAstuceEl.innerHTML = "";
+      }
     }
 
     const lessonLinkBtn = document.getElementById("mbm-lesson-link");
@@ -694,7 +862,11 @@ function buildBeltQuestions(disc, beltObj, mode) {
   const pack = getDisciplinePack(disc);
   const beltIdx = pack.belts.findIndex((b) => b.id === beltObj.id);
   const earlierBelts = pack.belts.slice(0, beltIdx);
-  const tagEx = (ex, isCurr) => Object.assign({}, ex, { _isCurrentBelt: isCurr });
+  const tagEx = (ex, isCurr) => Object.assign({}, ex, {
+    _isCurrentBelt: isCurr,
+    _beltId: beltObj.id,
+    _exKey: getBeltExerciseKey(disc, beltObj.id, ex)
+  });
 
   if (mode === "train") {
     return pickBeltTrainCardSlice(beltObj.exercises, bpCardNum, bpTrainRetryShift).map((ex) => tagEx(ex, true));
@@ -704,32 +876,32 @@ function buildBeltQuestions(disc, beltObj, mode) {
     return shuffleArr(beltObj.exercises || []).slice(0, 10).map((ex) => tagEx(ex, true));
   }
 
-  // mode === "pass" (Charivari Belt Exam - prioritize Charivari questions first)
+  // mode === "pass" (Smart Exam: prioritize missedKeys replay + unseen examExercises)
   if (disc === "homophones") {
-    const curr = pickPrioritizedCharivari(beltObj.exercises, earlierBelts.length ? 5 : 10).map((e) => tagEx(e, true));
+    const currCount = earlierBelts.length ? 5 : 10;
+    const curr = pickSmartExamQuestions(disc, beltObj, currCount, true, earlierBelts.length ? 3 : 4);
     if (!earlierBelts.length) return curr;
-    const prevPool = earlierBelts.flatMap((b) => b.exercises);
-    const prev = pickPrioritizedCharivari(prevPool, 5).map((e) => tagEx(e, false));
+    const prev = pickSmartEarlierExamQuestions(disc, earlierBelts, 5);
     return prev.concat(curr);
   }
 
   if (disc === "conjugaison") {
-    // 12 questions (4 QCM + 8 Dys-style write) mixing earlier belts + current
-    const prevPool = earlierBelts.flatMap((b) => b.exercises);
-    const prev = pickPrioritizedCharivari(prevPool, earlierBelts.length ? 4 : 0).map((e) => tagEx(e, false));
-    const curr = pickPrioritizedCharivari(beltObj.exercises, 12 - prev.length).map((e) => tagEx(e, true));
+    const prevCount = earlierBelts.length ? 4 : 0;
+    const prev = pickSmartEarlierExamQuestions(disc, earlierBelts, prevCount);
+    const curr = pickSmartExamQuestions(disc, beltObj, 12 - prev.length, true, 4);
     return shuffleArr(prev.concat(curr)).map((ex, i) => Object.assign({}, ex, { _forceFormat: i < 4 ? "qcm" : "write" }));
   }
 
-  // grammaire: 10 questions mixing earlier + current
-  const prevPool = earlierBelts.flatMap((b) => b.exercises);
-  const prev = pickPrioritizedCharivari(prevPool, earlierBelts.length ? 4 : 0).map((e) => tagEx(e, false));
-  const curr = pickPrioritizedCharivari(beltObj.exercises, 10 - prev.length).map((e) => tagEx(e, true));
+  // grammaire: 10 questions mixing earlier + current (missedKeys + unseen examExercises)
+  const prevCount = earlierBelts.length ? 4 : 0;
+  const prev = pickSmartEarlierExamQuestions(disc, earlierBelts, prevCount);
+  const curr = pickSmartExamQuestions(disc, beltObj, 10 - prev.length, true, 4);
   return shuffleArr(prev.concat(curr));
 }
 
 function startBeltSession(mode) {
   if (!activeBeltObj) return;
+  if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
   const bp = ensureBeltProgress(activeBeltObj.id);
   const perfectCards = Math.min(3, bp.perfectCards || 0);
 
@@ -818,16 +990,27 @@ function startBeltSession(mode) {
 }
 
 function renderBeltQuestion() {
+  if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
   if (typeof stopSpeech === "function") stopSpeech();
   bpAnswered = false;
   bpSelectedChunks = new Set();
   const q = bpQuestions[bpIdx];
   const srcType = getExerciseSourceType(q);
 
-  document.getElementById("bp-counter").textContent = `Question ${bpIdx + 1} / ${bpQuestions.length}`;
+  const playCardEl = document.getElementById("bp-play-card");
+  if (playCardEl) playCardEl.classList.remove("is-flash-good");
+
+  document.getElementById("bp-counter").textContent = `Q ${bpIdx + 1} / ${bpQuestions.length}`;
   document.getElementById("bp-combo").textContent = `🔥 ${bpCombo}`;
   document.getElementById("bp-progress").style.width = `${Math.round((bpIdx / bpQuestions.length) * 100)}%`;
-  document.getElementById("bp-belt-pill").textContent = q._isCurrentBelt ? activeBeltObj.label : "Révision ceintures précédentes";
+  const pillEl = document.getElementById("bp-belt-pill");
+  if (pillEl) {
+    if (q._isErrorReplay) {
+      pillEl.textContent = q._isCurrentBelt ? `🔁 À revoir • ${activeBeltObj.label}` : "🔁 Erreur à revoir";
+    } else {
+      pillEl.textContent = q._isCurrentBelt ? activeBeltObj.label : "Révision ceintures préc.";
+    }
+  }
 
   const srcBadge = document.getElementById("bp-source-badge");
   if (srcBadge) {
@@ -837,6 +1020,9 @@ function renderBeltQuestion() {
 
   const fb = document.getElementById("bp-feedback");
   fb.classList.add("hidden");
+  fb.innerHTML = "";
+  const bpFooter = document.getElementById("bp-sticky-footer");
+  if (bpFooter) bpFooter.classList.add("hidden");
   document.getElementById("bp-next").classList.add("hidden");
 
   const srcEl = document.getElementById("bp-source");
@@ -853,7 +1039,8 @@ function renderBeltQuestion() {
     stage.appendChild(sent);
 
     const grid = document.createElement("div");
-    grid.className = "options-grid";
+    const isShortOpts = (q.options || []).every((o) => String(o).length <= 18);
+    grid.className = `options-grid${isShortOpts ? " is-compact-2col" : ""}`;
     q.options.forEach((opt) => {
       const btn = document.createElement("button");
       btn.className = "option-btn";
@@ -877,7 +1064,7 @@ function renderBeltQuestion() {
     document.getElementById("bp-prompt").textContent = `${q.prompt} (${q.infinitive} • ${q.tense})`;
     const baseSentence = q.baseSentence || q.sourceSentence || (q.source && q.source !== "charivari" && q.source !== "generated" ? q.source : "");
     if (baseSentence) {
-      srcEl.textContent = `Phrase de départ : « ${baseSentence} »`;
+      srcEl.textContent = `Départ : « ${baseSentence} »`;
       srcEl.classList.remove("hidden");
     } else {
       srcEl.classList.add("hidden");
@@ -890,8 +1077,9 @@ function renderBeltQuestion() {
       stage.appendChild(sent);
 
       const grid = document.createElement("div");
-      grid.className = "options-grid";
       const allOpts = shuffleArr([q.answer].concat((q.distractors || []).slice(0, 3)));
+      const isShortOpts = allOpts.every((o) => String(o).length <= 18);
+      grid.className = `options-grid${isShortOpts ? " is-compact-2col" : ""}`;
       allOpts.forEach((opt) => {
         const btn = document.createElement("button");
         btn.className = "option-btn";
@@ -930,9 +1118,6 @@ function renderBeltQuestion() {
       input.setAttribute("spellcheck", "false");
       input.setAttribute("data-gramm", "false");
       input.placeholder = "Écris le verbe conjugué ici...";
-      input.addEventListener("focus", () => {
-        setTimeout(() => { try { input.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (err) {} }, 220);
-      });
       form.appendChild(input);
 
       const bar = document.createElement("div");
@@ -995,9 +1180,37 @@ function renderBeltQuestion() {
     document.getElementById("bp-prompt").textContent = q.question;
 
     if (q.kind === "pick") {
+      const targetBeltId = q._beltId || activeBeltObj?.id;
+      const isSingleVerbBelt = targetBeltId === "gram-blanche" || Boolean(q.isPasseCompose);
+      const requireConfirm = isSingleVerbBelt || q.answerIndices.length !== 1;
       const wrap = document.createElement("div");
       wrap.className = "tokens-wrap";
       const btns = [];
+      const valBtn = document.createElement("button");
+      valBtn.type = "button";
+      valBtn.className = "btn btn-primary";
+      valBtn.textContent = isSingleVerbBelt
+        ? "✅ Valider"
+        : `✅ Valider (${q.answerIndices.length} à trouver)`;
+      valBtn.disabled = true;
+      if (!requireConfirm) valBtn.classList.add("hidden");
+
+      const checkPick = () => {
+        if (bpAnswered) return;
+        const chosen = Array.from(bpSelectedChunks).sort((a, b) => a - b);
+        const expected = q.answerIndices.slice().sort((a, b) => a - b);
+        const ok = chosen.length === expected.length && chosen.every((v, i) => v === expected[i]);
+        valBtn.disabled = true;
+        btns.forEach((b, idx) => {
+          b.disabled = true;
+          if (expected.includes(idx)) b.classList.add("ok");
+          else if (chosen.includes(idx)) b.classList.add("ko");
+        });
+        const expText = expected.map((i) => q.tokens[i]).join(" + ");
+        const chText = chosen.map((i) => q.tokens[i]).join(" + ");
+        resolveBeltQuestion(ok, expText, chText, q.tip, q._isCurrentBelt, "", { chosenIndices: chosen });
+      };
+
       q.tokens.forEach((tok, idx) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -1006,7 +1219,7 @@ function renderBeltQuestion() {
         b.addEventListener("click", () => {
           if (bpAnswered) return;
           sfx.tap();
-          if (q.answerIndices.length === 1) {
+          if (!requireConfirm) {
             bpSelectedChunks.clear();
             bpSelectedChunks.add(idx);
             checkPick();
@@ -1022,28 +1235,6 @@ function renderBeltQuestion() {
       });
       stage.appendChild(wrap);
 
-      const valBtn = document.createElement("button");
-      valBtn.type = "button";
-      valBtn.className = "btn btn-primary";
-      valBtn.textContent = `✅ Valider (${q.answerIndices.length} à trouver)`;
-      valBtn.disabled = true;
-      if (q.answerIndices.length === 1) valBtn.classList.add("hidden");
-
-      const checkPick = () => {
-        if (bpAnswered) return;
-        const chosen = Array.from(bpSelectedChunks).sort((a, b) => a - b);
-        const expected = q.answerIndices.slice().sort((a, b) => a - b);
-        const ok = chosen.length === expected.length && chosen.every((v, i) => v === expected[i]);
-        valBtn.disabled = true;
-        btns.forEach((b, idx) => {
-          b.disabled = true;
-          if (expected.includes(idx)) b.classList.add("ok");
-          else if (chosen.includes(idx)) b.classList.add("ko");
-        });
-        const expText = expected.map((i) => q.tokens[i]).join(" + ");
-        const chText = chosen.map((i) => q.tokens[i]).join(" + ");
-        resolveBeltQuestion(ok, expText, chText, q.tip, q._isCurrentBelt);
-      };
       valBtn.addEventListener("click", checkPick);
       stage.appendChild(valBtn);
     } else {
@@ -1054,8 +1245,10 @@ function renderBeltQuestion() {
       stage.appendChild(sent);
 
       const grid = document.createElement("div");
-      grid.className = "options-grid";
-      shuffleArr(q.options).forEach((opt) => {
+      const opts = shuffleArr(q.options);
+      const isShortOpts = opts.every((o) => String(o).length <= 16);
+      grid.className = `options-grid${isShortOpts ? " is-compact-2col" : ""}`;
+      opts.forEach((opt) => {
         const btn = document.createElement("button");
         btn.className = "option-btn";
         btn.textContent = opt;
@@ -1076,10 +1269,29 @@ function renderBeltQuestion() {
   }
 }
 
-function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, extraHtml = "") {
+function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, extraHtml = "", opts = {}) {
+  if (bpAnswered) return;
   bpAnswered = true;
   const q = bpQuestions[bpIdx];
   const srcType = getExerciseSourceType(q);
+  const earnedCoins = activeBeltMode === "pass" ? 3 : 2;
+  const targetBeltId = q?._beltId || activeBeltObj?.id;
+  const exKey = q?._exKey || (targetBeltId ? getBeltExerciseKey(activeDiscipline, targetBeltId, q) : "");
+
+  if (targetBeltId && exKey) {
+    const tbp = ensureBeltProgress(targetBeltId);
+    if (!tbp.seenKeys.includes(exKey)) {
+      tbp.seenKeys.push(exKey);
+      if (tbp.seenKeys.length > 250) {
+        tbp.seenKeys = tbp.seenKeys.slice(-250);
+      }
+    }
+    if (!ok) {
+      if (!tbp.missedKeys.includes(exKey)) tbp.missedKeys.push(exKey);
+    } else {
+      tbp.missedKeys = tbp.missedKeys.filter((k) => k !== exKey);
+    }
+  }
 
   if (ok) {
     bpScore++;
@@ -1110,7 +1322,7 @@ function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, ext
     } else if (activeDiscipline === "conjugaison" && typeof explainConjugationError === "function") {
       expObj = explainConjugationError(q, userText);
     } else if (activeDiscipline === "grammaire" && typeof explainGrammarError === "function") {
-      expObj = explainGrammarError(q, userText);
+      expObj = explainGrammarError(q, userText, opts);
     }
     const headline = expObj?.headline || "Regardons pourquoi :";
     const reason = expObj?.reason || tip;
@@ -1123,27 +1335,6 @@ function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, ext
         </div>
       </div>
     `;
-  }
-
-  const fb = document.getElementById("bp-feedback");
-  fb.className = `feedback-box ${ok ? "good" : "bad"}`;
-  fb.classList.remove("hidden");
-  fb.innerHTML = `
-    <strong>${ok ? "✅ Bravo !" : "❌ Pas tout à fait : " + escHtml(expectedText)}</strong>
-    ${extraHtml}
-    ${explainHtml}
-    <div>💡 ${escHtml(tip)}</div>
-  `;
-
-  if (!ok) {
-    const speakBtn = fb.querySelector(".js-bp-speak-explain");
-    if (speakBtn) {
-      speakBtn.addEventListener("click", () => {
-        if (typeof speakTipText === "function") {
-          speakTipText(expObj?.speakable || tip, false);
-        }
-      });
-    }
   }
 
   bpRecap.push({
@@ -1160,14 +1351,64 @@ function resolveBeltQuestion(ok, expectedText, userText, tip, isCurrentBelt, ext
   updateTopbar();
   saveState();
 
+  const fb = document.getElementById("bp-feedback");
+  const bpFooter = document.getElementById("bp-sticky-footer");
   const nxt = document.getElementById("bp-next");
+
+  if (ok) {
+    fb.classList.add("hidden");
+    fb.innerHTML = "";
+    if (bpFooter) bpFooter.classList.add("hidden");
+    nxt.classList.add("hidden");
+    const advanceBeltFn = () => {
+      if (bpIdx < bpQuestions.length - 1) {
+        bpIdx++;
+        renderBeltQuestion();
+      } else {
+        finishBeltSession();
+      }
+    };
+    if (typeof scheduleExerciseAutoAdvance === "function") {
+      scheduleExerciseAutoAdvance(
+        "screen-belt-play",
+        `✅ Bravo ! +${earnedCoins} 🪙  ·  Suite →`,
+        900,
+        advanceBeltFn,
+        document.getElementById("bp-play-card")
+      );
+    } else {
+      advanceBeltFn();
+    }
+    return;
+  }
+
+  if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
+  fb.className = "feedback-box bad";
+  fb.classList.remove("hidden");
+  fb.innerHTML = `
+    <strong>❌ Pas tout à fait : ${escHtml(expectedText)}</strong>
+    ${extraHtml}
+    ${explainHtml}
+    <div>💡 ${escHtml(tip)}</div>
+  `;
+  const speakBtn = fb.querySelector(".js-bp-speak-explain");
+  if (speakBtn) {
+    speakBtn.addEventListener("click", () => {
+      if (typeof speakTipText === "function") {
+        speakTipText(expObj?.speakable || tip, false);
+      }
+    });
+  }
+
+  if (bpFooter) bpFooter.classList.remove("hidden");
   nxt.classList.remove("hidden");
   nxt.textContent = bpIdx === bpQuestions.length - 1
-    ? (activeBeltMode === "train" ? "Voir le bilan de la carte 🃏" : "Voir le résultat de la ceinture 🏆")
-    : "Question suivante →";
+    ? (activeBeltMode === "train" ? "Voir le bilan 🃏" : "Voir le résultat 🏆")
+    : "Continuer →";
 }
 
 function finishBeltSession() {
+  if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
   if (typeof stopSpeech === "function") stopSpeech();
 
   document.getElementById("bp-play-card").classList.add("hidden");
@@ -1575,6 +1816,7 @@ function initBeltsModule() {
   }
 
   document.getElementById("bp-next").addEventListener("click", () => {
+    if (typeof cancelExerciseAutoAdvance === "function") cancelExerciseAutoAdvance();
     if (bpIdx < bpQuestions.length - 1) {
       bpIdx++;
       renderBeltQuestion();

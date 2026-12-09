@@ -31,7 +31,18 @@ REQUIRED_KEY_DOM_IDS = {
     "world-25d-stage",
     "house-25d-stage",
     "hud-house-bar",
+    "house-toast",
+    "btn-house-mode-decorate",
     "house-editor-drawer",
+    "house-drawer-wallet",
+    "btn-house-done",
+    "exercise-ok-toast",
+    "bp-sticky-footer",
+    "qz-sticky-footer",
+    "sc-sticky-footer",
+    "dc-sticky-footer",
+    "ld-callout",
+    "mbm-pc-astuce",
     "av-preview-box",
     "pet-studio-preview",
     "mbm-speak-rule",
@@ -55,9 +66,8 @@ REQUIRED_KEY_DOM_IDS = {
     "hud-coach-toggle",
     "hud-geo-toast",
     "map-region-bar",
-    "map-zoom-in",
-    "map-zoom-out",
-    "map-zoom-reset",
+    "atlas-map-pane",
+    "atlas-cards-pane",
     "welcome-guide-overlay",
     "btn-welcome-start",
     "btn-open-linked-lesson",
@@ -382,6 +392,12 @@ def validate_words_data() -> set[str]:
                 tier_checks[wid] = w["tier"]
             word = w["word"]
             assert w["cat"] in {"nom", "verbe", "adjectif", "invariable"}
+            det_val = w.get("det") or ""
+            if w["cat"] != "nom":
+                assert det_val == "", f"Non-nom word {wid} ({w['cat']}) must have empty det, got {det_val!r}"
+            elif det_val:
+                assert det_val.strip().lower() != word.strip().lower(), f"Word {wid} has det == word ({det_val!r})"
+                assert det_val.endswith((" ", "'", "’")), f"Nom word {wid} det {det_val!r} must end with space or apostrophe"
             assert w["tier"] in {1, 2, 3}
             for trap in w["traps"]:
                 assert trap.lower() in word.lower(), f"Trap '{trap}' not in '{word}' ({wid})"
@@ -457,8 +473,31 @@ def validate_lessons_data(word_list_ids: set[str]) -> None:
     print(f"[PASS] data/lessons.json verified (24 lessons: G1..G7 + O.1..O.17, {total_quiz} mini-quiz questions)")
 
 
+def _belt_ex_key(disc: str, ex: dict) -> str:
+    def norm(val: object) -> str:
+        return re.sub(r"\s+", " ", str(val or "")).strip().lower()
+
+    if disc == "homophones":
+        return f"h|{norm(ex.get('before'))}|{norm(ex.get('answer'))}|{norm(ex.get('after'))}"
+    if disc == "conjugaison":
+        return (
+            f"c|{norm(ex.get('infinitive'))}|{norm(ex.get('tense'))}|"
+            f"{norm(ex.get('before'))}|{norm(ex.get('answer'))}|{norm(ex.get('after'))}"
+        )
+    if ex.get("kind") == "pick":
+        idx = ",".join(str(i) for i in (ex.get("answerIndices") or []))
+        return f"gp|{' '.join(norm(t) for t in (ex.get('tokens') or []))}|{idx}"
+    return (
+        f"gc|{norm(ex.get('sentenceBefore'))}|{norm(ex.get('highlight'))}|"
+        f"{norm(ex.get('answer'))}|{norm(ex.get('sentenceAfter'))}"
+    )
+
+
 def validate_belts_data() -> set[tuple[str, str]]:
     belt_pairs: set[tuple[str, str]] = set()
+    aux_glue_re = re.compile(r"^(?:a|as|ai|avons|avez|ont|est|es|suis|sommes|êtes|sont)\s+\S+", re.I)
+    total_train = 0
+    total_exam = 0
 
     # 1. Homophones
     homo = json.loads((ROOT / "data" / "belts_homophones.json").read_text(encoding="utf-8"))
@@ -467,8 +506,18 @@ def validate_belts_data() -> set[tuple[str, str]]:
     for b in homo["belts"]:
         belt_pairs.add(("homophones", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
-        assert len(b["exercises"]) >= 15, f"Too few exercises in {b['id']}"
-        for idx, ex in enumerate(b["exercises"]):
+        train_ex = b["exercises"]
+        exam_ex = b.get("examExercises") or []
+        assert len(train_ex) >= 15, f"Too few exercises in {b['id']}"
+        assert len(exam_ex) >= 10, f"Too few examExercises in {b['id']}"
+        train_keys = [_belt_ex_key("homophones", ex) for ex in train_ex]
+        exam_keys = [_belt_ex_key("homophones", ex) for ex in exam_ex]
+        assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
+        assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
+        assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        total_train += len(train_ex)
+        total_exam += len(exam_ex)
+        for idx, ex in enumerate(train_ex + exam_ex):
             opts = ex["options"]
             assert 2 <= len(opts) <= 4 and len(set(opts)) == len(opts), f"Bad options on {b['id']} #{idx}"
             assert ex["answer"] in opts, f"Answer '{ex['answer']}' not in options on {b['id']} #{idx}"
@@ -486,8 +535,18 @@ def validate_belts_data() -> set[tuple[str, str]]:
     for b in conj["belts"]:
         belt_pairs.add(("conjugaison", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
-        assert len(b["exercises"]) >= 14, f"Too few exercises in {b['id']}"
-        for idx, ex in enumerate(b["exercises"]):
+        train_ex = b["exercises"]
+        exam_ex = b.get("examExercises") or []
+        assert len(train_ex) >= 14, f"Too few exercises in {b['id']}"
+        assert len(exam_ex) >= 10, f"Too few examExercises in {b['id']}"
+        train_keys = [_belt_ex_key("conjugaison", ex) for ex in train_ex]
+        exam_keys = [_belt_ex_key("conjugaison", ex) for ex in exam_ex]
+        assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
+        assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
+        assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        total_train += len(train_ex)
+        total_exam += len(exam_ex)
+        for idx, ex in enumerate(train_ex + exam_ex):
             assert ex["infinitive"].strip() and ex["tense"].strip() and ex.get("tip", "").strip()
             assert ex.get("origin") in {"charivari", "generated"}, f"Missing/invalid origin on {b['id']} #{idx}: {ex.get('origin')}"
             if "source" in ex:
@@ -506,8 +565,24 @@ def validate_belts_data() -> set[tuple[str, str]]:
     for b in gram["belts"]:
         belt_pairs.add(("grammaire", b["belt"]))
         assert b["rule"].strip() and b["examples"], f"Missing rule/examples on {b['id']}"
-        assert len(b["exercises"]) >= 14, f"Too few exercises in {b['id']}"
-        for idx, ex in enumerate(b["exercises"]):
+        train_ex = b["exercises"]
+        exam_ex = b.get("examExercises") or []
+        assert len(train_ex) >= 14, f"Too few exercises in {b['id']}"
+        min_exam = 12 if b["id"] == "gram-blanche" else 10
+        assert len(exam_ex) >= min_exam, f"Too few examExercises in {b['id']}"
+        train_keys = [_belt_ex_key("grammaire", ex) for ex in train_ex]
+        exam_keys = [_belt_ex_key("grammaire", ex) for ex in exam_ex]
+        assert len(set(train_keys)) == len(train_keys), f"Duplicate training exercise key in {b['id']}"
+        assert len(set(exam_keys)) == len(exam_keys), f"Duplicate exam exercise key in {b['id']}"
+        assert not (set(train_keys) & set(exam_keys)), f"Overlap between exercises and examExercises in {b['id']}"
+        total_train += len(train_ex)
+        total_exam += len(exam_ex)
+        if b["id"] == "gram-blanche":
+            train_pc = sum(1 for ex in train_ex if ex.get("isPasseCompose") is True and len(ex.get("answerIndices") or []) == 2)
+            exam_pc = sum(1 for ex in exam_ex if ex.get("isPasseCompose") is True and len(ex.get("answerIndices") or []) == 2)
+            assert train_pc >= 8, f"Expected >= 8 2-token passe compose training items in gram-blanche, got {train_pc}"
+            assert exam_pc >= 6, f"Expected >= 6 2-token passe compose exam items in gram-blanche, got {exam_pc}"
+        for idx, ex in enumerate(train_ex + exam_ex):
             assert ex.get("tip", "").strip() and ex["question"].strip()
             assert ex.get("origin") in {"charivari", "generated"}, f"Missing/invalid origin on {b['id']} #{idx}: {ex.get('origin')}"
             if ex["kind"] == "pick":
@@ -516,6 +591,9 @@ def validate_belts_data() -> set[tuple[str, str]]:
                 ai = ex["answerIndices"]
                 assert ai and len(set(ai)) == len(ai), f"Bad answerIndices on {b['id']} #{idx}"
                 assert all(0 <= k < len(toks) for k in ai), f"Out of range answerIndices on {b['id']} #{idx}"
+                if b["id"] == "gram-blanche":
+                    for k in ai:
+                        assert not aux_glue_re.match(toks[k].strip()), f"Glued auxiliary+participle token in gram-blanche #{idx}: {toks[k]!r}"
             elif ex["kind"] == "classify":
                 assert ex["highlight"].strip(), f"Empty highlight on {b['id']} #{idx}"
                 opts = ex["options"]
@@ -528,8 +606,10 @@ def validate_belts_data() -> set[tuple[str, str]]:
             else:
                 g_gen += 1
 
+    assert total_train == 511, f"Expected 511 training belt exercises, found {total_train}"
+    assert total_exam == 332, f"Expected 332 exam belt exercises, found {total_exam}"
     total_ex = h_char + h_gen + c_char + c_gen + g_char + g_gen
-    assert total_ex == 506, f"Expected 506 total belt exercises, found {total_ex}"
+    assert total_ex == 843, f"Expected 843 total belt exercises (511 train + 332 exam), found {total_ex}"
 
     # 4. Shop items
     shop = json.loads((ROOT / "data" / "shop_items.json").read_text(encoding="utf-8"))
@@ -547,10 +627,8 @@ def validate_belts_data() -> set[tuple[str, str]]:
     assert all(cnt >= 1 for cnt in free_by_cat.values()), f"Missing starter items: {free_by_cat}"
 
     print(
-        f"[PASS] Belt packs & shop verified (Total={total_ex} ex across 33 belts: "
-        f"Homophones charivari={h_char}/generated={h_gen}, "
-        f"Conjugaison charivari={c_char}/generated={c_gen}, "
-        f"Grammaire charivari={g_char}/generated={g_gen}; Shop={len(seen_shop)} items)"
+        f"[PASS] Belt packs & shop verified (Train={total_train} + Exam={total_exam} = {total_ex} ex across 33 belts: "
+        f"Homophones {h_char}/{h_gen}, Conjugaison {c_char}/{c_gen}, Grammaire {g_char}/{g_gen}; Shop={len(seen_shop)} items)"
     )
     return belt_pairs
 
@@ -720,7 +798,7 @@ def validate_dom_cross_check() -> None:
     dynamic_ids = {
         "bp-blank-slot", "bp-conj-input", "dc-retype-input", "dc-skip-retype",
         "house-hearts-layer", "house-hero-sprite", "house-pet-sprite", "house-svg-el",
-        "w25-door-bubble", "w25-float-fx", "w25-geo-toast", "w25-hero-group", "w25-pet-group", "w25-svg", "w25-target-ring",
+        "w25-hero-group", "w25-pet-group", "w25-svg",
     }
 
     referenced_ids: set[str] = set()
@@ -805,13 +883,19 @@ def validate_js_and_css_modules() -> None:
 
     world_src = (ROOT / "src" / "world25d.js").read_text(encoding="utf-8")
     assert "door_dojo" not in world_src, "Duplicate dojo node 'door_dojo' must be removed from src/world25d.js"
-    for wrap_tok in ("_wrapX", "_wrapDeltaX", "w25-wrap-clone"):
-        assert wrap_tok in world_src, f"Expected 360 wrapping token '{wrap_tok}' in src/world25d.js"
-    assert '"pac_east"' in world_src.split("pac_west:")[1].split("}")[0], "pac_west must connect to pac_east in WORLD_NODES"
-    assert 'width="${VIEW_W - 14}"' not in world_src, "Internal SVG gold border rect must be removed from src/world25d.js"
+    for heavy_tok in ("w25-wrap-clone", "w25-bob", "w25-pulse", "w25-cloud-slow"):
+        assert heavy_tok not in world_src, f"Heavy animated SVG token '{heavy_tok}' must not exist in src/world25d.js"
+    for atlas_tok in ("atlas-card", "focusRegion", "euraf", "asiaoceania", "americas", "recommended"):
+        assert atlas_tok in world_src, f"Missing Option 1 Atlas token '{atlas_tok}' in src/world25d.js"
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
+    ped_src = (ROOT / "src" / "pedagogy.js").read_text(encoding="utf-8")
+    assert "PED_AUXILIARIES" in ped_src, "Missing PED_AUXILIARIES helper in src/pedagogy.js"
+    belts_src = (ROOT / "src" / "belts_engine.js").read_text(encoding="utf-8")
+    for tok in ("seenKeys", "missedKeys"):
+        assert tok in app_src, f"Missing smart exam tracking '{tok}' in src/app.js"
+        assert tok in belts_src, f"Missing smart exam tracking '{tok}' in src/belts_engine.js"
 
     print(
         f"[PASS] Modular JS & CSS verified ({len(JS_MODULES)} JS files, {total_decls} unique top-level declarations, "
@@ -915,8 +999,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v10" in sw_txt, "sw.js cache version must be bumped to azuria-v10"
-    for stale in ("azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v11" in sw_txt, "sw.js cache version must be bumped to azuria-v11"
+    for stale in ("azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -934,7 +1018,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v10 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v11 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 if __name__ == "__main__":

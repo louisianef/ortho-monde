@@ -682,6 +682,7 @@ function speakLessonObj(lesObj, forceSlow = false, opts = {}) {
     `${lesObj.code || lesObj.id}. ${lesObj.title || ""}.`,
     lesObj.summary || "",
     ...(Array.isArray(lesObj.points) ? lesObj.points : []),
+    (lesObj.callout && lesObj.callout.text) ? lesObj.callout.text : "",
     lesObj.tip ? `Astuce : ${lesObj.tip}` : ""
   ].filter(Boolean).join(" ").trim();
   if (!fallbackText) return false;
@@ -1057,7 +1058,14 @@ const PED_GRAM_CAT_EXPLAIN = {
   "Verbe être": "est le verbe être conjugué"
 };
 
-function explainGrammarError(q, chosenAnswer) {
+const PED_AUXILIARIES = new Set([
+  "ai", "as", "a", "avons", "avez", "ont",
+  "suis", "es", "est", "sommes", "êtes", "etes", "sont",
+  "avais", "avait", "avions", "aviez", "avaient",
+  "étais", "etais", "était", "etait", "étions", "etions", "étiez", "etiez", "étaient", "etaient"
+]);
+
+function explainGrammarError(q, chosenAnswer, opts = {}) {
   const chosen = String(chosenAnswer || "").trim();
   if (!q) {
     const headline = "Analysons ensemble :";
@@ -1070,15 +1078,55 @@ function explainGrammarError(q, chosenAnswer) {
   if (q.kind === "pick") {
     const qLow = String(q.question || "").toLowerCase();
     const tokens = Array.isArray(q.tokens) ? q.tokens : [];
-    const answerIndices = Array.isArray(q.answerIndices) ? q.answerIndices : [];
-    const expected = answerIndices.map((i) => tokens[i]).filter(Boolean).join(" + ") || "la bonne réponse";
+    const answerIndices = Array.isArray(q.answerIndices) ? q.answerIndices.slice().sort((a, b) => a - b) : [];
+    const chosenIndices = Array.isArray(opts.chosenIndices) ? opts.chosenIndices.slice().sort((a, b) => a - b) : [];
+    const normTok = (t) => String(t || "").toLowerCase().replace(/[.,!?;:«»"'’]+$/g, "").trim();
+    const isCompoundVerb = Boolean(q.isPasseCompose) || (
+      answerIndices.length === 2
+      && /verbe/.test(qLow)
+      && !/2\s+verbes/.test(qLow)
+      && PED_AUXILIARIES.has(normTok(tokens[answerIndices[0]]))
+    );
+    const expected = isCompoundVerb
+      ? answerIndices.map((i) => tokens[i]).filter(Boolean).join(" + ")
+      : (answerIndices.map((i) => tokens[i]).filter(Boolean).join(" + ") || "la bonne réponse");
     const chosenLabel = chosen || "aucun mot";
     let headline = "Regardons de plus près la phrase :";
     let reason = chosen
       ? `Tu as sélectionné « ${chosen} », alors qu'il fallait trouver « ${expected} ».`
       : `Il fallait trouver « ${expected} » dans cette phrase.`;
 
-    if (/verbe/.test(qLow)) {
+    if (isCompoundVerb && answerIndices.length === 2) {
+      const auxIdx = answerIndices[0];
+      const ppIdx = answerIndices[1];
+      const auxTok = tokens[auxIdx] || "";
+      const ppTok = tokens[ppIdx] || "";
+      const presentHint = q.presentTest
+        ? ` (« ${auxTok} ${ppTok} » → « ${q.presentTest} »)`
+        : " (« Il a pris » → « Il prend »)";
+      const pickedAux = chosenIndices.includes(auxIdx) || (!chosenIndices.length && chosen && PED_AUXILIARIES.has(normTok(chosen)));
+      const pickedPp = chosenIndices.includes(ppIdx);
+      const pickedInfTrap = chosen && /(er|ir|re)[.,!?]?$/i.test(chosen)
+        && !PED_AUXILIARIES.has(normTok(chosen))
+        && normTok(chosen) !== normTok(ppTok);
+
+      if (pickedAux && !pickedPp) {
+        headline = "Presque ! N'oublie pas les 2 mots du passé composé !";
+        reason = `Presque ! Tu as trouvé l'auxiliaire (« ${auxTok} »), mais au passé composé le verbe conjugué est un duo inséparable en 2 mots : auxiliaire + participe passé (« ${auxTok} » + « ${ppTok} ») ! Astuce magique : mets la phrase au présent${presentHint} : tout ce qui se transforme en un seul verbe au présent forme le verbe conjugué complet !`;
+      } else if (pickedPp && !pickedAux) {
+        headline = "Presque ! Il manque l'auxiliaire devant le participe passé !";
+        reason = `Tu as repéré le participe passé (« ${ppTok} »), mais au passé composé le verbe conjugué est un duo inséparable en 2 mots : auxiliaire (« ${auxTok} ») + participe passé (« ${ppTok} ») ! Astuce magique : mets la phrase au présent${presentHint} : les deux mots qui fusionnent forment le verbe conjugué complet !`;
+      } else if (pickedAux && pickedPp) {
+        headline = "Attention aux petits mots glissés au milieu !";
+        reason = `Au passé composé, « ne … pas » ou un adverbe (« vite », « bien », « déjà ») peut se glisser entre les deux morceaux, mais ils ne font pas partie du verbe. Le verbe conjugué en 2 mots est uniquement « ${auxTok} » + « ${ppTok} » !`;
+      } else if (pickedInfTrap) {
+        headline = "Attention au piège de l'infinitif !";
+        reason = `Tu as cliqué sur « ${chosen} », mais c'est un verbe à l'infinitif (non conjugué) ! Ici le verbe conjugué au passé composé est le duo en 2 mots « ${auxTok} » + « ${ppTok} »${presentHint}.`;
+      } else {
+        headline = "Au passé composé, cherche le duo en 2 mots !";
+        reason = `« ${chosenLabel} » n'est pas le verbe conjugué. Au passé composé, le verbe forme un duo inséparable (auxiliaire + participe passé) : « ${auxTok} » + « ${ppTok} ». Astuce magique : mets la phrase au présent${presentHint} !`;
+      }
+    } else if (/verbe/.test(qLow)) {
       if (chosen && /(er|ir|re)[.,!?]?$/i.test(chosen) && !/(er|ir|re)[.,!?]?$/i.test(expected)) {
         headline = "Attention au piège de l'infinitif !";
         reason = `Tu as cliqué sur « ${chosen} », mais c'est un verbe à l'infinitif (non conjugué) ! Le verbe conjugué qui change avec le temps et la négation est « ${expected} ».`;

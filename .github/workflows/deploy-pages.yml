@@ -15,6 +15,7 @@ on:
       - "src/**"
       - "scripts/build_app.py"
       - "scripts/generate_audio.py"
+      - "audio/**"
       - ".github/workflows/deploy-pages.yml"
 
 permissions:

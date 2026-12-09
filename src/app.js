@@ -254,6 +254,8 @@ function normalizeLoadedState(parsed) {
       bp.lessonDone = Boolean(bp.passed || bp.trained || (bp.perfectCards || 0) > 0 || bp.practiced);
     }
     if (bp.manualUnlocked === undefined) bp.manualUnlocked = false;
+    bp.seenKeys = Array.isArray(bp.seenKeys) ? Array.from(new Set(bp.seenKeys.map(String))) : [];
+    bp.missedKeys = Array.isArray(bp.missedKeys) ? Array.from(new Set(bp.missedKeys.map(String))) : [];
   });
 
   if (!merged.dailyQuest || merged.dailyQuest.date !== todayIso()) {
@@ -676,6 +678,60 @@ const EXERCISE_SCREENS = new Set([
   "screen-learn", "screen-quiz", "screen-scramble", "screen-dictation", "screen-belt-play"
 ]);
 
+let exerciseAutoAdvanceTimer = null;
+let exerciseAutoAdvanceFn = null;
+let exerciseAutoAdvanceToken = 0;
+let exerciseAutoAdvanceAt = 0;
+
+function cancelExerciseAutoAdvance() {
+  exerciseAutoAdvanceToken++;
+  if (exerciseAutoAdvanceTimer) {
+    clearTimeout(exerciseAutoAdvanceTimer);
+    exerciseAutoAdvanceTimer = null;
+  }
+  exerciseAutoAdvanceFn = null;
+  const toast = document.getElementById("exercise-ok-toast");
+  if (toast) {
+    toast.classList.add("hidden");
+    toast.textContent = "";
+  }
+  document.querySelectorAll(".is-flash-good").forEach((el) => el.classList.remove("is-flash-good"));
+}
+
+function flushExerciseAutoAdvance() {
+  const fn = exerciseAutoAdvanceFn;
+  if (!fn) return;
+  cancelExerciseAutoAdvance();
+  fn();
+}
+
+function scheduleExerciseAutoAdvance(screenId, toastText, delayMs, advanceFn, cardEl = null) {
+  cancelExerciseAutoAdvance();
+  const tok = ++exerciseAutoAdvanceToken;
+  exerciseAutoAdvanceAt = Date.now();
+  const runOnce = () => {
+    if (tok !== exerciseAutoAdvanceToken) return;
+    if (screenId && currentScreen !== screenId) {
+      cancelExerciseAutoAdvance();
+      return;
+    }
+    cancelExerciseAutoAdvance();
+    if (typeof advanceFn === "function") advanceFn();
+  };
+  exerciseAutoAdvanceFn = runOnce;
+  const toast = document.getElementById("exercise-ok-toast");
+  if (toast) {
+    toast.textContent = toastText || "✅ Bravo ! · Suite →";
+    toast.classList.remove("hidden");
+  }
+  if (cardEl) {
+    cardEl.classList.remove("is-flash-good");
+    void cardEl.offsetWidth;
+    cardEl.classList.add("is-flash-good");
+  }
+  exerciseAutoAdvanceTimer = setTimeout(runOnce, Math.max(200, Number(delayMs) || 900));
+}
+
 function syncMobileNavState() {
   const questsOpen = Boolean(document.getElementById("modal-quests")?.classList.contains("open"));
   const inHouse = currentScreen === "screen-map" &&
@@ -684,6 +740,7 @@ function syncMobileNavState() {
     World25D.getSceneMode() === "house";
 
   document.body.classList.toggle("is-in-exercise", EXERCISE_SCREENS.has(currentScreen));
+  document.body.classList.toggle("is-in-house", inHouse);
   document.body.classList.toggle("has-back-btn", currentScreen !== "screen-map");
 
   const nav = document.getElementById("mobile-bottom-nav");
@@ -700,6 +757,7 @@ function syncMobileNavState() {
 }
 
 function showScreen(id) {
+  cancelExerciseAutoAdvance();
   if (currentScreen !== id && typeof stopSpeech === "function") {
     stopSpeech();
   }
@@ -1359,6 +1417,16 @@ function openLessonDetail(lessonId) {
   });
 
   document.getElementById("ld-tip").innerHTML = `💡 <strong>Astuce à retenir :</strong> ${escHtml(les.tip || "")}`;
+  const calloutEl = document.getElementById("ld-callout");
+  if (calloutEl) {
+    if (les.callout && (les.callout.title || les.callout.text)) {
+      calloutEl.classList.remove("hidden");
+      calloutEl.innerHTML = `<strong>${escHtml(les.callout.title || "⭐ Astuce")}</strong><div>${escHtml(les.callout.text || "")}</div>`;
+    } else {
+      calloutEl.classList.add("hidden");
+      calloutEl.innerHTML = "";
+    }
+  }
 
   const linkBtn = document.getElementById("ld-link-btn");
   if (linkBtn) {
@@ -1829,7 +1897,7 @@ function renderFullSheet() {
     list.forEach((w) => {
       const btn = document.createElement("button");
       btn.className = `sheet-word-btn w-tier-${w.tier || 1} ${state.mastered[w.id] ? "is-mastered" : state.reviewQueue[w.id] ? "is-review" : ""}`;
-      btn.textContent = `${w.det || ""}${w.word}${w.fem ? "/" + w.fem : ""}${w.note ? " " + w.note : ""}`;
+      btn.textContent = `${w.det || ""}${w.word}${w.fem ? " / " + w.fem : ""}${w.note ? " " + w.note : ""}`;
       btn.addEventListener("click", () => {
         sfx.tap();
         if (typeof speakLearnCardSequence === "function") {
@@ -1866,6 +1934,7 @@ function renderFullSheet() {
 let qzItems = [], qzIdx = 0, qzScore = 0, qzCombo = 0, qzMaxCombo = 0, qzAnswered = false, qzRecap = [], qzPoolCache = [];
 
 function startQuiz(poolOverride = null) {
+  cancelExerciseAutoAdvance();
   qzPoolCache = poolOverride || getFilteredWords(activeListId);
   if (!qzPoolCache.length) return;
   const chosen = pickSessionWords(qzPoolCache, true);
@@ -1879,6 +1948,7 @@ function startQuiz(poolOverride = null) {
 }
 
 function renderQuizQuestion() {
+  cancelExerciseAutoAdvance();
   qzAnswered = false;
   const item = qzItems[qzIdx];
   const w = item.wordObj;
@@ -1887,17 +1957,25 @@ function renderQuizQuestion() {
   srcBadge.className = srcInfo.cls;
   srcBadge.textContent = srcInfo.label;
 
-  document.getElementById("qz-counter").textContent = `Question ${qzIdx + 1} / ${qzItems.length}`;
+  const qzCard = document.querySelector("#screen-quiz .card");
+  if (qzCard) qzCard.classList.remove("is-flash-good");
+
+  document.getElementById("qz-counter").textContent = `Q ${qzIdx + 1} / ${qzItems.length}`;
   document.getElementById("qz-combo").textContent = `🔥 ${qzCombo}`;
   document.getElementById("qz-progress").style.width = `${Math.round((qzIdx / qzItems.length) * 100)}%`;
   document.getElementById("qz-badges").innerHTML = `<span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat]}</span><span class="tier-pill tier-${w.tier || 1}">${TIER_LABELS[w.tier || 1]}</span>`;
   document.getElementById("qz-clue").innerHTML = `🔎 ${escHtml(w.clue)}`;
   document.getElementById("qz-sentence").innerHTML = `💬 ${escHtml(w.sentence)}`;
-  document.getElementById("qz-feedback").classList.add("hidden");
+  const fb = document.getElementById("qz-feedback");
+  fb.classList.add("hidden");
+  fb.innerHTML = "";
+  const qzFooter = document.getElementById("qz-sticky-footer");
+  if (qzFooter) qzFooter.classList.add("hidden");
   document.getElementById("qz-next").classList.add("hidden");
 
   const gapBox = document.getElementById("qz-gap");
   const optsBox = document.getElementById("qz-options");
+  optsBox.className = "options-grid is-compact-2col";
   optsBox.innerHTML = "";
   if (item.type === "gap") {
     document.getElementById("qz-prompt").textContent = "Complète le piège dans le mot :";
@@ -1935,7 +2013,8 @@ function handleQuizAnswer(isOk, clickedBtn, rightAns, w) {
     if (txt === matchText) b.classList.add("correct");
   });
   const fb = document.getElementById("qz-feedback");
-  fb.classList.remove("hidden");
+  const qzFooter = document.getElementById("qz-sticky-footer");
+  const nextBtn = document.getElementById("qz-next");
   if (isOk) {
     clickedBtn.classList.add("correct");
     qzScore++; qzCombo++;
@@ -1945,8 +2024,10 @@ function handleQuizAnswer(isOk, clickedBtn, rightAns, w) {
     awardCoinsGems(2, 0);
     addQuestProgress(1);
     sfx.ok();
-    fb.className = "feedback-box good";
-    fb.innerHTML = `<strong>✅ Bravo ! ${escHtml(w.det || "")}${highlightTrapsHtml(w.word, w.traps)}</strong><div>💡 ${escHtml(w.tip)}</div>`;
+    fb.classList.add("hidden");
+    fb.innerHTML = "";
+    if (qzFooter) qzFooter.classList.add("hidden");
+    nextBtn.classList.add("hidden");
   } else {
     clickedBtn.classList.add("wrong");
     qzCombo = 0;
@@ -1968,6 +2049,7 @@ function handleQuizAnswer(isOk, clickedBtn, rightAns, w) {
       </div>
     ` : "";
     fb.className = "feedback-box bad";
+    fb.classList.remove("hidden");
     fb.innerHTML = `
       <strong>❌ Presque ! La bonne orthographe est : ${escHtml(w.det || "")}${highlightTrapsHtml(w.word, w.traps)}</strong>
       ${explainBoxHtml}
@@ -1992,9 +2074,24 @@ function handleQuizAnswer(isOk, clickedBtn, rightAns, w) {
   checkBadges();
   updateTopbar();
   saveState();
-  const nextBtn = document.getElementById("qz-next");
-  nextBtn.classList.remove("hidden");
-  nextBtn.textContent = qzIdx === qzItems.length - 1 ? "Voir mes résultats 🎉" : "Suivant →";
+
+  if (isOk) {
+    scheduleExerciseAutoAdvance(
+      "screen-quiz",
+      "✅ Bravo ! +2 🪙  ·  Suite →",
+      900,
+      () => {
+        if (qzIdx < qzItems.length - 1) { qzIdx++; renderQuizQuestion(); }
+        else finishSession("quiz", qzScore, qzItems.length, qzMaxCombo, qzRecap);
+      },
+      document.querySelector("#screen-quiz .card")
+    );
+  } else {
+    cancelExerciseAutoAdvance();
+    if (qzFooter) qzFooter.classList.remove("hidden");
+    nextBtn.classList.remove("hidden");
+    nextBtn.textContent = qzIdx === qzItems.length - 1 ? "Voir mes résultats 🎉" : "Continuer →";
+  }
 }
 
 /* STEP 3: SCRAMBLE */
@@ -2003,6 +2100,7 @@ let scItems = [], scIdx = 0, scScore = 0, scCombo = 0, scMaxCombo = 0, scRecap =
 function isLetterChar(ch) { return /[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]/.test(ch); }
 
 function startScramble(poolOverride = null) {
+  cancelExerciseAutoAdvance();
   const pool = poolOverride || getFilteredWords(activeListId);
   if (!pool.length) return;
   scItems = [];
@@ -2020,6 +2118,7 @@ function startScramble(poolOverride = null) {
 }
 
 function renderScrambleItem() {
+  cancelExerciseAutoAdvance();
   scHadMistake = false; scDoneCurrent = false;
   const item = scItems[scIdx];
   const w = item.wordObj;
@@ -2028,6 +2127,9 @@ function renderScrambleItem() {
   const srcBadge = document.getElementById("sc-source-badge");
   srcBadge.className = srcInfo.cls;
   srcBadge.textContent = srcInfo.label;
+
+  const scCard = document.querySelector("#screen-scramble .card");
+  if (scCard) scCard.classList.remove("is-flash-good");
 
   document.getElementById("sc-counter").textContent = `Mot ${scIdx + 1} / ${scItems.length}`;
   document.getElementById("sc-combo").textContent = `🔥 ${scCombo}`;
@@ -2045,7 +2147,11 @@ function renderScrambleItem() {
   const chars = Array.from(scTargetWord);
   scSlots = chars.map((ch) => ({ char: isLetterChar(ch) ? "" : ch, fixed: !isLetterChar(ch), tileIdx: -1 }));
   scTiles = shuffleArr(chars.filter(isLetterChar)).map((ch) => ({ char: ch, used: false }));
-  document.getElementById("sc-feedback").classList.add("hidden");
+  const scFb = document.getElementById("sc-feedback");
+  scFb.classList.add("hidden");
+  scFb.innerHTML = "";
+  const scFooter = document.getElementById("sc-sticky-footer");
+  if (scFooter) scFooter.classList.add("hidden");
   document.getElementById("sc-next").classList.add("hidden");
   drawScrambleBoard();
   if (typeof speakWordObj === "function") speakWordObj(w);
@@ -2105,6 +2211,8 @@ function validateScramble() {
   const built = scSlots.map((s) => s.char).join("");
   const w = scItems[scIdx].wordObj;
   const fb = document.getElementById("sc-feedback");
+  const scFooter = document.getElementById("sc-sticky-footer");
+  const nxt = document.getElementById("sc-next");
   if (built === scTargetWord) {
     scDoneCurrent = true;
     state.seen[w.id] = true;
@@ -2118,16 +2226,26 @@ function validateScramble() {
     } else scCombo = 0;
     sfx.ok();
     drawScrambleBoard("ok");
-    fb.className = "feedback-box good";
-    fb.classList.remove("hidden");
-    fb.innerHTML = `<strong>✅ Parfait ! ${highlightTrapsHtml(scTargetWord, w.traps)}</strong><div>💡 ${escHtml(w.tip)}</div>`;
+    fb.classList.add("hidden");
+    fb.innerHTML = "";
+    if (scFooter) scFooter.classList.add("hidden");
+    nxt.classList.add("hidden");
     scRecap.push({ wordObj: w, ok: !scHadMistake, note: scTargetWord });
     checkBadges();
     updateTopbar();
+    saveState();
     document.getElementById("sc-combo").textContent = `🔥 ${scCombo}`;
-    const nxt = document.getElementById("sc-next");
-    nxt.classList.remove("hidden");
-    nxt.textContent = scIdx === scItems.length - 1 ? "Voir mes résultats 🎉" : "Mot suivant →";
+    const toastMsg = scHadMistake ? "✅ Mot reconstitué !  ·  Suite →" : "✅ Parfait ! +3 🪙  ·  Suite →";
+    scheduleExerciseAutoAdvance(
+      "screen-scramble",
+      toastMsg,
+      900,
+      () => {
+        if (scIdx < scItems.length - 1) { scIdx++; renderScrambleItem(); }
+        else finishSession("scramble", scScore, scItems.length, scMaxCombo, scRecap);
+      },
+      document.querySelector("#screen-scramble .card")
+    );
   } else {
     scHadMistake = true; scCombo = 0;
     state.reviewQueue[w.id] = true;
@@ -2145,6 +2263,7 @@ function validateScramble() {
 let dcItems = [], dcIdx = 0, dcScore = 0, dcCombo = 0, dcMaxCombo = 0, dcRecap = [], dcHintLevel = 0, dcResolved = false, dcFirstTry = true, activeInputEl = null;
 
 function startDictation(poolOverride = null) {
+  cancelExerciseAutoAdvance();
   const pool = poolOverride || getFilteredWords(activeListId);
   if (!pool.length) return;
   dcItems = pickSessionWords(pool, true);
@@ -2154,6 +2273,7 @@ function startDictation(poolOverride = null) {
 }
 
 function renderDictationItem() {
+  cancelExerciseAutoAdvance();
   dcHintLevel = 0; dcResolved = false; dcFirstTry = true;
   const w = dcItems[dcIdx];
   const srcInfo = getWordListSourceInfo(w);
@@ -2161,11 +2281,14 @@ function renderDictationItem() {
   srcBadge.className = srcInfo.cls;
   srcBadge.textContent = srcInfo.label;
 
+  const dcCard = document.querySelector("#screen-dictation .card");
+  if (dcCard) dcCard.classList.remove("is-flash-good");
+
   document.getElementById("dc-counter").textContent = `Dictée ${dcIdx + 1} / ${dcItems.length}`;
   document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
   document.getElementById("dc-progress").style.width = `${Math.round((dcIdx / dcItems.length) * 100)}%`;
   document.getElementById("dc-badges").innerHTML = `<span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat]}</span><span class="tier-pill tier-${w.tier || 1}">${TIER_LABELS[w.tier || 1]}</span>${w.note ? `<span class="tier-pill">${escHtml(w.note)}</span>` : ""}`;
-  document.getElementById("dc-clue").innerHTML = `🔎 <strong>Indice de sens :</strong> ${escHtml(w.clue)}`;
+  document.getElementById("dc-clue").innerHTML = `🔎 <strong>Indice :</strong> ${escHtml(w.clue)}`;
   document.getElementById("dc-sentence").innerHTML = `💬 ${escHtml(w.sentence)}`;
 
   const detEl = document.getElementById("dc-det");
@@ -2183,7 +2306,11 @@ function renderDictationItem() {
   document.getElementById("dc-hint-sil").classList.add("hidden");
   document.getElementById("dc-hint-btn").disabled = false;
   document.getElementById("dc-submit-btn").disabled = false;
-  document.getElementById("dc-feedback").classList.add("hidden");
+  const dcFb = document.getElementById("dc-feedback");
+  dcFb.classList.add("hidden");
+  dcFb.innerHTML = "";
+  const dcFooter = document.getElementById("dc-sticky-footer");
+  if (dcFooter) dcFooter.classList.add("hidden");
   document.getElementById("dc-next").classList.add("hidden");
 
   activeInputEl = mainIn;
@@ -2247,7 +2374,7 @@ function checkDictationAnswer(e) {
   const allOk = mainOk && femOk;
 
   const fb = document.getElementById("dc-feedback");
-  fb.classList.remove("hidden");
+  const dcFooter = document.getElementById("dc-sticky-footer");
   dcResolved = true;
   state.seen[w.id] = true;
   mainIn.disabled = true; femIn.disabled = true;
@@ -2257,6 +2384,7 @@ function checkDictationAnswer(e) {
   if (allOk) {
     mainIn.className = "dict-input state-good";
     if (w.fem) femIn.className = "dict-input state-good";
+    let coinsEarned = 0;
     if (dcFirstTry && dcHintLevel === 0) {
       state.mastered[w.id] = true;
       delete state.reviewQueue[w.id];
@@ -2265,27 +2393,46 @@ function checkDictationAnswer(e) {
       state.bestStreak = Math.max(state.bestStreak, dcCombo);
       addXp(18);
       state.stars += 1;
+      coinsEarned = 5;
       awardCoinsGems(5, 0);
       addQuestProgress(1);
     } else if (dcFirstTry) {
       dcScore++;
       addXp(10);
+      coinsEarned = 3;
       awardCoinsGems(3, 0);
       addQuestProgress(1);
     }
     sfx.ok();
-    const extraAlt = mainAltMatched && w.altNote ? `<div class="subtle-note" style="color:#166534;">ℹ️ ${escHtml(w.altNote)}</div>` : "";
-    const hintNote = (dcHintLevel > 0 || !dcFirstTry)
-      ? `<div class="subtle-note" style="color:#8A5A12; font-weight:850;">💡 Réussi avec aide ! Refais-le sans indice pour valider le mot 🌟.</div>`
-      : "";
-    fb.className = "feedback-box good";
-    fb.innerHTML = `<strong>🌟 Bravo ! ${escHtml(w.det || "")}${highlightTrapsHtml(w.word, w.traps)}${w.fem ? " / " + highlightTrapsHtml(w.fem, w.traps) : ""}</strong>${hintNote}${extraAlt}<div>💡 ${escHtml(w.tip)}</div>`;
+    fb.classList.add("hidden");
+    fb.innerHTML = "";
+    if (dcFooter) dcFooter.classList.add("hidden");
+    document.getElementById("dc-next").classList.add("hidden");
     dcRecap.push({ wordObj: w, ok: true, note: `${w.det || ""}${w.word}` });
-    showDictationNext();
+    document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
+    checkBadges();
+    updateTopbar();
+    saveState();
+
+    const toastMsg = coinsEarned > 0
+      ? (dcHintLevel > 0 ? `✅ Réussi (+${coinsEarned} 🪙, avec indice)  ·  Suite →` : `🌟 Bravo ! +${coinsEarned} 🪙  ·  Suite →`)
+      : "✅ Bravo !  ·  Suite →";
+    scheduleExerciseAutoAdvance(
+      "screen-dictation",
+      toastMsg,
+      dcHintLevel === 0 && dcFirstTry ? 900 : 1050,
+      () => {
+        if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
+        else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
+      },
+      document.querySelector("#screen-dictation .card")
+    );
+    return;
   } else {
     mainIn.className = mainOk ? "dict-input state-good" : "dict-input state-bad";
     if (w.fem) femIn.className = femOk ? "dict-input state-good" : "dict-input state-bad";
     dcCombo = 0; state.reviewQueue[w.id] = true; sfx.ko();
+    fb.classList.remove("hidden");
     let diffHtml = "";
     if (!mainOk) {
       const d = renderLcsDiff(w.word, valMain);
@@ -2316,10 +2463,9 @@ function checkDictationAnswer(e) {
       ${explainBoxHtml}
       <div>💡 ${escHtml(w.tip)}</div>
       <div class="retype-box">
-        <label for="dc-retype-input" style="font-weight:850; font-size:0.9rem; color:#7F1D1D;">✍️ Recopie « <strong>${escHtml(expectedCopy)}</strong> » une fois pour le graver :</label>
+        <label for="dc-retype-input" style="font-weight:850; font-size:0.9rem; color:#7F1D1D;">✍️ Optionnel : recopie « <strong>${escHtml(expectedCopy)}</strong> » pour le graver :</label>
         <div class="input-row">
           <input id="dc-retype-input" class="dict-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" placeholder="Recopie exactement ici...">
-          <button id="dc-skip-retype" type="button" class="btn btn-soft btn-sm">Passer →</button>
         </div>
       </div>
     `;
@@ -2347,11 +2493,19 @@ function checkDictationAnswer(e) {
         retypeIn.className = "dict-input state-good";
         retypeIn.disabled = true;
         sfx.ok();
-        showDictationNext();
+        scheduleExerciseAutoAdvance(
+          "screen-dictation",
+          "✅ Bien gravé !  ·  Suite →",
+          650,
+          () => {
+            if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
+            else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
+          },
+          document.querySelector("#screen-dictation .card")
+        );
       }
     });
-    document.getElementById("dc-skip-retype").addEventListener("click", showDictationNext);
-    setTimeout(() => retypeIn.focus(), 50);
+    showDictationNext();
     dcRecap.push({ wordObj: w, ok: false, note: `Écrit : ${valMain}${w.fem ? " / " + valFem : ""} → ${w.word}${w.fem ? " / " + w.fem : ""}` });
   }
   document.getElementById("dc-combo").textContent = `🔥 ${dcCombo}`;
@@ -2361,9 +2515,11 @@ function checkDictationAnswer(e) {
 }
 
 function showDictationNext() {
+  const dcFooter = document.getElementById("dc-sticky-footer");
+  if (dcFooter) dcFooter.classList.remove("hidden");
   const nxt = document.getElementById("dc-next");
   nxt.classList.remove("hidden");
-  nxt.textContent = dcIdx === dcItems.length - 1 ? "Terminer la dictée 🎉" : "Mot suivant →";
+  nxt.textContent = dcIdx === dcItems.length - 1 ? "Terminer la dictée 🎉" : "Continuer →";
 }
 
 /* DICTÉES RESULTS */
@@ -2562,27 +2718,6 @@ function initApp() {
   document.getElementById("btn-hud-compass").addEventListener("click", () => {
     sfx.tap(); renderQuestMap(); openModal("modal-compass");
   });
-  const mapZoomInBtn = document.getElementById("map-zoom-in");
-  if (mapZoomInBtn) {
-    mapZoomInBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (typeof World25D !== "undefined" && typeof World25D.zoomBy === "function") World25D.zoomBy(1.3);
-    });
-  }
-  const mapZoomOutBtn = document.getElementById("map-zoom-out");
-  if (mapZoomOutBtn) {
-    mapZoomOutBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (typeof World25D !== "undefined" && typeof World25D.zoomBy === "function") World25D.zoomBy(1 / 1.3);
-    });
-  }
-  const mapZoomResetBtn = document.getElementById("map-zoom-reset");
-  if (mapZoomResetBtn) {
-    mapZoomResetBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (typeof World25D !== "undefined" && typeof World25D.resetView === "function") World25D.resetView();
-    });
-  }
   document.querySelectorAll("#map-region-bar [data-region]").forEach((btn) => {
     btn.addEventListener("click", () => {
       sfx.tap();
@@ -2679,14 +2814,6 @@ function initApp() {
       if (!lid) return;
       sfx.tap();
       openLessonsScreen(lid);
-    });
-  }
-
-  const interactBtn = document.getElementById("hud-interact-btn");
-  if (interactBtn) {
-    interactBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (typeof World25D !== "undefined" && typeof World25D.triggerInteract === "function") World25D.triggerInteract();
     });
   }
 
@@ -2861,10 +2988,24 @@ function initApp() {
   });
 
   // Quiz
+  const okToastBtn = document.getElementById("exercise-ok-toast");
+  if (okToastBtn) {
+    okToastBtn.addEventListener("click", () => {
+      sfx.tap();
+      flushExerciseAutoAdvance();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && exerciseAutoAdvanceFn && (Date.now() - exerciseAutoAdvanceAt > 150)) {
+      e.preventDefault();
+      flushExerciseAutoAdvance();
+    }
+  });
   document.getElementById("qz-speak").addEventListener("click", () => {
     if (typeof speakWordObj === "function") speakWordObj(qzItems[qzIdx]?.wordObj);
   });
   document.getElementById("qz-next").addEventListener("click", () => {
+    cancelExerciseAutoAdvance();
     if (qzIdx < qzItems.length - 1) { qzIdx++; renderQuizQuestion(); }
     else finishSession("quiz", qzScore, qzItems.length, qzMaxCombo, qzRecap);
   });
@@ -2897,6 +3038,7 @@ function initApp() {
   });
   document.getElementById("sc-check").addEventListener("click", validateScramble);
   document.getElementById("sc-next").addEventListener("click", () => {
+    cancelExerciseAutoAdvance();
     if (scIdx < scItems.length - 1) { scIdx++; renderScrambleItem(); }
     else finishSession("scramble", scScore, scItems.length, scMaxCombo, scRecap);
   });
@@ -2929,6 +3071,7 @@ function initApp() {
   });
   document.getElementById("dc-form").addEventListener("submit", checkDictationAnswer);
   document.getElementById("dc-next").addEventListener("click", () => {
+    cancelExerciseAutoAdvance();
     if (dcIdx < dcItems.length - 1) { dcIdx++; renderDictationItem(); }
     else finishSession("dictation", dcScore, dcItems.length, dcMaxCombo, dcRecap);
   });
@@ -2986,7 +3129,7 @@ function initApp() {
   const getCurrentAppVersion = () => (
     typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
       ? APP_VERSION.trim()
-      : "1.0.3"
+      : "1.0.6"
   );
   const compareVersions = (a, b) => {
     const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);

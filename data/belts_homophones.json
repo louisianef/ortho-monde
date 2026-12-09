@@ -190,6 +190,118 @@
           "tip": "On peut remplacer par « était » (verbe être) : Albane était à l'école. → donc « est ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "La rivière ",
+          "after": " calme ce matin.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (verbe être) : La rivière était calme → « est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Paul ",
+          "after": " Léa préparent un gâteau aux pommes.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut dire « et puis » : Paul et puis Léa → « et ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Cette montagne ",
+          "after": " haute et enneigée.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » : Cette montagne était haute → « est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "J'emporte mon cahier ",
+          "after": " ma trousse en classe.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On relie deux noms avec « et puis » → « et ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le train ",
+          "after": " déjà arrivé sur le quai.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut remplacer par « était » (auxiliaire être) → « est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle écoute la musique ",
+          "after": " chante en même temps.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On relie deux actions (« et puis chante ») → « et ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce sentier ",
+          "after": " bordé de grands sapins.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "Verbe être remplaçable par « était » → « est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " après, nous visiterons le château ?",
+          "options": [
+            "Et",
+            "Est"
+          ],
+          "answer": "Et",
+          "tip": "On peut dire « Et puis après… » → « Et ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Mon sac ",
+          "after": " rouge et très solide.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "est",
+          "tip": "On peut dire « Mon sac était rouge » → « est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le vent souffle ",
+          "after": " fait danser les feuilles.",
+          "options": [
+            "et",
+            "est"
+          ],
+          "answer": "et",
+          "tip": "On peut dire « et puis fait danser » → « et ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -379,6 +491,118 @@
           "tip": "Indique l'appartenance devant un nom : on peut remplacer par « mon » ou « ton » → « son ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "Mes cousins ",
+          "after": " partis en randonnée ce matin.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "Verbe être au pluriel remplaçable par « étaient » → « sont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Lucas range ",
+          "after": " vélo dans l'abri du jardin.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "On peut remplacer par « mon » ou « ton » → déterminant « son ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Les étoiles ",
+          "after": " très brillantes cette nuit.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "On peut dire « Les étoiles étaient très brillantes » → « sont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle cherche ",
+          "after": " carnet de croquis partout.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Déterminant possessif (= « mon » carnet) → « son ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ces deux chiots ",
+          "after": " déjà joueurs dès le réveil.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "Verbe être au pluriel (« étaient déjà joueurs ») → « sont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " cartable bleu pèse une tonne !",
+          "options": [
+            "Son",
+            "Sont"
+          ],
+          "answer": "Son",
+          "tip": "On peut remplacer par « Mon cartable bleu » → « Son ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Où ",
+          "after": " passés les feutres de couleur ?",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "On peut dire « Où étaient passés… » → « sont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le renard quitte ",
+          "after": " terrier au crépuscule.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Indique l'appartenance (« mon terrier ») → « son ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ces deux livres ",
+          "after": " passionnants du début à la fin.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "sont",
+          "tip": "On peut dire « étaient passionnants » → « sont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il retrouve toujours ",
+          "after": " chemin grâce à la boussole.",
+          "options": [
+            "son",
+            "sont"
+          ],
+          "answer": "son",
+          "tip": "Déterminant possessif (= « mon chemin ») → « son ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -567,6 +791,118 @@
           "answer": "à",
           "tip": "« à » (avec accent grave) est une préposition invariable : on ne peut pas la remplacer par « avait ».",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "before": "Nora ",
+          "after": " trouvé un coquillage nacré sur la plage.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "Verbe avoir remplaçable par « avait » : Nora avait trouvé → « a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Nous partons ",
+          "after": " l'école à huit heures précises.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "On ne peut pas dire « avait l'école » → préposition « à ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce musée ",
+          "after": " une collection magnifique de masques.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "On peut remplacer par « avait » → verbe « a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Je préfère les tartines ",
+          "after": " la confiture de fraises.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "On ne peut pas dire « avait la confiture » → préposition « à ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le boulanger ",
+          "after": " cuit des pains dorés dès l'aube.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "Verbe avoir au passé composé (« avait cuit ») → « a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle écrit une lettre ",
+          "after": " sa correspondante canadienne.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "Préposition invariable (impossible de dire « avait sa correspondante ») → « à ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il y ",
+          "after": " beaucoup de nuages au-dessus du port.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "On peut remplacer par « Il y avait » → verbe « a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " demain matin, les voyageurs !",
+          "options": [
+            "A",
+            "À"
+          ],
+          "answer": "À",
+          "tip": "Expression de temps invariable (« Avait demain » est impossible) → « À ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Qui ",
+          "after": " laissé la fenêtre du salon ouverte ?",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "a",
+          "tip": "On peut dire « Qui avait laissé… » → « a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce vélo appartient ",
+          "after": " mon frère jumeau.",
+          "options": [
+            "a",
+            "à"
+          ],
+          "answer": "à",
+          "tip": "Préposition invariable indiquant à qui il appartient → « à ».",
+          "origin": "generated"
         }
       ]
     },
@@ -774,6 +1110,128 @@
           "tip": "C'est le verbe avoir au pluriel : on peut dire « avaient » → « ont ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "En classe, ",
+          "after": " observe les oiseaux dans la cour.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative remplaçable par « il observe » → « on ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " a rien entendu à cause du tonnerre.",
+          "options": [
+            "On",
+            "On n'",
+            "Ont"
+          ],
+          "answer": "On n'",
+          "tip": "Présence de « rien » (négation) → on entend la liaison du « n' » → « On n' ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Les élèves ",
+          "after": " terminé leur fresque murale.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "On peut remplacer par « avaient » (verbe avoir) → « ont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "La nuit, ",
+          "after": " entend parfois hululer la chouette.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Phrase affirmative (= « il entend ») → « on ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ici, ",
+          "after": " utilise jamais de feutres sur le tableau.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Présence du mot négatif « jamais » → « on n' ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Mes voisines ",
+          "after": " adopté un petit chat tigré.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "On peut dire « Mes voisines avaient adopté » → « ont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Demain, ",
+          "after": " ira visiter le palais royal.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on",
+          "tip": "Pronom sujet (= « il ira ») → « on ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Malheureusement, ",
+          "after": " a plus assez de peinture bleue.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Présence de « plus » au sens négatif (= ne… plus) → « on n' ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Quelles belles fleurs ils ",
+          "after": " cueillies ce matin !",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "ont",
+          "tip": "On peut dire « ils avaient cueillies » → « ont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Dans ce silence, ",
+          "after": " aperçoit même pas un insecte.",
+          "options": [
+            "on",
+            "on n'",
+            "ont"
+          ],
+          "answer": "on n'",
+          "tip": "Présence de « pas » (négation) → « on n' ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -972,6 +1430,124 @@
           "tip": "C'est le verbe mettre conjugué au présent (on peut dire « mettait ») → « met ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "Je range ",
+          "after": " cahiers dans mon casier avant de partir.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mes",
+          "tip": "On peut dire « les miens » (déterminant possessif pluriel) → « mes ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il voudrait sortir jouer, ",
+          "after": " il pleut à verse.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mais",
+          "tip": "On peut remplacer par « pourtant » → conjonction « mais ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Maman ",
+          "after": " les tartes chaudes sur la table.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "met",
+          "tip": "Verbe mettre remplaçable par « mettait » → « met ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Veux-tu lire une bande dessinée ",
+          "after": " un roman d'aventure ?",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "ou",
+          "tip": "Exprime un choix (« ou bien ») → « ou » sans accent.",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " as-tu posé les clés de la maison ?",
+          "options": [
+            "Ou",
+            "Où"
+          ],
+          "answer": "Où",
+          "tip": "Indique un lieu (impossible de dire « Ou bien ») → « Où ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Voici la clairière ",
+          "after": " nous avons pique-niqué l'été dernier.",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "où",
+          "tip": "Indique un lieu → « où » avec accent grave.",
+          "origin": "generated"
+        },
+        {
+          "before": "Chaque matin, ",
+          "after": " chaussures attendent près de l'entrée.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mes",
+          "tip": "On peut dire « les miennes » devant le nom pluriel « chaussures » → « mes ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce film est court, ",
+          "after": " la fin est vraiment surprenante.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "mais",
+          "tip": "Opposition remplaçable par « pourtant » → « mais ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Tu choisis du jus d'orange ",
+          "after": " de l'eau fraîche ?",
+          "options": [
+            "ou",
+            "où"
+          ],
+          "answer": "ou",
+          "tip": "Choix entre deux boissons (« ou bien ») → « ou ».",
+          "origin": "generated"
+        },
+        {
+          "before": "En hiver, Léo ",
+          "after": " toujours son bonnet en laine.",
+          "options": [
+            "mes",
+            "mais",
+            "met"
+          ],
+          "answer": "met",
+          "tip": "On peut dire « Léo mettait toujours… » → verbe « met ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -1161,6 +1737,118 @@
           "answer": "se",
           "tip": "Pronom personnel placé devant un verbe pronominal → « se ».",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "before": "Regarde ",
+          "after": " grands arbres au fond du parc !",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ces",
+          "tip": "On montre les arbres (= « ces arbres-là ») → démonstratif « ces ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Emma prête souvent ",
+          "after": " feutres à sa voisine.",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ses",
+          "tip": "Appartenance (= « les siens / à elle ») → possessif « ses ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " soir, nous observerons les constellations au télescope.",
+          "options": [
+            "Ce",
+            "Se"
+          ],
+          "answer": "Ce",
+          "tip": "Placé devant le nom « soir » (démonstratif) → « Ce ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le chaton ",
+          "after": " roule en boule près de la cheminée.",
+          "options": [
+            "ce",
+            "se"
+          ],
+          "answer": "se",
+          "tip": "Placé devant le verbe pronominal « roule » (je me roule) → « se ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " un voyage extraordinaire à travers l'Asie.",
+          "options": [
+            "C'est",
+            "S'est"
+          ],
+          "answer": "C'est",
+          "tip": "Signifie « Cela est » → « C'est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "La grenouille ",
+          "after": " cachée sous une large feuille de nénuphar.",
+          "options": [
+            "c'est",
+            "s'est"
+          ],
+          "answer": "s'est",
+          "tip": "Verbe pronominal « se cacher » (« je me suis cachée ») → « s'est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " un matin brumeux de novembre.",
+          "options": [
+            "C'était",
+            "S'était"
+          ],
+          "answer": "C'était",
+          "tip": "Signifie « Cela était » → « C'était ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il ",
+          "after": " levé de bonne heure pour admirer le lever du soleil.",
+          "options": [
+            "c'est",
+            "s'est"
+          ],
+          "answer": "s'est",
+          "tip": "Verbe pronominal « se lever » → « s'est ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le voyageur a perdu ",
+          "after": " billets dans sa poche.",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ses",
+          "tip": "Ce sont les siens (= ses billets à lui) → « ses ».",
+          "origin": "generated"
+        },
+        {
+          "before": "On voit ",
+          "after": " magnifiques lanternes briller dans la rue.",
+          "options": [
+            "ses",
+            "ces"
+          ],
+          "answer": "ces",
+          "tip": "On montre les lanternes (« celles-là ») → « ces ».",
+          "origin": "generated"
         }
       ]
     },
@@ -1367,6 +2055,128 @@
           "answer": "er",
           "tip": "On peut remplacer par l'infinitif « vendre » (après une préposition ou un verbe conjugué) : terminaison « -er ».",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "before": "Les maçons ont termin",
+          "after": " la restauration du rempart.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut remplacer par « vendu » (ils ont vendu) → participe passé « -é ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il faut prépar",
+          "after": " son sac la veille du départ.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "On peut remplacer par « vendre » (il faut vendre) → infinitif « -er ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Autrefois, ce moulin tourn",
+          "after": " grâce au vent du large.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut remplacer par « vendait » (imparfait avec « ce moulin ») → « -ait ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle aime dessin",
+          "after": " des animaux fantastiques dans son carnet.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "Après « aime », on peut dire « vendre » → infinitif « -er ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le marin a retrouv",
+          "after": " une vieille carte roulée dans un coffre.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "On peut dire « Le marin a vendu… » → « -é ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Pendant l'hiver, la neige tomb",
+          "after": " doucement sur les toits.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "On peut dire « la neige vendait » (imparfait) → « -ait ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle achète des écouteurs pour écout",
+          "after": " son histoire audio préférée.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "Après « pour », on peut dire « pour vendre » → infinitif « -er ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce spectacle très color",
+          "after": " a émerveillé tous les enfants.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "é",
+          "tip": "Adjectif / participe passé (« un spectacle vendu ») → « -é ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Avant de travers",
+          "after": " la rue, regarde bien à gauche et à droite.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "er",
+          "tip": "Après « avant de », on peut dire « vendre » → infinitif « -er ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le conteur parl",
+          "after": " à voix basse autour du feu.",
+          "options": [
+            "é",
+            "er",
+            "ait"
+          ],
+          "answer": "ait",
+          "tip": "Action passée durable (= « le conteur vendait ») → imparfait « -ait ».",
+          "origin": "generated"
         }
       ]
     },
@@ -1581,6 +2391,133 @@
           "tip": "Pronom relatif qui signifie « de qui » ou « de quoi » (ex. parlé de lui/de ce film) : « dont ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "Pose ton sac juste ",
+          "after": ", près de la porte.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "là",
+          "tip": "Indique un lieu (= ici) → « là ».",
+          "origin": "generated"
+        },
+        {
+          "before": "L'histoire ",
+          "after": " il nous parle se déroule en Inde.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "dont",
+          "tip": "Signifie « de laquelle / de qui » (il nous parle de cette histoire) → « dont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Tu as fini tes devoirs ? Tu ",
+          "after": " fait très vite !",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "l'as",
+          "tip": "On peut dire « tu l'avais fait » avec « tu » → « l'as » avec un -s.",
+          "origin": "generated"
+        },
+        {
+          "before": "Il a beaucoup neigé, ",
+          "after": " les routes sont glissantes.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "donc",
+          "tip": "Signifie « par conséquent » → « donc ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Voici ",
+          "after": " clé d'or qui ouvre la malle.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "la",
+          "tip": "Article défini devant le nom féminin « clé » → « la ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce poème était si beau que Maya ",
+          "after": " appris par cœur.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "l'a",
+          "tip": "On peut dire « Maya l'avait appris » (sujet Maya = elle) → « l'a ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce mystère vient ",
+          "after": " ne sait quelle planète lointaine.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "d'on",
+          "tip": "Signifie « de + on » dans l'expression « d'on ne sait… » → « d'on ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Regarde cette tour : j'ai envie de ",
+          "after": " photographier.",
+          "options": [
+            "la",
+            "là",
+            "l'a",
+            "l'as"
+          ],
+          "answer": "la",
+          "tip": "Pronom devant un verbe remplaçant « cette tour » → « la ».",
+          "origin": "generated"
+        },
+        {
+          "before": "L'artisan ",
+          "after": " je te parlais fabrique des marionnettes.",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "dont",
+          "tip": "Pronom relatif signifiant « de qui » → « dont ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Dépêche-toi ",
+          "after": ", le spectacle commence bientôt !",
+          "options": [
+            "dont",
+            "donc",
+            "d'on"
+          ],
+          "answer": "donc",
+          "tip": "Mot qui marque l'insistance / la conséquence → « donc ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -1769,6 +2706,118 @@
           "answer": "s'y",
           "tip": "Signifie « se + là-bas / à cela » devant un verbe (je m'y vois, je m'y fie) → « s'y ».",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "before": "",
+          "after": " tu relis bien ta dictée, tu éviteras les pièges.",
+          "options": [
+            "Si",
+            "S'y"
+          ],
+          "answer": "Si",
+          "tip": "Exprime une condition → « Si ».",
+          "origin": "generated"
+        },
+        {
+          "before": "La bibliothèque est ouverte : Léa ",
+          "after": " rend chaque mercredi.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Signifie « se rend là-bas » (je m'y rends) → « s'y ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Il est sorti ",
+          "after": " prendre son parapluie !",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Indique l'absence (contraire de « avec ») → « sans ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le cheval a eu peur et ",
+          "after": " est retourné au galop.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Pronom devant un verbe (« je m'en suis retourné ») → « s'en ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Cette sculpture est ",
+          "after": " grande qu'on l'aperçoit de loin.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "si",
+          "tip": "Signifie « tellement » devant un adjectif → « si ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le labyrinthe est complexe : même les guides ",
+          "after": " perdent parfois.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Pronom devant un verbe (= se perdent là-dedans) → « s'y ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Elle a résolu toute l'énigme ",
+          "after": " aucune aide.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Préposition marquant l'absence (= aucune aide) → « sans ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Lorsque l'orage éclate, les oiseaux ",
+          "after": " vont se cacher.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "s'en",
+          "tip": "Fait partie du verbe pronominal « s'en aller » → « s'en ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Pour réussir ce plongeon, il ",
+          "after": " prend à deux fois.",
+          "options": [
+            "si",
+            "s'y"
+          ],
+          "answer": "s'y",
+          "tip": "Pronom « se + y » devant « prend » (« je m'y prends ») → « s'y ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Cette équipe travaille ",
+          "after": " relâche pour terminer la maquette.",
+          "options": [
+            "sans",
+            "s'en"
+          ],
+          "answer": "sans",
+          "tip": "Signifie « avec zéro relâche » (préposition) → « sans ».",
+          "origin": "generated"
         }
       ]
     },
@@ -1975,6 +3024,128 @@
           "tip": "Déterminant qui s'accorde en genre et en nombre avec le nom qu'il accompagne → « quelles ».",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "before": "Tu ",
+          "after": " choisir la couleur de ton dragon dans l'atelier.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peux",
+          "tip": "Verbe pouvoir avec « tu » → toujours un -x : « peux ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ajoute un ",
+          "after": " de cannelle dans la pâte à crêpes.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peu",
+          "tip": "Quantité (contraire de « beaucoup ») → invariable « peu ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Cette grenouille enchantée ",
+          "after": " devenir une princesse !",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peut",
+          "tip": "Verbe pouvoir avec « cette grenouille » (= elle) → « peut ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " pays aimerais-tu visiter l'an prochain ?",
+          "options": [
+            "Quel",
+            "Quelle",
+            "Qu'elle"
+          ],
+          "answer": "Quel",
+          "tip": "Déterminant devant le nom masculin singulier « pays » → « Quel ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Je crois ",
+          "after": " a compris toute l'astuce du jeu !",
+          "options": [
+            "quel",
+            "quelle",
+            "qu'elle"
+          ],
+          "answer": "qu'elle",
+          "tip": "On peut remplacer par « qu'il a compris » → « qu'elle ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " chance d'observer ces deux pandas dans les bambous !",
+          "options": [
+            "Quel",
+            "Quelle",
+            "Qu'elle"
+          ],
+          "answer": "Quelle",
+          "tip": "Déterminant devant le nom féminin singulier « chance » → « Quelle ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " trésors cache donc ce coffre ancien ?",
+          "options": [
+            "Quels",
+            "Quelles",
+            "Qu'elles"
+          ],
+          "answer": "Quels",
+          "tip": "Déterminant devant le nom masculin pluriel « trésors » → « Quels ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Voici les lanternes ",
+          "after": " ont fabriquées pour la fête.",
+          "options": [
+            "quels",
+            "quelles",
+            "qu'elles"
+          ],
+          "answer": "qu'elles",
+          "tip": "On peut remplacer par « qu'ils ont fabriquées » → « qu'elles ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " belles mosaïques géométriques sur ce mur !",
+          "options": [
+            "Quels",
+            "Quelles",
+            "Qu'elles"
+          ],
+          "answer": "Quelles",
+          "tip": "Déterminant devant le nom féminin pluriel « mosaïques » → « Quelles ».",
+          "origin": "generated"
+        },
+        {
+          "before": "À la fin de l'exercice, je ",
+          "after": " vérifier mes progrès sur la carte.",
+          "options": [
+            "peu",
+            "peut",
+            "peux"
+          ],
+          "answer": "peux",
+          "tip": "Verbe pouvoir avec « je » → toujours un -x : « peux ».",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -2163,6 +3334,118 @@
           "answer": "tout",
           "tip": "Désigne l'ensemble de façon singulière/neutre (sans nom masculin pluriel derrière) → « tout ».",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "before": "Les visiteurs admirent le palais ; la beauté de ses jardins ",
+          "after": " plaît énormément.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Placé devant le verbe « plaît » (= à eux) : invariable sans -s → « leur ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Avant le départ, les cyclistes vérifient ",
+          "after": " casques.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Devant le nom pluriel « casques » → prend un -s : « leurs ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Les trois sœurs partagent ",
+          "after": " grand secret avec le maître.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Devant le nom singulier « grand secret » → pas de -s : « leur ».",
+          "origin": "generated"
+        },
+        {
+          "before": "",
+          "after": " les élèves de la classe connaissent maintenant le passé composé.",
+          "options": [
+            "Tout",
+            "Tous"
+          ],
+          "answer": "Tous",
+          "tip": "Déterminant devant « les élèves » (masculin pluriel) → « Tous ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Ce matin, ",
+          "after": " le village célèbre le printemps.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tout",
+          "tip": "Devant « le village » (masculin singulier) → « tout ».",
+          "origin": "generated"
+        },
+        {
+          "before": "J'ai retrouvé mes anciens camarades et je ",
+          "after": " ai prêté mes cartes.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leur",
+          "tip": "Placé devant le verbe « ai prêté » (= à eux) : jamais de -s ! → « leur ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Dans ce spectacle, ",
+          "after": " les spectateurs rient de bon cœur.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tous",
+          "tip": "Devant « les spectateurs » (masculin pluriel) → « tous ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Les musiciens accordent ",
+          "after": " instruments traditionnels.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Devant le nom pluriel « instruments » → « leurs ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Le chaton est ",
+          "after": " content d'avoir une balle bleue.",
+          "options": [
+            "tout",
+            "tous"
+          ],
+          "answer": "tout",
+          "tip": "Adverbe devant l'adjectif « content » (= complètement) → « tout ».",
+          "origin": "generated"
+        },
+        {
+          "before": "Les lectrices rangent ",
+          "after": " albums préférés sur l'étagère.",
+          "options": [
+            "leur",
+            "leurs"
+          ],
+          "answer": "leurs",
+          "tip": "Devant le nom pluriel « albums » → prend un -s : « leurs ».",
+          "origin": "generated"
         }
       ]
     }

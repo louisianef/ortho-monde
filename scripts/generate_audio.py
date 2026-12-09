@@ -8,6 +8,7 @@ import base64
 import io
 import json
 import os
+import random
 import re
 import time
 import unicodedata
@@ -18,14 +19,14 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 AUDIO_DIR = ROOT / "audio"
 
-# Edge Neural fallback defaults (used cleanly by CI when offline/no API key)
-EDGE_VOICE = "fr-FR-DeniseNeural"
-EDGE_RATE = "-4%"
-EDGE_PITCH = "+2Hz"
+# Edge Neural defaults (used locally for free offline audio & preserved by CI)
+EDGE_VOICE = "fr-FR-VivienneMultilingualNeural"
+EDGE_RATE = "-2%"
+EDGE_PITCH = "+0Hz"
 
 # Gemini 3.8 TTS expressive French teacher defaults
 GEMINI_MODEL = "gemini-3.8-flash-tts"
-GEMINI_VOICE = "fr-fr-tutor-5"
+GEMINI_VOICE = "fr-fr-assistant-1"
 
 GEMINI_STYLES = {
     "word": (
@@ -377,22 +378,85 @@ def synth_one_gemini_sync(client, model: str, voice: str, kind: str, text: str, 
     raise RuntimeError(f"Failed Gemini TTS for {out_path.name}: {last_err}")
 
 
-async def synth_one_edge(sem: asyncio.Semaphore, text: str, out_path: Path) -> bool:
-    import edge_tts
-
-    if out_path.is_file() and out_path.stat().st_size > 512:
+async def synth_one_gemini_async(
+    client,
+    sem: asyncio.Semaphore,
+    model: str,
+    voice: str,
+    kind: str,
+    text: str,
+    out_path: Path,
+    force: bool = False,
+) -> bool:
+    if not force and out_path.is_file() and out_path.stat().st_size > 512:
         return False
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    style = GEMINI_STYLES.get(kind, GEMINI_STYLES["tip"])
+    last_err = None
+    async with sem:
+        for attempt in range(6):
+            try:
+                interaction = await asyncio.wait_for(
+                    client.aio.interactions.create(
+                        model=model,
+                        input=[{
+                            "type": "user_input",
+                            "content": [{
+                                "type": "text",
+                                "text": text,
+                                "annotations": [{
+                                    "type": "speech_metadata",
+                                    "style": style,
+                                }],
+                            }],
+                        }],
+                        response_format={"type": "audio"},
+                        generation_config={"speech_config": [{"voice": voice}]},
+                    ),
+                    timeout=50.0,
+                )
+                audio_obj = getattr(interaction, "output_audio", None)
+                b64_data = getattr(audio_obj, "data", None) if audio_obj else None
+                if not b64_data:
+                    raise RuntimeError("Empty output_audio.data from Gemini Interactions API")
+                raw_audio = base64.b64decode(b64_data)
+                mp3_bytes = await asyncio.to_thread(wav_or_pcm_to_mp3, raw_audio, 48)
+                if len(mp3_bytes) <= 512:
+                    raise RuntimeError(f"MP3 output too short ({len(mp3_bytes)} bytes)")
+                tmp_path = out_path.with_suffix(".mp3.tmp")
+                tmp_path.write_bytes(mp3_bytes)
+                tmp_path.replace(out_path)
+                return True
+            except Exception as exc:  # noqa: BLE001
+                last_err = exc
+                print(
+                    f"[WARN] retry {attempt + 1}/6 {out_path.name}: {type(exc).__name__}: {str(exc)[:140]}",
+                    flush=True,
+                )
+                await asyncio.sleep(min(30.0, 2.0 * (2 ** attempt)) + random.uniform(0.1, 0.8))
+    raise RuntimeError(f"Failed Gemini TTS for {out_path.name}: {last_err}")
+
+
+async def synth_one_edge(sem: asyncio.Semaphore, text: str, out_path: Path, force: bool = False) -> bool:
+    import edge_tts
+
+    if not force and out_path.is_file() and out_path.stat().st_size > 512:
+        return False
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = out_path.with_suffix(".mp3.tmp")
     async with sem:
         last_err = None
         for attempt in range(4):
             try:
                 comm = edge_tts.Communicate(text=text, voice=EDGE_VOICE, rate=EDGE_RATE, pitch=EDGE_PITCH)
-                await comm.save(str(out_path))
-                if out_path.is_file() and out_path.stat().st_size > 512:
+                await comm.save(str(tmp_path))
+                if tmp_path.is_file() and tmp_path.stat().st_size > 512:
+                    tmp_path.replace(out_path)
                     return True
             except Exception as exc:  # noqa: BLE001
                 last_err = exc
+                if tmp_path.exists():
+                    tmp_path.unlink(missing_ok=True)
                 await asyncio.sleep(0.8 * (attempt + 1))
         raise RuntimeError(f"Failed Edge TTS for {out_path.name}: {last_err}")
 
@@ -443,6 +507,8 @@ def build_all_jobs() -> tuple[dict, list[tuple[str, str, Path]]]:
             if les.get("summary"):
                 l_parts.append(les["summary"])
             l_parts.extend(les.get("points") or [])
+            if isinstance(les.get("callout"), dict) and les["callout"].get("text"):
+                l_parts.append(les["callout"]["text"])
             if les.get("tip"):
                 l_parts.append(f"Astuce : {les['tip']}")
             jobs.append(("lesson", prepare_french_for_tts(" ".join(p for p in l_parts if p)), ROOT / l_rel))
@@ -477,7 +543,7 @@ def run_gemini_samples(model: str, voices: list[str], out_dir: Path) -> list[dic
     ]
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta"})
+    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta", "timeout": 45000})
     results = []
     for voice in voices:
         for key, kind, label, spoken_text in sample_defs:
@@ -497,12 +563,12 @@ def run_gemini_samples(model: str, voices: list[str], out_dir: Path) -> list[dic
     return results
 
 
-async def run_edge_all(manifest: dict, jobs: list[tuple[str, str, Path]], concurrency: int) -> None:
+async def run_edge_all(manifest: dict, jobs: list[tuple[str, str, Path]], concurrency: int, force: bool = False) -> None:
     sem = asyncio.Semaphore(concurrency)
     created = 0
     for i in range(0, len(jobs), 40):
         batch = jobs[i:i + 40]
-        res = await asyncio.gather(*(synth_one_edge(sem, txt, path) for _kind, txt, path in batch))
+        res = await asyncio.gather(*(synth_one_edge(sem, txt, path, force=force) for _kind, txt, path in batch))
         created += sum(1 for r in res if r)
         print(f"[TTS edge] Progress: {min(i + 40, len(jobs))}/{len(jobs)} (created={created})", flush=True)
 
@@ -516,19 +582,36 @@ async def run_gemini_all(
 ) -> None:
     from google import genai
 
-    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta"})
+    client = genai.Client(api_key=load_gemini_api_key(), http_options={"api_version": "v1beta", "timeout": 45000})
     sem = asyncio.Semaphore(concurrency)
+    already_present = sum(1 for _kind, _txt, path in jobs if not force and path.is_file() and path.stat().st_size > 512)
+    total = len(jobs)
+    print(
+        f"[TTS gemini:{voice}] Starting: total={total}, already_present={already_present}, concurrency={concurrency}",
+        flush=True,
+    )
+
+    t0 = time.monotonic()
+    tasks = [
+        asyncio.create_task(synth_one_gemini_async(client, sem, model, voice, kind, txt, path, force))
+        for kind, txt, path in jobs
+    ]
+    done = 0
     created = 0
-
-    async def worker(kind: str, txt: str, path: Path) -> bool:
-        async with sem:
-            return await asyncio.to_thread(synth_one_gemini_sync, client, model, voice, kind, txt, path, force)
-
-    for i in range(0, len(jobs), 25):
-        batch = jobs[i:i + 25]
-        res = await asyncio.gather(*(worker(kind, txt, path) for kind, txt, path in batch))
-        created += sum(1 for r in res if r)
-        print(f"[TTS gemini:{voice}] Progress: {min(i + 25, len(jobs))}/{len(jobs)} (created={created})", flush=True)
+    skipped = 0
+    for fut in asyncio.as_completed(tasks):
+        res = await fut
+        done += 1
+        if res:
+            created += 1
+        else:
+            skipped += 1
+        if done % 15 == 0 or done == total:
+            elapsed = time.monotonic() - t0
+            print(
+                f"[TTS gemini:{voice}] {done}/{total} (created={created}, skipped={skipped}, elapsed={elapsed:.0f}s)",
+                flush=True,
+            )
 
 
 def main() -> None:
@@ -550,16 +633,30 @@ def main() -> None:
         return
 
     manifest, jobs = build_all_jobs()
+    manifest_path = DATA_DIR / "audio_manifest.json"
+    existing_voice = ""
+    if manifest_path.is_file():
+        try:
+            existing_voice = str(json.loads(manifest_path.read_text(encoding="utf-8")).get("voice") or "").strip()
+        except Exception:
+            existing_voice = ""
+
     if args.engine == "gemini":
         manifest["voice"] = f"{args.model}:{args.voice}"
-        conc = args.concurrency or 3
+        conc = args.concurrency or 8
         asyncio.run(run_gemini_all(args.model, args.voice, jobs, conc, force=args.force))
     else:
+        missing = [job for job in jobs if not (job[2].is_file() and job[2].stat().st_size > 512)]
+        if not missing and existing_voice and not args.force:
+            manifest["voice"] = existing_voice
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            print(f"[OK] Preserved pre-generated audio ({existing_voice}): {len(jobs)} MP3 files present.")
+            return
         manifest["voice"] = EDGE_VOICE
-        conc = args.concurrency or 6
-        asyncio.run(run_edge_all(manifest, jobs, conc))
+        conc = args.concurrency or 8
+        asyncio.run(run_edge_all(manifest, jobs, conc, force=args.force))
 
-    (DATA_DIR / "audio_manifest.json").write_text(
+    manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )

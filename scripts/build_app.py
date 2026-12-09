@@ -70,7 +70,7 @@ def sync_capacitor_assets() -> int:
 
 
 def build() -> None:
-    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.5").strip() or "1.0.5"
+    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.6").strip() or "1.0.6"
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
     styles = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
 
@@ -162,7 +162,7 @@ def build() -> None:
         + len(house_obj.get("petPatterns", []))
         + len(house_obj.get("petAccessories", []))
     )
-    manifest_clips = sum(len(audio_obj.get(k, {})) for k in ("words", "tips", "rules", "fx"))
+    manifest_clips = sum(len(audio_obj.get(k, {})) for k in ("words", "tips", "rules", "lessons", "fx"))
     print(f"[OK] Built Azuria Atlas 2.5D (v{app_version}):")
     print(f"  - Dictées     : {len(words_obj['lists'])} listes, {total_words} mots ({len(artworks_obj)} illustrations embarquées)")
     print(f"  - Homophones  : {len(homo_obj['belts'])} ceintures, {total_homo} exercices")

@@ -48,9 +48,22 @@
       </div>
     </header>
 
-    <!-- SCREEN: 2.5D WORLD & HOUSE LANDSCAPE VIEWPORT -->
+    <button id="exercise-ok-toast" type="button" class="exercise-ok-toast hidden" aria-live="polite"></button>
+
+    <!-- SCREEN: LIGHT INTERACTIVE ATLAS & HOUSE VIEWPORT -->
     <section id="screen-map" class="screen active">
-      <div id="world-25d-stage" class="world-25d-stage" aria-label="Carte d'aventure d'Azuria"></div>
+      <div id="world-25d-stage" class="world-25d-stage atlas-shell" aria-label="Atlas d'Azuria">
+        <div id="atlas-map-pane" class="atlas-map-pane"></div>
+        <div class="atlas-right-col">
+          <div id="map-region-bar" class="map-region-bar" role="tablist" aria-label="Continents de l'Atlas">
+            <button type="button" class="map-region-chip active" data-region="recommended" role="tab">🎯 Conseillé</button>
+            <button type="button" class="map-region-chip" data-region="euraf" role="tab">🌍 Europe &amp; Afrique</button>
+            <button type="button" class="map-region-chip" data-region="asiaoceania" role="tab">🏯 Asie &amp; Océanie</button>
+            <button type="button" class="map-region-chip" data-region="americas" role="tab">🗽 Amériques</button>
+          </div>
+          <div id="atlas-cards-pane" class="atlas-cards-pane"></div>
+        </div>
+      </div>
 
       <div id="welcome-guide-overlay" class="welcome-guide-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-guide-title">
         <div class="welcome-guide-card">
@@ -59,7 +72,7 @@
             <span class="state-pill is-ready">L'Atlas du Français</span>
           </div>
           <p class="subtle-note" style="margin:0; font-size:0.9rem; color:var(--ink);">
-            Navigue sur le planisphère, progresse à ton rythme et gagne des trésors pour personnaliser ton héroïne, Azuro et ta maison !
+            Choisis un continent ou un voyage, progresse à ton rythme et gagne des trésors pour personnaliser ton héroïne, Azuro et ta maison !
           </p>
           <div class="welcome-guide-steps">
             <div class="welcome-guide-step">
@@ -83,14 +96,6 @@
 
       <!-- World Exploration HUD (shown when sceneMode === "world") -->
       <div class="hud-world-layer">
-        <div id="map-region-bar" class="map-region-bar" role="toolbar" aria-label="Zones du planisphère">
-          <button type="button" class="map-region-chip" data-region="recommended">🎯 Conseillé</button>
-          <button type="button" class="map-region-chip active" data-region="euraf">🌍 Europe &amp; Afrique</button>
-          <button type="button" class="map-region-chip" data-region="americas">🗽 Amériques</button>
-          <button type="button" class="map-region-chip" data-region="asiaoceania">🏯 Asie &amp; Océanie</button>
-          <button type="button" class="map-region-chip" data-region="all">🗺️ Tout voir</button>
-        </div>
-
         <div id="hud-geo-toast" class="hud-geo-toast hidden" role="status" aria-live="polite"></div>
 
         <div class="hud-bottom-left-meta">
@@ -106,51 +111,39 @@
             <button id="hud-coach-toggle" type="button" class="hud-coach-fab hidden" aria-label="Afficher le coach" title="Afficher le conseil du coach">🦉</button>
           </div>
           <div id="hud-wishlist-mini" class="hud-wishlist-mini hidden" role="button" tabindex="0"></div>
-          <div class="hud-controls-tip">🖱️ Glisser / Molette pour explorer • Clique sur un lieu pour y aller</div>
-        </div>
-
-        <div class="hud-actions-cluster">
-          <button id="hud-interact-btn" type="button" class="hud-action-btn interact hidden" title="Entrer dans ce lieu (Touche E)">
-            🚪 Entrer
-          </button>
-          <div class="map-zoom-stack" role="group" aria-label="Zoom de la carte">
-            <button id="map-zoom-in" type="button" class="map-zoom-btn" aria-label="Zoomer" title="Zoomer">＋</button>
-            <button id="map-zoom-out" type="button" class="map-zoom-btn" aria-label="Dézoomer" title="Dézoomer">－</button>
-            <button id="map-zoom-reset" type="button" class="map-zoom-btn" aria-label="Recentrer la carte" title="Recentrer">◎</button>
-          </div>
         </div>
       </div>
 
-      <!-- House 2.5D HUD (shown when World25D.getSceneMode() === "house") -->
+      <!-- House 2.5D HUD (Full-screen immersive dollhouse when sceneMode === "house") -->
       <div id="hud-house-bar" class="hud-house-bar hidden">
-        <div class="house-bar-top">
-          <div class="chips-row">
-            <button id="btn-house-exit" type="button" class="btn btn-warn btn-sm">🌍 Sortir sur la Carte</button>
-            <span id="house-stats-pill" class="rank-chip">🛋️ 0 déco • 🏆 0</span>
-          </div>
-
-          <div id="house-room-tabs" class="house-room-tabs"></div>
-
-          <div class="chips-row">
-            <button id="btn-house-mode-visit" type="button" class="btn btn-soft btn-sm active">👀 Visiter</button>
-            <button id="btn-house-mode-decorate" type="button" class="btn btn-soft btn-sm">🛠️ Décorer</button>
-          </div>
-        </div>
-
-        <div id="house-inspect-bar" class="house-inspect-bar">
-          🏡 Bienvenue chez toi ! Clique sur un meuble, une porte ou ton familier pour interagir !
-        </div>
-
         <div id="house-layout-body" class="house-layout-body">
           <div id="house-25d-stage" class="house-25d-stage"></div>
 
-          <!-- Decoration Drawer (side-by-side on desktop/tablet, compact drawer on small screens) -->
+          <!-- Floating minimalist overlay HUD (top-left back, top-center room switcher) -->
+          <div class="house-float-top">
+            <button id="btn-house-exit" type="button" class="house-glass-btn">← Carte</button>
+            <div class="house-room-pill">
+              <div id="house-room-tabs" class="house-room-tabs"></div>
+              <span id="house-stats-pill" class="house-stats-mini">🛋️ 0 • 🏆 0</span>
+            </div>
+          </div>
+
+          <div id="house-toast" class="house-toast hidden" role="status" aria-live="polite"></div>
+
+          <!-- Single floating action button to open decoration drawer -->
+          <button id="btn-house-mode-decorate" type="button" class="house-fab-decorate" title="Décorer cette pièce">
+            🛠️ <span>Décorer</span>
+          </button>
+
+          <!-- Collapsible bottom-sheet decoration drawer (~40% height on open) -->
           <div id="house-editor-drawer" class="house-editor-drawer hidden">
             <div class="house-drawer-head">
               <div id="house-cat-tabs" class="chips-row"></div>
-              <div class="chips-row">
+              <div class="chips-row house-drawer-actions">
+                <span id="house-drawer-wallet" class="house-wallet-chip">🪙 0 · 💎 0</span>
                 <button id="house-slot-filter-chip" type="button" class="chip-btn warn-chip hidden"></button>
-                <button id="btn-house-rotate" type="button" class="btn btn-primary btn-sm">🔄 Retourner</button>
+                <button id="btn-house-rotate" type="button" class="btn btn-soft btn-sm" title="Retourner le meuble">🔄</button>
+                <button id="btn-house-done" type="button" class="btn btn-good btn-sm">✓ Terminer</button>
               </div>
             </div>
             <div id="house-shop-grid" class="house-shop-grid"></div>
@@ -312,8 +305,8 @@
           <div id="bp-stage" style="display:flex; flex-direction:column; gap:12px;"></div>
           <div id="bp-feedback" class="hidden"></div>
 
-          <div class="chips-row" style="justify-content:flex-end;">
-            <button id="bp-next" type="button" class="btn btn-primary hidden">Question suivante →</button>
+          <div id="bp-sticky-footer" class="exercise-sticky-footer hidden">
+            <button id="bp-next" type="button" class="btn btn-primary hidden">Continuer →</button>
           </div>
         </div>
 
@@ -584,8 +577,8 @@
           <div id="qz-gap" class="gap-display hidden"></div>
           <div id="qz-options" class="options-grid"></div>
           <div id="qz-feedback" class="hidden"></div>
-          <div class="chips-row" style="justify-content:flex-end;">
-            <button id="qz-next" type="button" class="btn btn-primary hidden">Suivant →</button>
+          <div id="qz-sticky-footer" class="exercise-sticky-footer hidden">
+            <button id="qz-next" type="button" class="btn btn-primary hidden">Continuer →</button>
           </div>
         </div>
       </div>
@@ -625,8 +618,8 @@
             <button id="sc-check" type="button" class="btn btn-good btn-sm">✅ Valider</button>
           </div>
           <div id="sc-feedback" class="hidden"></div>
-          <div class="chips-row" style="justify-content:flex-end;">
-            <button id="sc-next" type="button" class="btn btn-primary hidden">Suivant →</button>
+          <div id="sc-sticky-footer" class="exercise-sticky-footer hidden">
+            <button id="sc-next" type="button" class="btn btn-primary hidden">Continuer →</button>
           </div>
         </div>
       </div>
@@ -681,8 +674,8 @@
             </div>
           </form>
           <div id="dc-feedback" class="hidden"></div>
-          <div class="chips-row" style="justify-content:flex-end;">
-            <button id="dc-next" type="button" class="btn btn-primary hidden">Mot suivant →</button>
+          <div id="dc-sticky-footer" class="exercise-sticky-footer hidden">
+            <button id="dc-next" type="button" class="btn btn-primary hidden">Continuer →</button>
           </div>
         </div>
       </div>
@@ -779,6 +772,7 @@
             </div>
 
             <div id="ld-tip" class="tip-box"></div>
+            <div id="ld-callout" class="pc-astuce-box hidden"></div>
 
             <div class="chips-row" style="justify-content:flex-start;">
               <button id="ld-link-btn" type="button" class="btn btn-primary btn-sm hidden">🎯 S'entraîner</button>
@@ -947,6 +941,7 @@
           <div style="margin-top:8px; font-size:0.82rem; font-weight:850; color:#8A5A12;">✏️ Exemples :</div>
           <ul id="mbm-examples" class="mbm-examples-list"></ul>
         </div>
+        <div id="mbm-pc-astuce" class="pc-astuce-box hidden"></div>
         <button id="mbm-btn-lesson-done" type="button" class="btn btn-primary" style="min-height:48px; font-size:1rem;">
           ✅ J'ai compris ! Passer aux cartes →
         </button>
@@ -1080,9 +1075,9 @@
       </div>
 
       <div class="form-field">
-        <label for="voice-select">🗣️ Voix française de secours (si les MP3 neuraux ne sont pas générés)</label>
+        <label for="voice-select">🗣️ Voix française de secours (si un clip audio est indisponible)</label>
         <select id="voice-select"></select>
-        <div class="subtle-note">Les voix neurales MP3 Denise sont utilisées automatiquement dès que le dossier <code>audio/</code> est généré.</div>
+        <div class="subtle-note">Les voix expressives Gemini 3.8 TTS (Voix B) sont utilisées automatiquement dès que le dossier <code>audio/</code> est généré.</div>
       </div>
 
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
@@ -1100,7 +1095,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.3</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.6</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>

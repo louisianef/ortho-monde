@@ -8,11 +8,12 @@
       "belt": "blanche",
       "label": "Ceinture blanche",
       "shortTitle": "Les verbes conjugués",
-      "rule": "Pour trouver le verbe conjugué, change le temps de la phrase (« demain… » / « autrefois… ») ou mets-la à la forme négative (ne … pas). Attention : ne confonds pas avec les infinitifs, et aux temps composés le verbe est en 2 mots !",
+      "rule": "Pour trouver le verbe conjugué, change le temps de la phrase (« demain… » / « autrefois… ») ou mets-la à la forme négative (ne … pas). Attention au passé composé : le verbe conjugué forme un duo inséparable en 2 mots (auxiliaire être ou avoir + participe passé) ! Mets la phrase au présent (« Il a pris » → « Il prend ») : tout ce qui change forme le verbe complet (sans compter « ne… pas » ni « vite » au milieu).",
       "examples": [
-        "Mon frère sort sa trottinette. → sort (verbe conjugué)",
-        "Il a pris sa douche. → a pris (verbe conjugué au passé composé)",
-        "Les enfants, qui jouent, courent partout. → jouent, courent (2 verbes)"
+        "Mon frère sort sa trottinette. → sort (temps simple : 1 mot)",
+        "Il a pris sa douche. → a + pris (passé composé en 2 mots : au présent → Il prend)",
+        "Elle n'a pas vu la chouette. → a + vu (n'… pas ne font pas partie du verbe)",
+        "Mes amies vont aller au cinéma. → vont (« aller » est à l'infinitif !)"
       ],
       "exercises": [
         {
@@ -110,17 +111,21 @@
         },
         {
           "kind": "pick",
-          "question": "Clique sur le verbe conjugué (en 2 mots !) :",
+          "question": "Clique sur le verbe conjugué :",
           "tokens": [
             "Il",
-            "a pris",
+            "a",
+            "pris",
             "sa douche",
             "au réveil."
           ],
           "answerIndices": [
-            1
+            1,
+            2
           ],
-          "tip": "Au passé composé, le verbe est en 2 mots : « a pris ».",
+          "isPasseCompose": true,
+          "presentTest": "Il prend sa douche au réveil.",
+          "tip": "Au passé composé, le verbe forme un duo en 2 mots : « a » + « pris » (au présent : Il prend).",
           "origin": "charivari"
         },
         {
@@ -171,16 +176,20 @@
         },
         {
           "kind": "pick",
-          "question": "Clique sur le verbe conjugué (en 2 mots !) :",
+          "question": "Clique sur le verbe conjugué :",
           "tokens": [
             "Une étincelle",
-            "a déclenché",
+            "a",
+            "déclenché",
             "l'incendie."
           ],
           "answerIndices": [
-            1
+            1,
+            2
           ],
-          "tip": "Passé composé en 2 mots : « a déclenché ».",
+          "isPasseCompose": true,
+          "presentTest": "Une étincelle déclenche l'incendie.",
+          "tip": "Passé composé en 2 mots : « a » + « déclenché » (au présent : Une étincelle déclenche).",
           "origin": "charivari"
         },
         {
@@ -222,15 +231,19 @@
           "tokens": [
             "En tâtonnant,",
             "j'",
-            "ai réussi",
+            "ai",
+            "réussi",
             "à",
             "éteindre",
             "mon réveil."
           ],
           "answerIndices": [
-            2
+            2,
+            3
           ],
-          "tip": "« ai réussi » est le verbe conjugué au passé composé (« éteindre » est à l'infinitif).",
+          "isPasseCompose": true,
+          "presentTest": "Je réussis à éteindre mon réveil.",
+          "tip": "« ai » + « réussi » est le verbe conjugué au passé composé (« éteindre » est à l'infinitif !).",
           "origin": "charivari"
         },
         {
@@ -247,6 +260,314 @@
           ],
           "tip": "Cette boite contenait : « contient ».",
           "origin": "charivari"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Les ouvriers",
+            "ont",
+            "construit",
+            "un grand pont."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Les ouvriers construisent un grand pont.",
+          "tip": "Au passé composé, le verbe est le duo « ont » + « construit » (au présent : Les ouvriers construisent).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Le petit chat",
+            "est",
+            "tombé",
+            "dans l'herbe."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Le petit chat tombe dans l'herbe.",
+          "tip": "Avec l'auxiliaire « être », le verbe conjugué forme le duo « est » + « tombé » (au présent : il tombe).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Mes cousins",
+            "sont",
+            "partis",
+            "en voyage."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Mes cousins partent en voyage.",
+          "tip": "Le verbe conjugué est « sont » + « partis » (au présent : Mes cousins partent).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Elle",
+            "n'",
+            "a",
+            "pas",
+            "vu",
+            "la chouette."
+          ],
+          "answerIndices": [
+            2,
+            4
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Elle ne voit pas la chouette.",
+          "tip": "La négation « n' … pas » encadre l'auxiliaire, mais le verbe en 2 mots est « a » + « vu » !",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Il",
+            "a",
+            "vite",
+            "compris",
+            "la règle."
+          ],
+          "answerIndices": [
+            1,
+            3
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Il comprend vite la règle.",
+          "tip": "L'adverbe « vite » se glisse au milieu : le verbe conjugué est « a » + « compris ».",
+          "origin": "generated"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Ma sœur",
+            "a",
+            "trouvé",
+            "une pièce d'or",
+            "dans le sable."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Ma sœur trouve une pièce d'or.",
+          "tip": "Passé composé en 2 mots : « a » + « trouvé » (au présent : Ma sœur trouve).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Les explorateurs",
+            "sont",
+            "entrés",
+            "dans le temple."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Les explorateurs entrent dans le temple.",
+          "tip": "Passé composé avec être : « sont » + « entrés » (au présent : Les explorateurs entrent).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Ils",
+            "ne",
+            "sont",
+            "pas",
+            "venus",
+            "à la fête."
+          ],
+          "answerIndices": [
+            2,
+            4
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Ils ne viennent pas à la fête.",
+          "tip": "« ne … pas » n'est pas le verbe ! Le verbe conjugué est « sont » + « venus ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Nous",
+            "avons",
+            "bien",
+            "travaillé",
+            "ce matin."
+          ],
+          "answerIndices": [
+            1,
+            3
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Nous travaillons bien ce matin.",
+          "tip": "L'adverbe « bien » s'est glissé entre l'auxiliaire « avons » et « travaillé ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Vous",
+            "avez",
+            "choisi",
+            "de",
+            "partir",
+            "à l'aube."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Vous choisissez de partir à l'aube.",
+          "tip": "« avez » + « choisi » est le verbe conjugué ; « partir » est à l'infinitif !",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Tu",
+            "as",
+            "ouvert",
+            "le vieux grimoire."
+          ],
+          "answerIndices": [
+            1,
+            2
+          ],
+          "isPasseCompose": true,
+          "presentTest": "Tu ouvres le vieux grimoire.",
+          "tip": "Passé composé en 2 mots : « as » + « ouvert » (au présent : Tu ouvres).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Demain,",
+            "les hirondelles",
+            "quitteront",
+            "le village."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Les hirondelles ne quitteront pas : « quitteront » (verbe quitter au futur).",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Pour",
+            "traverser",
+            "la rivière,",
+            "elle",
+            "construit",
+            "un radeau."
+          ],
+          "answerIndices": [
+            4
+          ],
+          "tip": "« traverser » est à l'infinitif après « pour » ; le verbe conjugué est « construit ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 verbes conjugués :",
+          "tokens": [
+            "Le vent",
+            "souffle",
+            "fort",
+            "et",
+            "secoue",
+            "les volets."
+          ],
+          "answerIndices": [
+            1,
+            4
+          ],
+          "tip": "Il y a deux verbes conjugués au présent : « souffle » et « secoue ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Ranger",
+            "ta chambre",
+            "devient",
+            "vraiment",
+            "nécessaire."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Attention : « Ranger » est à l'infinitif ! Le verbe conjugué est « devient ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 verbes conjugués :",
+          "tokens": [
+            "Écoute",
+            "le conteur",
+            "qui",
+            "raconte",
+            "une histoire."
+          ],
+          "answerIndices": [
+            0,
+            3
+          ],
+          "tip": "« Écoute » (impératif) et « raconte » (présent) sont les deux verbes conjugués.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le verbe conjugué :",
+          "tokens": [
+            "Mes parents",
+            "aimeraient",
+            "visiter",
+            "le Japon",
+            "l'été prochain."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« aimeraient » est conjugué au conditionnel, tandis que « visiter » reste à l'infinitif.",
+          "origin": "generated"
         }
       ]
     },
@@ -488,6 +809,163 @@
           "answer": "Sujet",
           "tip": "Ce sont la pluie et le mauvais temps qui usent les rochers : c'est le sujet.",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le groupe sujet complet :",
+          "tokens": [
+            "Les anciens voyageurs",
+            "suivaient",
+            "les étoiles",
+            "la nuit."
+          ],
+          "answerIndices": [
+            0
+          ],
+          "tip": "Ce sont « Les anciens voyageurs » qui suivaient les étoiles.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le sujet inversé du verbe :",
+          "tokens": [
+            "Dans la forêt",
+            "apparait",
+            "soudain",
+            "un grand cerf blanc."
+          ],
+          "answerIndices": [
+            3
+          ],
+          "tip": "Sujet placé derrière le verbe : c'est « un grand cerf blanc » qui apparait !",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le sujet :",
+          "tokens": [
+            "Le frère et la sœur",
+            "empruntent",
+            "le sentier secret."
+          ],
+          "answerIndices": [
+            0
+          ],
+          "tip": "Tout le groupe « Le frère et la sœur » fait l'action.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le sujet :",
+          "tokens": [
+            "La grande muraille de Chine",
+            "serpente",
+            "sur les montagnes."
+          ],
+          "answerIndices": [
+            0
+          ],
+          "tip": "C'est « La grande muraille de Chine » qui serpente.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 pronoms personnels sujets :",
+          "tokens": [
+            "Vous",
+            "chantez",
+            "pendant que",
+            "nous",
+            "dansons."
+          ],
+          "answerIndices": [
+            0,
+            3
+          ],
+          "tip": "Les deux pronoms personnels sujets sont « Vous » et « nous ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Demain, ",
+          "highlight": "elles",
+          "sentenceAfter": " partiront visiter le palais.",
+          "options": [
+            "Pronom personnel",
+            "Déterminant",
+            "Nom commun",
+            "Adjectif"
+          ],
+          "answer": "Pronom personnel",
+          "tip": "Je, tu, il, elle, on, nous, vous, ils, elles sont des pronoms personnels sujets.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Quand ",
+          "highlight": "tu",
+          "sentenceAfter": " arrives, appelle-moi !",
+          "options": [
+            "Pronom personnel",
+            "Nom propre",
+            "Déterminant",
+            "Verbe conjugué"
+          ],
+          "answer": "Pronom personnel",
+          "tip": "« tu » est un pronom personnel sujet (2e personne du singulier).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Sous la lune, ",
+          "highlight": "le petit renard",
+          "sentenceAfter": " écoute le vent.",
+          "options": [
+            "Sujet",
+            "Verbe conjugué",
+            "Complément",
+            "Adjectif"
+          ],
+          "answer": "Sujet",
+          "tip": "C'est « le petit renard » qui écoute le vent : c'est le sujet.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "",
+          "highlight": "Quelle",
+          "sentenceAfter": " belle surprise !",
+          "options": [
+            "Déterminant",
+            "Pronom personnel",
+            "Nom commun",
+            "Verbe conjugué"
+          ],
+          "answer": "Déterminant",
+          "tip": "« Quelle » accompagne le nom « surprise », ce n'est pas un pronom personnel !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction de « Maya et Yanis » ?",
+          "sentenceBefore": "En récréation, ",
+          "highlight": "Maya et Yanis",
+          "sentenceAfter": " inventent une énigme.",
+          "options": [
+            "Sujet",
+            "Verbe conjugué",
+            "Complément",
+            "Déterminant"
+          ],
+          "answer": "Sujet",
+          "tip": "Ce sont Maya et Yanis qui inventent : c'est le groupe sujet.",
+          "origin": "generated"
         }
       ]
     },
@@ -743,6 +1221,169 @@
           ],
           "tip": "« ce » est un déterminant démonstratif (alors que « ses » est possessif).",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Nous avons admiré ",
+          "highlight": "le",
+          "sentenceAfter": " jardin impérial.",
+          "options": [
+            "Article défini",
+            "Article indéfini",
+            "Déterminant possessif",
+            "Pronom personnel"
+          ],
+          "answer": "Article défini",
+          "tip": "« le, la, l', les » devant un nom sont des articles définis.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Elle a dessiné ",
+          "highlight": "des",
+          "sentenceAfter": " lanternes multicolores.",
+          "options": [
+            "Article indéfini",
+            "Article défini",
+            "Déterminant possessif",
+            "Nom commun"
+          ],
+          "answer": "Article indéfini",
+          "tip": "« un, une, des » sont des articles indéfinis.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Range ",
+          "highlight": "ton",
+          "sentenceAfter": " cahier de poésie.",
+          "options": [
+            "Déterminant possessif",
+            "Déterminant démonstratif",
+            "Article défini",
+            "Pronom personnel"
+          ],
+          "answer": "Déterminant possessif",
+          "tip": "« ton » indique à qui appartient le cahier : déterminant possessif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Regarde ",
+          "highlight": "cette",
+          "sentenceAfter": " statue dorée !",
+          "options": [
+            "Déterminant démonstratif",
+            "Déterminant possessif",
+            "Article défini",
+            "Pronom personnel"
+          ],
+          "answer": "Déterminant démonstratif",
+          "tip": "« ce, cet, cette, ces » servent à montrer : déterminant démonstratif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Mon ami habite au ",
+          "highlight": "Japon",
+          "sentenceAfter": " depuis trois ans.",
+          "options": [
+            "Nom propre",
+            "Nom commun",
+            "Adjectif",
+            "Pronom personnel"
+          ],
+          "answer": "Nom propre",
+          "tip": "Nom de pays avec majuscule : nom propre.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Une haute ",
+          "highlight": "muraille",
+          "sentenceAfter": " protège la vallée.",
+          "options": [
+            "Nom commun",
+            "Nom propre",
+            "Adjectif",
+            "Verbe conjugué"
+          ],
+          "answer": "Nom commun",
+          "tip": "Désigne une chose, précédé d'un déterminant (« des murailles ») : nom commun.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Le conteur aime ",
+          "highlight": "chanter",
+          "sentenceAfter": " le soir.",
+          "options": [
+            "Verbe à l'infinitif",
+            "Nom commun",
+            "Verbe conjugué",
+            "Déterminant"
+          ],
+          "answer": "Verbe à l'infinitif",
+          "tip": "« chanter » n'est pas conjugué : verbe à l'infinitif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Devant ",
+          "highlight": "cet",
+          "sentenceAfter": " arbre géant, les enfants restent muets.",
+          "options": [
+            "Déterminant démonstratif",
+            "Déterminant possessif",
+            "Article indéfini",
+            "Nom commun"
+          ],
+          "answer": "Déterminant démonstratif",
+          "tip": "« cet » s'emploie devant un nom masculin commençant par une voyelle : déterminant démonstratif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Il visite la ",
+          "highlight": "Tour Eiffel",
+          "sentenceAfter": " pour la première fois.",
+          "options": [
+            "Nom propre",
+            "Nom commun",
+            "Adjectif",
+            "Déterminant"
+          ],
+          "answer": "Nom propre",
+          "tip": "Nom d'un monument unique avec majuscules : nom propre.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le déterminant possessif :",
+          "tokens": [
+            "Le",
+            "roi",
+            "admire",
+            "sa",
+            "nouvelle",
+            "couronne."
+          ],
+          "answerIndices": [
+            3
+          ],
+          "tip": "« sa » indique l'appartenance (sa couronne à lui) : déterminant possessif.",
+          "origin": "generated"
         }
       ]
     },
@@ -1012,6 +1653,171 @@
           "tip": "« grand » accompagne le nom « jardin » et précise sa taille : c'est un adjectif.",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur l'adjectif :",
+          "tokens": [
+            "Une",
+            "immense",
+            "muraille",
+            "protège",
+            "le pays."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« immense » dit comment est la muraille : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 adjectifs :",
+          "tokens": [
+            "Cette",
+            "petite",
+            "grenouille",
+            "verte",
+            "saute."
+          ],
+          "answerIndices": [
+            1,
+            3
+          ],
+          "tip": "« petite » et « verte » qualifient le nom grenouille.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur l'adjectif :",
+          "tokens": [
+            "Le palais",
+            "abrite",
+            "des",
+            "trésors",
+            "précieux."
+          ],
+          "answerIndices": [
+            4
+          ],
+          "tip": "« précieux » précise comment sont les trésors.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 adjectifs :",
+          "tokens": [
+            "De",
+            "hauts",
+            "sapins",
+            "sombres",
+            "entourent",
+            "la maison."
+          ],
+          "answerIndices": [
+            1,
+            3
+          ],
+          "tip": "« hauts » et « sombres » décrivent les sapins.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Ils admirent un marbre ",
+          "highlight": "blanc",
+          "sentenceAfter": " qui brille au soleil.",
+          "options": [
+            "Adjectif",
+            "Nom commun",
+            "Verbe conjugué",
+            "Déterminant"
+          ],
+          "answer": "Adjectif",
+          "tip": "« blanc » dit comment est le marbre : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Les spectacles ",
+          "highlight": "divertissants",
+          "sentenceAfter": " plaisent au public.",
+          "options": [
+            "Adjectif",
+            "Nom commun",
+            "Verbe conjugué",
+            "Article défini"
+          ],
+          "answer": "Adjectif",
+          "tip": "« divertissants » s'accorde avec le nom spectacles : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Le voyageur découvre une ",
+          "highlight": "vieille",
+          "sentenceAfter": " carte au grenier.",
+          "options": [
+            "Adjectif",
+            "Nom commun",
+            "Déterminant",
+            "Verbe"
+          ],
+          "answer": "Adjectif",
+          "tip": "« vieille » dit comment est la carte : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Ses gestes ",
+          "highlight": "précis",
+          "sentenceAfter": " animent la marionnette.",
+          "options": [
+            "Adjectif",
+            "Nom propre",
+            "Nom commun",
+            "Verbe conjugué"
+          ],
+          "answer": "Adjectif",
+          "tip": "« précis » qualifie le nom gestes : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "C'est une histoire ",
+          "highlight": "magique",
+          "sentenceAfter": " !",
+          "options": [
+            "Adjectif",
+            "Nom commun",
+            "Déterminant possessif",
+            "Pronom personnel"
+          ],
+          "answer": "Adjectif",
+          "tip": "« magique » qualifie le nom histoire : adjectif.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Les ",
+          "highlight": "silencieux",
+          "sentenceAfter": " couloirs mènent au jardin.",
+          "options": [
+            "Adjectif",
+            "Nom commun",
+            "Article indéfini",
+            "Verbe conjugué"
+          ],
+          "answer": "Adjectif",
+          "tip": "« silencieux » précise comment sont les couloirs : adjectif.",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -1260,6 +2066,161 @@
           "tip": "« En Angleterre, » (CCL) et « chaque matin. » (CCT).",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le complément circonstanciel de LIEU (CCL) :",
+          "tokens": [
+            "Le spectacle",
+            "commence",
+            "sur la grande place",
+            "du village."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Où commence-t-il ? « sur la grande place » → CCL.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le complément circonstanciel de TEMPS (CCT) :",
+          "tokens": [
+            "À la tombée du soir,",
+            "les lampions",
+            "s'allument."
+          ],
+          "answerIndices": [
+            0
+          ],
+          "tip": "Quand les lampions s'allument-ils ? « À la tombée du soir, » → CCT.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le complément circonstanciel de CAUSE (CCC) :",
+          "tokens": [
+            "En raison de la tempête,",
+            "les bateaux",
+            "restent au port."
+          ],
+          "answerIndices": [
+            0
+          ],
+          "tip": "Pourquoi restent-ils au port ? « En raison de la tempête, » → CCC.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le complément circonstanciel de TEMPS (CCT) :",
+          "tokens": [
+            "Nous partirons",
+            "avant le lever du soleil",
+            "vers les montagnes."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "Quand partirons-nous ? « avant le lever du soleil » → CCT.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Les élèves observent les étoiles ",
+          "highlight": "dans le jardin",
+          "sentenceAfter": ".",
+          "options": [
+            "CCL (Lieu)",
+            "CCT (Temps)",
+            "CCC (Cause)",
+            "Sujet"
+          ],
+          "answer": "CCL (Lieu)",
+          "tip": "Où observent-ils ? « dans le jardin » → CCL (Lieu).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "",
+          "highlight": "L'année prochaine",
+          "sentenceAfter": ", elle apprendra le japonais.",
+          "options": [
+            "CCT (Temps)",
+            "CCL (Lieu)",
+            "CCC (Cause)",
+            "Sujet"
+          ],
+          "answer": "CCT (Temps)",
+          "tip": "Quand apprendra-t-elle ? « L'année prochaine » → CCT (Temps).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Le match est reporté ",
+          "highlight": "à cause de l'orage",
+          "sentenceAfter": ".",
+          "options": [
+            "CCC (Cause)",
+            "CCL (Lieu)",
+            "CCT (Temps)",
+            "Sujet"
+          ],
+          "answer": "CCC (Cause)",
+          "tip": "Pourquoi est-il reporté ? « à cause de l'orage » → CCC (Cause).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Le Taj Mahal brille ",
+          "highlight": "au bord de la rivière",
+          "sentenceAfter": ".",
+          "options": [
+            "CCL (Lieu)",
+            "CCT (Temps)",
+            "CCC (Cause)",
+            "Sujet"
+          ],
+          "answer": "CCL (Lieu)",
+          "tip": "Où brille-t-il ? « au bord de la rivière » → CCL (Lieu).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "",
+          "highlight": "Pendant les vacances",
+          "sentenceAfter": ", nous lisons beaucoup.",
+          "options": [
+            "CCT (Temps)",
+            "CCL (Lieu)",
+            "CCC (Cause)",
+            "Sujet"
+          ],
+          "answer": "CCT (Temps)",
+          "tip": "Quand lisons-nous ? « Pendant les vacances » → CCT (Temps).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Elle sourit ",
+          "highlight": "parce qu'elle a réussi sa ceinture",
+          "sentenceAfter": ".",
+          "options": [
+            "CCC (Cause)",
+            "CCT (Temps)",
+            "CCL (Lieu)",
+            "Sujet"
+          ],
+          "answer": "CCC (Cause)",
+          "tip": "Pourquoi sourit-elle ? → CCC (Cause).",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -1505,6 +2466,164 @@
           ],
           "tip": "Il réclame quoi ? « des caresses. » (COD).",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le COD :",
+          "tokens": [
+            "Le marionnettiste",
+            "fabrique",
+            "des ombres chinoises",
+            "avec talent."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Il fabrique quoi ? « des ombres chinoises » (directement, sans préposition) → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le COI :",
+          "tokens": [
+            "Sacha",
+            "écrit souvent",
+            "à son grand-père",
+            "en Bretagne."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Il écrit à qui ? « à son grand-père » (avec « à ») → COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le COD :",
+          "tokens": [
+            "Les enfants",
+            "admirent",
+            "la grande muraille",
+            "de loin."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Ils admirent quoi ? « la grande muraille » → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le COI :",
+          "tokens": [
+            "Les voyageurs",
+            "se souviennent",
+            "de ce magnifique palais",
+            "doré."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Ils se souviennent de quoi ? (avec préposition « de ») → COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Le conteur rassemble ",
+          "highlight": "tout le village",
+          "sentenceAfter": " le soir.",
+          "options": [
+            "COD",
+            "COI",
+            "CCL (Lieu)",
+            "Sujet"
+          ],
+          "answer": "COD",
+          "tip": "Il rassemble qui ? « tout le village » directement après le verbe → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Léa offre un bouquet ",
+          "highlight": "à sa maîtresse",
+          "sentenceAfter": ".",
+          "options": [
+            "COI",
+            "COD",
+            "CCL (Lieu)",
+            "Sujet"
+          ],
+          "answer": "COI",
+          "tip": "Elle offre à qui ? « à sa maîtresse » (avec préposition « à ») → COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "L'élève corrige ",
+          "highlight": "ses petites erreurs",
+          "sentenceAfter": " avec soin.",
+          "options": [
+            "COD",
+            "COI",
+            "CCT (Temps)",
+            "Sujet"
+          ],
+          "answer": "COD",
+          "tip": "Elle corrige quoi ? « ses petites erreurs » → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Nous parlons ",
+          "highlight": "de notre dernier voyage",
+          "sentenceAfter": " en classe.",
+          "options": [
+            "COI",
+            "COD",
+            "CCL (Lieu)",
+            "Sujet"
+          ],
+          "answer": "COI",
+          "tip": "Nous parlons de quoi ? (préposition « de ») → COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Cet artiste peint ",
+          "highlight": "un paysage d'automne",
+          "sentenceAfter": ".",
+          "options": [
+            "COD",
+            "COI",
+            "CCC (Cause)",
+            "Sujet"
+          ],
+          "answer": "COD",
+          "tip": "Il peint quoi ? « un paysage d'automne » → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Tu ressembles beaucoup ",
+          "highlight": "à ton grand frère",
+          "sentenceAfter": ".",
+          "options": [
+            "COI",
+            "COD",
+            "CCL (Lieu)",
+            "Sujet"
+          ],
+          "answer": "COI",
+          "tip": "Tu ressembles à qui ? (avec « à ») → COI.",
+          "origin": "generated"
         }
       ]
     },
@@ -1757,6 +2876,165 @@
           "tip": "« de la classe » complète le nom « fenêtre » : CdN.",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le Complément du Nom (CdN) :",
+          "tokens": [
+            "Le parfum",
+            "des fleurs d'oranger",
+            "embaume",
+            "le jardin."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« des fleurs d'oranger » complète le nom « parfum » → CdN !",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le Complément du Nom (CdN) :",
+          "tokens": [
+            "Elle enfile",
+            "une robe",
+            "en soie bleue",
+            "pour la fête."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« en soie bleue » complète le nom « robe » → CdN !",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le Complément du Nom (CdN) :",
+          "tokens": [
+            "La tour",
+            "de marbre blanc",
+            "domine",
+            "le jardin."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« de marbre blanc » précise le nom « tour » → CdN.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Il boit un verre ",
+          "highlight": "de jus de pomme",
+          "sentenceAfter": " bien frais.",
+          "options": [
+            "Complément du nom (CdN)",
+            "COI",
+            "COD",
+            "CCL (Lieu)"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« de jus de pomme » complète le nom « verre » : c'est un CdN !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Nous avons réparé la roue ",
+          "highlight": "du vélo",
+          "sentenceAfter": ".",
+          "options": [
+            "Complément du nom (CdN)",
+            "COI",
+            "COD",
+            "Adjectif"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« du vélo » précise le nom « roue » : c'est un CdN.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Le conteur raconte une légende ",
+          "highlight": "du Sénégal",
+          "sentenceAfter": ".",
+          "options": [
+            "Complément du nom (CdN)",
+            "CCL (Lieu)",
+            "COI",
+            "COD"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« du Sénégal » complète le nom « légende » (une légende du Sénégal) → CdN.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Attention au piège ! Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Elle rêve ",
+          "highlight": "d'un long voyage",
+          "sentenceAfter": ".",
+          "options": [
+            "COI",
+            "Complément du nom (CdN)",
+            "COD",
+            "CCL (Lieu)"
+          ],
+          "answer": "COI",
+          "tip": "« d'un long voyage » complète le VERBE « rêve » (rêver de quoi ?) : c'est donc un COI, pas un CdN !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "J'ai acheté une lampe ",
+          "highlight": "sans fil",
+          "sentenceAfter": ".",
+          "options": [
+            "Complément du nom (CdN)",
+            "COI",
+            "COD",
+            "CCC (Cause)"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« sans fil » complète le nom « lampe » avec la préposition sans → CdN.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Il porte son sac ",
+          "highlight": "à dos",
+          "sentenceAfter": " chaque matin.",
+          "options": [
+            "Complément du nom (CdN)",
+            "COI",
+            "COD",
+            "CCT (Temps)"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« à dos » complète le nom « sac » → CdN.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Les remparts ",
+          "highlight": "en pierre grise",
+          "sentenceAfter": " protègent la ville.",
+          "options": [
+            "Complément du nom (CdN)",
+            "COI",
+            "Sujet",
+            "COD"
+          ],
+          "answer": "Complément du nom (CdN)",
+          "tip": "« en pierre grise » complète le nom « remparts » → CdN.",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -2001,6 +3279,165 @@
           ],
           "tip": "Après « a semblé » : « fatigué. » (AdS).",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur l'Attribut du Sujet (AdS) :",
+          "tokens": [
+            "Ce paysage",
+            "parait",
+            "immense",
+            "depuis le sommet."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« immense » décrit « Ce paysage » après le verbe d'état « parait » → AdS.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur l'Attribut du Sujet (AdS) :",
+          "tokens": [
+            "La grenouille",
+            "devint",
+            "une jeune princesse",
+            "souriante."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« une jeune princesse » suit le verbe d'état « devint » → AdS.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur l'Attribut du Sujet (AdS) :",
+          "tokens": [
+            "Le jardin",
+            "reste",
+            "silencieux",
+            "sous la neige."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "Après le verbe d'état « reste », « silencieux » décrit le sujet → AdS.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du mot souligné ?",
+          "sentenceBefore": "Cette sculpture est ",
+          "highlight": "monumentale",
+          "sentenceAfter": ".",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "COI",
+            "CCL (Lieu)"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "Après le verbe d'état « est », jamais de COD : c'est un Attribut du sujet (AdS) !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Mon père demeure ",
+          "highlight": "un excellent conteur",
+          "sentenceAfter": ".",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "COI",
+            "Complément du nom"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "« demeurer » est un verbe d'état → « un excellent conteur » = AdS !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Ces nuages semblent ",
+          "highlight": "très menaçants",
+          "sentenceAfter": " ce soir.",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "CCT (Temps)",
+            "COI"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "« sembler » est un verbe d'état → Attribut du sujet (AdS).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Attention au piège ! Quelle est la fonction de « une lanterne » ?",
+          "sentenceBefore": "Ma sœur fabrique ",
+          "highlight": "une lanterne",
+          "sentenceAfter": ".",
+          "options": [
+            "COD",
+            "Attribut du sujet (AdS)",
+            "COI",
+            "Sujet"
+          ],
+          "answer": "COD",
+          "tip": "« fabrique » n'est pas un verbe d'état ! Elle fabrique quoi ? une lanterne → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "Avec de l'entrainement, elle deviendra ",
+          "highlight": "ceinture noire",
+          "sentenceAfter": ".",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "COI",
+            "Sujet"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "« devenir » est un verbe d'état → Attribut du sujet (AdS).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du mot souligné ?",
+          "sentenceBefore": "Ton dessin a l'air ",
+          "highlight": "magnifique",
+          "sentenceAfter": " !",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "COI",
+            "Complément du nom"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "« avoir l'air » est une locution d'état → « magnifique » = AdS !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du groupe souligné ?",
+          "sentenceBefore": "L'eau du bassin parait ",
+          "highlight": "limpide",
+          "sentenceAfter": ".",
+          "options": [
+            "Attribut du sujet (AdS)",
+            "COD",
+            "CCT (Temps)",
+            "Complément du nom"
+          ],
+          "answer": "Attribut du sujet (AdS)",
+          "tip": "« paraitre » est un verbe d'état → Attribut du sujet.",
+          "origin": "generated"
         }
       ]
     },
@@ -2257,6 +3694,169 @@
           "tip": "« petite » qualifie le nom chaise (il s'accorde au féminin) : c'est un adjectif (seul « trop » est adverbe) !",
           "origin": "charivari"
         }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur l'adverbe de la phrase :",
+          "tokens": [
+            "La princesse",
+            "ouvrit",
+            "doucement",
+            "le coffret",
+            "en bois."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« doucement » est invariable et dit comment elle l'ouvrit : adverbe.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur les 2 adverbes de la phrase :",
+          "tokens": [
+            "Hier,",
+            "les élèves",
+            "ont",
+            "vraiment",
+            "réussi."
+          ],
+          "answerIndices": [
+            0,
+            3
+          ],
+          "tip": "Les deux mots invariables qui précisent le temps et l'intensité sont « Hier, » et « vraiment ».",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur l'adverbe de la phrase :",
+          "tokens": [
+            "Le chaton",
+            "grimpe",
+            "rapidement",
+            "en haut de",
+            "l'arbre."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« rapidement » est un adverbe de manière invariable.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Il faut relire ",
+          "highlight": "soigneusement",
+          "sentenceAfter": " sa dictée.",
+          "options": [
+            "Adverbe",
+            "Adjectif",
+            "Nom commun",
+            "Verbe conjugué"
+          ],
+          "answer": "Adverbe",
+          "tip": "Mot invariable en -ment qui précise comment relire : adverbe.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "",
+          "highlight": "Aujourd'hui",
+          "sentenceAfter": ", les hirondelles arrivent dans le village.",
+          "options": [
+            "Adverbe",
+            "Adjectif",
+            "Nom propre",
+            "Déterminant"
+          ],
+          "answer": "Adverbe",
+          "tip": "« Aujourd'hui » est un mot invariable qui précise le temps : adverbe.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Cette muraille est ",
+          "highlight": "extrêmement",
+          "sentenceAfter": " longue.",
+          "options": [
+            "Adverbe",
+            "Adjectif",
+            "Nom commun",
+            "Pronom"
+          ],
+          "answer": "Adverbe",
+          "tip": "« extrêmement » est invariable et modifie l'adjectif « longue » : adverbe.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Tu n'as ",
+          "highlight": "jamais",
+          "sentenceAfter": " visité la Chine ?",
+          "options": [
+            "Adverbe",
+            "Nom commun",
+            "Adjectif",
+            "Préposition"
+          ],
+          "answer": "Adverbe",
+          "tip": "« jamais » est un adverbe de négation / temps, toujours invariable.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Attention au piège ! Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Ils habitent une maison ",
+          "highlight": "tranquille",
+          "sentenceAfter": ".",
+          "options": [
+            "Adjectif",
+            "Adverbe",
+            "Nom commun",
+            "Pronom"
+          ],
+          "answer": "Adjectif",
+          "tip": "« tranquille » qualifie le nom « maison » (des maisons tranquilles) : c'est un Adjectif !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Posons nos sacs ",
+          "highlight": "ici",
+          "sentenceAfter": ", près de la fontaine.",
+          "options": [
+            "Adverbe",
+            "Adjectif",
+            "Nom commun",
+            "Pronom"
+          ],
+          "answer": "Adverbe",
+          "tip": "« ici » est un adverbe de lieu invariable.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Nous avons ",
+          "highlight": "déjà",
+          "sentenceAfter": " terminé notre carte mentale.",
+          "options": [
+            "Adverbe",
+            "Adjectif",
+            "Verbe",
+            "Article"
+          ],
+          "answer": "Adverbe",
+          "tip": "« déjà » est un adverbe de temps invariable.",
+          "origin": "generated"
+        }
       ]
     },
     {
@@ -2506,6 +4106,168 @@
             2
           ],
           "tip": "« le » devant le verbe « regarde » est pronom personnel complément !",
+          "origin": "generated"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur le pronom personnel complément (COD) :",
+          "tokens": [
+            "Cette légende,",
+            "le griot",
+            "la",
+            "chante",
+            "chaque soir."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« la » est juste devant le verbe « chante » et remplace « cette légende » → pronom personnel complément.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le pronom personnel complément (COI) :",
+          "tokens": [
+            "Quand il arrive,",
+            "son chien",
+            "lui",
+            "fait",
+            "la fête."
+          ],
+          "answerIndices": [
+            2
+          ],
+          "tip": "« lui » (= à lui) placé devant le verbe « fait » → pronom personnel COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur le pronom personnel complément (COI) :",
+          "tokens": [
+            "Les spectateurs",
+            "applaudissent",
+            "et",
+            "leur",
+            "sourient."
+          ],
+          "answerIndices": [
+            3
+          ],
+          "tip": "« leur » devant le verbe « sourient » (= à eux) → pronom personnel COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot « les » ?",
+          "sentenceBefore": "Ces poèmes, je ",
+          "highlight": "les",
+          "sentenceAfter": " recopie sans erreur.",
+          "options": [
+            "Pronom personnel (complément)",
+            "Article défini",
+            "Adverbe",
+            "Déterminant possessif"
+          ],
+          "answer": "Pronom personnel (complément)",
+          "tip": "Placé devant le verbe « recopie » (et remplace « ces poèmes ») → pronom personnel complément.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Piège ! Quelle est la nature du mot « les » ?",
+          "sentenceBefore": "Tom prépare ",
+          "highlight": "les",
+          "sentenceAfter": " lanternes en papier.",
+          "options": [
+            "Article défini",
+            "Pronom personnel (complément)",
+            "Adverbe",
+            "Sujet"
+          ],
+          "answer": "Article défini",
+          "tip": "Placé devant le NOM « lanternes » → Article défini !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du pronom « l' » ?",
+          "sentenceBefore": "Son carnet, elle ",
+          "highlight": "l'",
+          "sentenceAfter": "emporte partout.",
+          "options": [
+            "COD",
+            "COI",
+            "Sujet",
+            "CCT (Temps)"
+          ],
+          "answer": "COD",
+          "tip": "Elle emporte quoi ? « l' » (= son carnet) → COD.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du pronom « lui » ?",
+          "sentenceBefore": "Sa tante ",
+          "highlight": "lui",
+          "sentenceAfter": " envoie une carte de Marrakech.",
+          "options": [
+            "COI",
+            "COD",
+            "Sujet",
+            "CCT (Temps)"
+          ],
+          "answer": "COI",
+          "tip": "Elle envoie une carte à qui ? à lui/elle (« lui ») → COI.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot « leur » ?",
+          "sentenceBefore": "Le guide ",
+          "highlight": "leur",
+          "sentenceAfter": " montre le chemin secret.",
+          "options": [
+            "Pronom personnel (complément)",
+            "Déterminant possessif",
+            "Pronom personnel (sujet)",
+            "Adverbe"
+          ],
+          "answer": "Pronom personnel (complément)",
+          "tip": "Devant le verbe « montre » (et sans -s) = à eux → pronom personnel complément !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Piège ! Quelle est la nature du mot « leur » ?",
+          "sentenceBefore": "Les musiciens sortent ",
+          "highlight": "leur",
+          "sentenceAfter": " instrument préféré.",
+          "options": [
+            "Déterminant possessif",
+            "Pronom personnel (complément)",
+            "Article défini",
+            "Adverbe"
+          ],
+          "answer": "Déterminant possessif",
+          "tip": "Placé devant le NOM « instrument » → Déterminant possessif !",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la fonction du pronom « me » ?",
+          "sentenceBefore": "Mon ami ",
+          "highlight": "me",
+          "sentenceAfter": " prête sa règle graduée.",
+          "options": [
+            "COI",
+            "COD",
+            "Sujet",
+            "Complément du nom"
+          ],
+          "answer": "COI",
+          "tip": "Il prête sa règle à qui ? à moi (« me ») → COI.",
           "origin": "generated"
         }
       ]
@@ -2763,6 +4525,166 @@
           ],
           "tip": "« mais » est une conjonction de coordination.",
           "origin": "charivari"
+        }
+      ],
+      "examExercises": [
+        {
+          "kind": "pick",
+          "question": "Clique sur la conjonction de coordination :",
+          "tokens": [
+            "Le chaton",
+            "saute",
+            "sur le coussin",
+            "car",
+            "il est joyeux."
+          ],
+          "answerIndices": [
+            3
+          ],
+          "tip": "Mais, ou, et, donc, or, ni, car : « car » est une conjonction de coordination.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur la préposition :",
+          "tokens": [
+            "Nous marchons",
+            "vers",
+            "la porte sculptée",
+            "du palais."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« vers » est un petit mot invariable qui introduit un groupe → préposition.",
+          "origin": "generated"
+        },
+        {
+          "kind": "pick",
+          "question": "Clique sur la conjonction de coordination :",
+          "tokens": [
+            "Il fait froid",
+            "mais",
+            "le soleil",
+            "brille fort."
+          ],
+          "answerIndices": [
+            1
+          ],
+          "tip": "« mais » fait partie des 7 conjonctions de coordination (mais, ou, et, donc, or, ni, car).",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Les voyageurs avancent ",
+          "highlight": "pendant",
+          "sentenceAfter": " deux heures sur la crête.",
+          "options": [
+            "Préposition",
+            "Conjonction de coordination",
+            "Adverbe",
+            "Verbe"
+          ],
+          "answer": "Préposition",
+          "tip": "« pendant » introduit le groupe nominal « deux heures » : préposition.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Elle hésite ",
+          "highlight": "ou",
+          "sentenceAfter": " choisit la ceinture orange ?",
+          "options": [
+            "Conjonction de coordination",
+            "Préposition",
+            "Adverbe",
+            "Pronom"
+          ],
+          "answer": "Conjonction de coordination",
+          "tip": "« ou » (sans accent) fait partie de « mais, ou, et, donc, or, ni, car » → conjonction de coordination.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Le parchemin est caché ",
+          "highlight": "derrière",
+          "sentenceAfter": " le vieux miroir.",
+          "options": [
+            "Préposition",
+            "Conjonction de coordination",
+            "Adverbe",
+            "Nom"
+          ],
+          "answer": "Préposition",
+          "tip": "« derrière » introduit « le vieux miroir » : préposition.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Il a beaucoup révisé, ",
+          "highlight": "donc",
+          "sentenceAfter": " il réussit sans peine.",
+          "options": [
+            "Conjonction de coordination",
+            "Préposition",
+            "Adverbe",
+            "Verbe"
+          ],
+          "answer": "Conjonction de coordination",
+          "tip": "« donc » appartient à « mais, ou, et, donc, or, ni, car » → conjonction de coordination.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Ils discutent ",
+          "highlight": "avec",
+          "sentenceAfter": " le marionnettiste.",
+          "options": [
+            "Préposition",
+            "Conjonction de coordination",
+            "Adverbe",
+            "Déterminant"
+          ],
+          "answer": "Préposition",
+          "tip": "« avec » introduit le groupe « le marionnettiste » : préposition.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Ce sentier grimpe ",
+          "highlight": "jusqu'à",
+          "sentenceAfter": " la tour de garde.",
+          "options": [
+            "Préposition",
+            "Conjonction de coordination",
+            "Adverbe",
+            "Article"
+          ],
+          "answer": "Préposition",
+          "tip": "« jusqu'à » introduit le complément « la tour de garde » : préposition.",
+          "origin": "generated"
+        },
+        {
+          "kind": "classify",
+          "question": "Quelle est la nature du mot souligné ?",
+          "sentenceBefore": "Nous n'avons pris ",
+          "highlight": "ni",
+          "sentenceAfter": " parapluie ni bottes.",
+          "options": [
+            "Conjonction de coordination",
+            "Préposition",
+            "Adverbe",
+            "Pronom"
+          ],
+          "answer": "Conjonction de coordination",
+          "tip": "« ni » relie deux éléments (mais, ou, et, donc, or, ni, car) → conjonction de coordination.",
+          "origin": "generated"
         }
       ]
     }

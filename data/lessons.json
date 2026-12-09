@@ -14,14 +14,16 @@
         "1er groupe : verbes dont l'infinitif se termine par -ER (changer, manger...), SAUF aller.",
         "2e groupe : verbes dont l'infinitif se termine par -IR et qui se conjuguent avec -ssons ou -ssez avec nous et vous au présent (choisir : nous choisissons, vous choisissez).",
         "3e groupe : tous les autres verbes (y compris aller, venir, prendre, faire...).",
-        "Attention ! Les verbes être et avoir ont une conjugaison très irrégulière : ce sont des auxiliaires."
+        "Attention ! Les verbes être et avoir ont une conjugaison très irrégulière : ce sont des auxiliaires.",
+        "Astuce Passé Composé — Le duo inséparable : au passé composé, le verbe conjugué est toujours formé de 2 mots inséparables : l'auxiliaire (être ou avoir) + le participe passé (même quand « ne… pas » ou un adverbe comme « vite » ou « bien » se glisse au milieu)."
       ],
       "examples": [
         "Il pose des questions. Ils posent des questions. Nous posons des questions. Vous posez des questions.",
         "Il a posé des questions (passé). Il posera des questions (futur).",
-        "Infinitifs : changer (1er groupe), choisir (2e groupe), aller / prendre / faire (3e groupe), être et avoir (auxiliaires)."
+        "Infinitifs : changer (1er groupe), choisir (2e groupe), aller / prendre / faire (3e groupe), être et avoir (auxiliaires).",
+        "Passé composé (duo inséparable en 2 mots) : « Il a pris sa douche » → a + pris (test au présent : « Il prend sa douche ») ; « Elle n'a pas vu » → a + vu."
       ],
-      "tip": "Pour trouver l'infinitif d'un verbe, commence dans ta tête par « Il faut... » ; pour savoir s'il est du 2e groupe, conjugue-le avec « nous » : s'il finit en -issons, c'est gagné !",
+      "tip": "Pour trouver l'infinitif d'un verbe, commence dans ta tête par « Il faut... » ; au passé composé, repère bien les 2 mots du verbe (auxiliaire + participe passé) en mettant la phrase au présent !",
       "linkedDisc": "conjugaison",
       "linkedListId": null,
       "quiz": [
@@ -56,7 +58,11 @@
           "answer": "être et avoir",
           "explain": "Les verbes « être » et « avoir » sont appelés auxiliaires parce qu'ils aident à conjuguer d'autres verbes, par exemple dans « Il a posé des questions »."
         }
-      ]
+      ],
+      "callout": {
+        "title": "⭐ Astuce Passé Composé — Le duo inséparable",
+        "text": "Au passé composé, le verbe conjugué est un duo en 2 mots : auxiliaire (être ou avoir) + participe passé ! Fais le test magique : mets la phrase au présent (« Il a pris » → « Il prend », « Elle n'a pas vu » → « Elle ne voit pas ») : tout ce qui fusionne en un seul verbe au présent forme le verbe conjugué complet."
+      }
     },
     {
       "id": "G2",

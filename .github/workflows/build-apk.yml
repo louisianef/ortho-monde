@@ -12,6 +12,7 @@ on:
       - "assets/**"
       - "scripts/build_app.py"
       - "scripts/generate_audio.py"
+      - "audio/**"
       - "android-app/**"
       - ".github/workflows/build-apk.yml"
 

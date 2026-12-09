@@ -17,10 +17,10 @@ const HOUSE_SLOT_LABELS = {
 };
 
 const HOUSE_ROOMS_META = [
-  { id: "salon", label: "🛋️ Salon" },
-  { id: "chambre", label: "🛏️ Chambre" },
-  { id: "trophies", label: "🏆 Trophées" },
-  { id: "jardin", label: "🌿 Jardin" }
+  { id: "salon", icon: "🛋️", short: "Salon", label: "🛋️ Salon" },
+  { id: "chambre", icon: "🛏️", short: "Chambre", label: "🛏️ Chambre" },
+  { id: "trophies", icon: "🏆", short: "Trophées", label: "🏆 Trophées" },
+  { id: "jardin", icon: "🌿", short: "Jardin", label: "🌿 Jardin" }
 ];
 
 const HOUSE_ROOM_BADGES = {
@@ -62,12 +62,114 @@ let houseUiMode = "visit"; // "visit" | "decorate"
 let activeHouseSlotKey = null;
 let lastPlacedHouseSlot = null;
 
-// House 2.5D live character + heart animation state
+// House 2.5D live character + heart animation + panoramic camera state
 const houseHeroPos = { x: 455, y: 395, tx: 455, ty: 395, facing: 1 };
 const housePetPos = { x: 350, y: 400, jumpY: 0, jumpVel: 0 };
 const houseHearts = [];
 let houseAnimRaf = 0;
 let houseAnimLast = 0;
+let houseToastTimer = 0;
+
+const houseCam = {
+  x: 0,
+  y: 0,
+  w: 920,
+  h: 500,
+  targetX: 0,
+  vx: 0,
+  minX: 0,
+  maxX: 0,
+  dragging: false,
+  pointerId: null,
+  startClientX: 0,
+  startCamX: 0,
+  lastClientX: 0,
+  lastTime: 0,
+  moved: false,
+  suppressClickUntil: 0
+};
+
+function showHouseToast(html, durationMs = 2600) {
+  const el = document.getElementById("house-toast");
+  if (!el) return;
+  if (houseToastTimer) {
+    clearTimeout(houseToastTimer);
+    houseToastTimer = 0;
+  }
+  el.innerHTML = html;
+  el.classList.remove("hidden");
+  if (durationMs > 0) {
+    houseToastTimer = setTimeout(() => {
+      houseToastTimer = 0;
+      el.classList.add("hidden");
+    }, durationMs);
+  }
+}
+
+function hideHouseToast() {
+  if (houseToastTimer) {
+    clearTimeout(houseToastTimer);
+    houseToastTimer = 0;
+  }
+  const el = document.getElementById("house-toast");
+  if (el) el.classList.add("hidden");
+}
+
+function applyHouseCameraViewBox() {
+  const svgEl = document.getElementById("house-svg-el");
+  if (!svgEl) return;
+  svgEl.setAttribute(
+    "viewBox",
+    `${houseCam.x.toFixed(1)} ${houseCam.y.toFixed(1)} ${houseCam.w.toFixed(1)} ${houseCam.h.toFixed(1)}`
+  );
+}
+
+function computeHouseCameraBounds(resetCenter = false) {
+  const stageEl = document.getElementById("house-25d-stage");
+  const sw = Math.max(240, stageEl?.clientWidth || window.innerWidth || 920);
+  const sh = Math.max(180, stageEl?.clientHeight || window.innerHeight || 500);
+  const aspect = sw / sh;
+
+  if (aspect < 1.55) {
+    const camH = houseUiMode === "decorate" ? 540 : 620;
+    const camY = houseUiMode === "decorate" ? -26 : -64;
+    const camW = camH * aspect;
+    houseCam.h = camH;
+    houseCam.y = camY;
+    houseCam.w = camW;
+    houseCam.minX = 0;
+    houseCam.maxX = Math.max(0, 920 - camW);
+    if (resetCenter) {
+      const centered = houseHeroPos.x - camW / 2;
+      houseCam.x = Math.max(houseCam.minX, Math.min(houseCam.maxX, centered));
+      houseCam.targetX = houseCam.x;
+      houseCam.vx = 0;
+    } else {
+      houseCam.x = Math.max(houseCam.minX, Math.min(houseCam.maxX, houseCam.x));
+      houseCam.targetX = Math.max(houseCam.minX, Math.min(houseCam.maxX, houseCam.targetX));
+    }
+  } else if (aspect <= 1.84) {
+    houseCam.w = 920;
+    houseCam.h = 920 / aspect;
+    houseCam.y = (500 - houseCam.h) / 2;
+    houseCam.minX = 0;
+    houseCam.maxX = 0;
+    houseCam.x = 0;
+    houseCam.targetX = 0;
+    houseCam.vx = 0;
+  } else {
+    houseCam.h = 520;
+    houseCam.y = -10;
+    houseCam.w = houseCam.h * aspect;
+    const centeredX = (920 - houseCam.w) / 2;
+    houseCam.minX = Math.min(0, centeredX);
+    houseCam.maxX = Math.max(0, centeredX);
+    houseCam.x = centeredX;
+    houseCam.targetX = centeredX;
+    houseCam.vx = 0;
+  }
+  applyHouseCameraViewBox();
+}
 
 function getHouseItem(id) {
   if (typeof HOUSE_DATA === "undefined" || !HOUSE_DATA || !Array.isArray(HOUSE_DATA.items)) return null;
@@ -1174,15 +1276,19 @@ function renderHouseBarVisibility() {
   const isHouseMode = typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function"
     ? World25D.getSceneMode() === "house"
     : false;
+  document.body.classList.toggle("is-in-house", isHouseMode);
   const houseBar = document.getElementById("hud-house-bar");
   const worldStage = document.getElementById("world-25d-stage");
   const worldLayer = document.querySelector(".hud-world-layer");
   if (houseBar) houseBar.classList.toggle("hidden", !isHouseMode);
   if (worldStage) worldStage.classList.toggle("hidden", isHouseMode);
   if (worldLayer) worldLayer.classList.toggle("hidden", isHouseMode);
-  if (!isHouseMode && houseAnimRaf) {
-    cancelAnimationFrame(houseAnimRaf);
-    houseAnimRaf = 0;
+  if (!isHouseMode) {
+    hideHouseToast();
+    if (houseAnimRaf) {
+      cancelAnimationFrame(houseAnimRaf);
+      houseAnimRaf = 0;
+    }
   }
 }
 
@@ -1528,20 +1634,20 @@ function renderHouse25DSvg() {
   const floorItem = getHouseItem(h.floor || "floor-parquet-miel") || { color: "#DFC39F", trim: "#B89367" };
   const winId = h.window || "win-jardin";
 
-  // Room backdrop & doors (Botanical Manor / Zelda Serenity palette)
+  // Room backdrop & doors (Botanical Manor / Zelda Serenity palette with full-bleed extensions)
   let backdrop = "";
   if (activeRoom === "salon") {
     const isStarWall = h.wall === "wall-etoile";
     backdrop = `
-      <rect x="0" y="0" width="920" height="320" fill="${wallItem.color}"/>
+      <rect x="-420" y="-160" width="1760" height="480" fill="${wallItem.color}"/>
       ${isStarWall ? '<circle cx="140" cy="60" r="3" fill="#F5DE8A"/><circle cx="310" cy="45" r="2.5" fill="#FAF6EC"/><circle cx="770" cy="68" r="3" fill="#F5DE8A"/><circle cx="845" cy="92" r="2" fill="#6EC2D0"/>' : ""}
-      <rect x="0" y="294" width="920" height="16" fill="${wallItem.trim || "#C8D8CE"}"/>
-      <rect x="0" y="310" width="920" height="12" fill="#6D4C3D"/>
-      <rect x="0" y="309" width="920" height="2" fill="#C89B3C"/>
-      <rect x="0" y="322" width="920" height="178" fill="${floorItem.color}"/>
-      <line x1="0" y1="364" x2="920" y2="364" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
-      <line x1="0" y1="412" x2="920" y2="412" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
-      <line x1="0" y1="460" x2="920" y2="460" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      <rect x="-420" y="294" width="1760" height="16" fill="${wallItem.trim || "#C8D8CE"}"/>
+      <rect x="-420" y="310" width="1760" height="12" fill="#6D4C3D"/>
+      <rect x="-420" y="309" width="1760" height="2" fill="#C89B3C"/>
+      <rect x="-420" y="322" width="1760" height="360" fill="${floorItem.color}"/>
+      <line x1="-420" y1="364" x2="1340" y2="364" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      <line x1="-420" y1="412" x2="1340" y2="412" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
+      <line x1="-420" y1="460" x2="1340" y2="460" stroke="${floorItem.trim || "#9A7A58"}" stroke-width="1.6" opacity="0.45"/>
       ${renderHouseWindowSvg(winId, 370, 56, 180, 146)}
       ${renderDoorPortalSvg("trophies", 20, 152, "Trophées", unlocked.trophies, "left")}
       ${renderDoorPortalSvg("chambre", 826, 152, "Chambre", unlocked.chambre, "right")}
@@ -1549,23 +1655,23 @@ function renderHouse25DSvg() {
     `;
   } else if (activeRoom === "chambre") {
     backdrop = `
-      <rect x="0" y="0" width="920" height="320" fill="#EFEADB"/>
-      <rect x="0" y="245" width="920" height="65" fill="#DDE6DB"/>
-      <rect x="0" y="243" width="920" height="4" fill="#C89B3C"/>
-      <rect x="0" y="310" width="920" height="12" fill="#6D4C3D"/>
-      <rect x="0" y="322" width="920" height="178" fill="#DFC9AC"/>
-      <line x1="0" y1="364" x2="920" y2="364" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
-      <line x1="0" y1="416" x2="920" y2="416" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
+      <rect x="-420" y="-160" width="1760" height="480" fill="#EFEADB"/>
+      <rect x="-420" y="245" width="1760" height="65" fill="#DDE6DB"/>
+      <rect x="-420" y="243" width="1760" height="4" fill="#C89B3C"/>
+      <rect x="-420" y="310" width="1760" height="12" fill="#6D4C3D"/>
+      <rect x="-420" y="322" width="1760" height="360" fill="#DFC9AC"/>
+      <line x1="-420" y1="364" x2="1340" y2="364" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
+      <line x1="-420" y1="416" x2="1340" y2="416" stroke="#B89A74" stroke-width="1.6" opacity="0.5"/>
       ${renderHouseWindowSvg(winId, 400, 60, 150, 134)}
       ${renderDoorPortalSvg("salon", 20, 152, "Salon", true, "left")}
     `;
   } else if (activeRoom === "trophies") {
     backdrop = `
-      <rect x="0" y="0" width="920" height="320" fill="#F4ECDA"/>
-      <rect x="0" y="220" width="920" height="90" fill="#6D4C3D" opacity="0.16"/>
-      <rect x="0" y="308" width="920" height="14" fill="#6D4C3D"/>
-      <rect x="0" y="307" width="920" height="2.5" fill="#C89B3C"/>
-      <rect x="0" y="322" width="920" height="178" fill="#D5E0D9"/>
+      <rect x="-420" y="-160" width="1760" height="480" fill="#F4ECDA"/>
+      <rect x="-420" y="220" width="1760" height="90" fill="#6D4C3D" opacity="0.16"/>
+      <rect x="-420" y="308" width="1760" height="14" fill="#6D4C3D"/>
+      <rect x="-420" y="307" width="1760" height="2.5" fill="#C89B3C"/>
+      <rect x="-420" y="322" width="1760" height="360" fill="#D5E0D9"/>
       <rect x="120" y="362" width="680" height="96" rx="16" fill="#2F6E5D" opacity="0.22" stroke="#C89B3C" stroke-width="2.6"/>
       ${renderHouseTrophyWallAndPedestalsSvg()}
       ${renderDoorPortalSvg("salon", 826, 152, "Salon", true, "right")}
@@ -1573,11 +1679,11 @@ function renderHouse25DSvg() {
   } else {
     // Jardin des Familiers (Botanical Sanctuary)
     backdrop = `
-      <rect x="0" y="0" width="920" height="238" fill="#D4ECEB"/>
+      <rect x="-420" y="-160" width="1760" height="398" fill="#D4ECEB"/>
       <circle cx="835" cy="56" r="28" fill="#F5DE8A"/>
       <ellipse cx="260" cy="60" rx="54" ry="20" fill="#FAF6EC" opacity="0.9"/>
       <ellipse cx="580" cy="48" rx="64" ry="22" fill="#FAF6EC" opacity="0.9"/>
-      <rect x="0" y="232" width="920" height="268" fill="#A7C4A0"/>
+      <rect x="-420" y="232" width="1760" height="440" fill="#A7C4A0"/>
       <ellipse cx="460" cy="400" rx="430" ry="110" fill="#7DA87D" opacity="0.42"/>
       <!-- Cottage Porch Wall & Door back to Salon -->
       <rect x="0" y="88" width="114" height="232" fill="#FAF6EC" stroke="#6D4C3D" stroke-width="2.5"/>
@@ -1647,7 +1753,7 @@ function renderHouse25DSvg() {
     </g>
   </g>`;
 
-  return `<svg id="house-svg-el" class="house-room-svg" viewBox="0 0 920 500" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ma Maison Azuria">
+  return `<svg id="house-svg-el" class="house-room-svg" viewBox="${houseCam.x.toFixed(1)} ${houseCam.y.toFixed(1)} ${houseCam.w.toFixed(1)} ${houseCam.h.toFixed(1)}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ma Maison Azuria">
     ${backdrop}
     ${furnBack}
     ${gardenPetsHtml}
@@ -1721,6 +1827,26 @@ function _ensureHouseAnimLoop() {
       }
     }
 
+    // Smooth camera sliding / inertia / gentle hero follow in portrait viewports
+    if (!houseCam.dragging && houseCam.maxX > houseCam.minX) {
+      if (Math.abs(houseCam.vx) > 6) {
+        houseCam.targetX = Math.max(houseCam.minX, Math.min(houseCam.maxX, houseCam.x + houseCam.vx * dt));
+        houseCam.x = houseCam.targetX;
+        houseCam.vx *= Math.pow(0.08, dt);
+        active = true;
+      } else {
+        houseCam.vx = 0;
+        const diffX = houseCam.targetX - houseCam.x;
+        if (Math.abs(diffX) > 0.6) {
+          houseCam.x += diffX * Math.min(1, 10 * dt);
+          active = true;
+        } else {
+          houseCam.x = houseCam.targetX;
+        }
+      }
+      applyHouseCameraViewBox();
+    }
+
     const heroEl = document.getElementById("house-hero-sprite");
     if (heroEl) {
       const hop = dist > 3 ? Math.abs(Math.sin(now * 0.016)) * 5 : 0;
@@ -1760,6 +1886,14 @@ function _ensureHouseAnimLoop() {
   houseAnimRaf = requestAnimationFrame(tick);
 }
 
+function focusHouseCameraOnRoomPoint(targetRoom, slotKey) {
+  if (!slotKey || houseCam.maxX <= houseCam.minX) return;
+  const anch = ROOM_SLOT_ANCHORS[targetRoom]?.[slotKey];
+  if (!anch) return;
+  houseCam.targetX = Math.max(houseCam.minX, Math.min(houseCam.maxX, anch.x - houseCam.w / 2));
+  _ensureHouseAnimLoop();
+}
+
 function selectHouseSlot(slotKey, roomKey) {
   if (!slotKey) return;
   sfx.tap();
@@ -1777,30 +1911,32 @@ function selectHouseSlot(slotKey, roomKey) {
 
   const placedId = getRoomSlotItem(targetRoom, slotKey);
   const placedItem = placedId ? getHouseItem(placedId) : null;
-  const bar = document.getElementById("house-inspect-bar");
-  if (bar) {
-    const slotLabel = HOUSE_SLOT_LABELS[slotKey] || slotKey;
-    bar.innerHTML = placedItem
-      ? `🎯 <strong>${escHtml(slotLabel)} :</strong> ${escHtml(placedItem.emoji || "")} ${escHtml(placedItem.name)} — choisis un objet à droite ou clique 🔄 Retourner !`
-      : `🎯 <strong>Emplacement :</strong> ${escHtml(slotLabel)} — choisis un objet à droite !`;
-  }
+  const slotLabel = HOUSE_SLOT_LABELS[slotKey] || slotKey;
+  showHouseToast(
+    placedItem
+      ? `🎯 <strong>${escHtml(slotLabel)} :</strong> ${escHtml(placedItem.emoji || "")} ${escHtml(placedItem.name)} — choisis un objet ou 🔄`
+      : `🎯 <strong>${escHtml(slotLabel)}</strong> — choisis un objet ci-dessous !`,
+    3000
+  );
   renderHouseScreen();
+  requestAnimationFrame(() => {
+    computeHouseCameraBounds(false);
+    focusHouseCameraOnRoomPoint(targetRoom, slotKey);
+  });
 }
 
 function bindHouseStageEvents(stageEl) {
-  const bar = document.getElementById("house-inspect-bar");
-  const setBar = (html) => {
-    if (bar) bar.innerHTML = html;
-  };
+  const setToast = (html) => showHouseToast(html, 2600);
 
   stageEl.querySelectorAll("[data-door-room]").forEach((node) => {
     node.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (Date.now() < houseCam.suppressClickUntil) return;
       const targetRoom = node.dataset.doorRoom;
       const unlocked = node.dataset.doorUnlocked === "1";
       if (!unlocked) {
         sfx.ko();
-        setBar(escHtml(node.dataset.lockMsg || "🔒 Pièce verrouillée !"));
+        setToast(escHtml(node.dataset.lockMsg || "🔒 Pièce verrouillée !"));
         return;
       }
       sfx.tap();
@@ -1812,12 +1948,14 @@ function bindHouseStageEvents(stageEl) {
       else activeHouseCat = "furniture";
       saveState();
       renderHouseScreen();
+      requestAnimationFrame(() => computeHouseCameraBounds(true));
     });
   });
 
   stageEl.querySelectorAll("[data-slot-pick]").forEach((node) => {
     node.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (Date.now() < houseCam.suppressClickUntil) return;
       selectHouseSlot(node.dataset.slotPick, node.dataset.slotRoom);
     });
   });
@@ -1825,6 +1963,7 @@ function bindHouseStageEvents(stageEl) {
   stageEl.querySelectorAll("[data-inspect-type]").forEach((node) => {
     node.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (Date.now() < houseCam.suppressClickUntil) return;
       const kind = node.dataset.inspectType;
       const id = node.dataset.inspectId;
       if (kind === "pet") {
@@ -1836,32 +1975,32 @@ function bindHouseStageEvents(stageEl) {
         } else {
           _spawnHouseHearts(680, 340);
         }
-        setBar(`💙 <strong>${escHtml(petCustom.name)}</strong> ronronne de bonheur et te fait plein de câlins !`);
+        setToast(`💙 <strong>${escHtml(petCustom.name)}</strong> ronronne de bonheur et te fait plein de câlins !`);
       } else if (kind === "adopt-pet") {
         sfx.tap();
         if (typeof openAvatarView === "function") openAvatarView("pets");
       } else if (kind === "hero") {
         sfx.tap();
-        setBar(`🦸‍♀️ <strong>${escHtml(state.heroName || "Exploratrice")}</strong> explore tranquillement sa maison !`);
+        setToast(`🦸‍♀️ <strong>${escHtml(state.heroName || "Exploratrice")}</strong> explore tranquillement sa maison !`);
       } else if (kind === "trophy") {
         sfx.tap();
         const tr = getTrophyById(id);
         const unlocked = node.dataset.unlocked === "1";
         if (tr) {
-          setBar(unlocked
-            ? `${escHtml(tr.emoji)} <strong>${escHtml(tr.title)}</strong> — Débloqué : ${escHtml(tr.originLabel)} !`
-            : `🔒 <strong>${escHtml(tr.title)}</strong> — À gagner : ${escHtml(tr.originLabel)}.`);
+          setToast(unlocked
+            ? `${escHtml(tr.emoji)} <strong>${escHtml(tr.title)}</strong> — ${escHtml(tr.originLabel)}`
+            : `🔒 <strong>${escHtml(tr.title)}</strong> — À gagner : ${escHtml(tr.originLabel)}`);
         }
       } else if (kind === "belts-wall") {
         sfx.tap();
         const totalB = (typeof countEarnedBelts === "function")
           ? countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire")
           : 0;
-        setBar(`🥋 <strong>Grand Râtelier</strong> : ${totalB} / 33 ceinture(s) Charivari exposée(s) !`);
+        setToast(`🥋 <strong>Grand Râtelier</strong> : ${totalB} / 33 ceinture(s) Charivari exposée(s) !`);
       } else if (kind === "item") {
         sfx.tap();
         const it = getHouseItem(id);
-        if (it) setBar(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> — ${escHtml(it.story || "")}`);
+        if (it) setToast(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> — ${escHtml(it.story || "")}`);
         if (houseUiMode === "decorate" && node.dataset.inspectSlot) {
           selectHouseSlot(node.dataset.inspectSlot, node.dataset.inspectRoom);
         }
@@ -1869,22 +2008,82 @@ function bindHouseStageEvents(stageEl) {
     });
   });
 
-  // Tap floor to move heroine inside the room
+  // Smooth horizontal drag sliding + tap floor to move heroine inside the room
   const svgEl = document.getElementById("house-svg-el");
   if (svgEl) {
+    svgEl.addEventListener("pointerdown", (e) => {
+      if (e.button && e.button !== 0) return;
+      houseCam.dragging = true;
+      houseCam.pointerId = e.pointerId;
+      houseCam.startClientX = e.clientX;
+      houseCam.lastClientX = e.clientX;
+      houseCam.startCamX = houseCam.x;
+      houseCam.lastTime = performance.now();
+      houseCam.vx = 0;
+      houseCam.moved = false;
+    });
+
+    svgEl.addEventListener("pointermove", (e) => {
+      if (!houseCam.dragging || e.pointerId !== houseCam.pointerId) return;
+      const dxPx = e.clientX - houseCam.startClientX;
+      if (!houseCam.moved && Math.abs(dxPx) >= 8) {
+        houseCam.moved = true;
+        try { svgEl.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      if (!houseCam.moved || houseCam.maxX <= houseCam.minX) return;
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width) return;
+      const scaleX = houseCam.w / rect.width;
+      const nextX = Math.max(houseCam.minX, Math.min(houseCam.maxX, houseCam.startCamX - dxPx * scaleX));
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - houseCam.lastTime) / 1000);
+      const stepVx = -((e.clientX - houseCam.lastClientX) * scaleX) / dtSec;
+      houseCam.vx = houseCam.vx * 0.45 + stepVx * 0.55;
+      houseCam.lastClientX = e.clientX;
+      houseCam.lastTime = now;
+      houseCam.x = nextX;
+      houseCam.targetX = nextX;
+      applyHouseCameraViewBox();
+    });
+
+    const endDrag = (e) => {
+      if (!houseCam.dragging || e.pointerId !== houseCam.pointerId) return;
+      const wasMoved = houseCam.moved;
+      houseCam.dragging = false;
+      houseCam.pointerId = null;
+      houseCam.moved = false;
+      try {
+        if (svgEl.hasPointerCapture && svgEl.hasPointerCapture(e.pointerId)) {
+          svgEl.releasePointerCapture(e.pointerId);
+        }
+      } catch (err) {}
+      if (wasMoved) {
+        houseCam.suppressClickUntil = Date.now() + 220;
+        _ensureHouseAnimLoop();
+      }
+    };
+    svgEl.addEventListener("pointerup", endDrag);
+    svgEl.addEventListener("pointercancel", endDrag);
+
     svgEl.addEventListener("click", (e) => {
+      if (Date.now() < houseCam.suppressClickUntil) return;
       if (e.target && e.target.closest && e.target.closest("[data-door-room], [data-slot-pick], [data-inspect-type]")) {
         return;
       }
       const rect = svgEl.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const scale = Math.min(rect.width / 920, rect.height / 500);
-      const offX = (rect.width - 920 * scale) / 2;
-      const offY = (rect.height - 500 * scale) / 2;
-      const sx = (e.clientX - rect.left - offX) / scale;
-      const sy = (e.clientY - rect.top - offY) / scale;
-      houseHeroPos.tx = Math.max(105, Math.min(815, sx));
+      const sx = houseCam.x + ((e.clientX - rect.left) / rect.width) * houseCam.w;
+      const sy = houseCam.y + ((e.clientY - rect.top) / rect.height) * houseCam.h;
+      houseHeroPos.tx = Math.max(95, Math.min(825, sx));
       houseHeroPos.ty = Math.max(338, Math.min(470, sy));
+      if (houseCam.maxX > houseCam.minX) {
+        const margin = 80;
+        if (houseHeroPos.tx < houseCam.x + margin) {
+          houseCam.targetX = Math.max(houseCam.minX, houseHeroPos.tx - houseCam.w * 0.35);
+        } else if (houseHeroPos.tx > houseCam.x + houseCam.w - margin) {
+          houseCam.targetX = Math.min(houseCam.maxX, houseHeroPos.tx - houseCam.w * 0.65);
+        }
+      }
       _ensureHouseAnimLoop();
     });
   }
@@ -1892,13 +2091,14 @@ function bindHouseStageEvents(stageEl) {
 
 function setHouseModeUi(mode) {
   houseUiMode = mode === "decorate" ? "decorate" : "visit";
-  const bar = document.getElementById("house-inspect-bar");
-  if (bar && houseUiMode === "decorate") {
-    bar.innerHTML = "<span>🛠️ <strong>Mode Décoration :</strong> touche une pastille ou choisis un meuble dans le catalogue.</span>";
-  } else if (bar) {
-    bar.innerHTML = "<span>🏡 <strong>Visite de ta Maison :</strong> touche un meuble, une porte ou ton familier pour interagir !</span>";
+  if (houseUiMode === "decorate") {
+    showHouseToast("🛠️ Touche une pastille sur le décor ou choisis un objet ci-dessous !", 2800);
+  } else {
+    activeHouseSlotKey = null;
+    hideHouseToast();
   }
   renderHouseScreen();
+  requestAnimationFrame(() => computeHouseCameraBounds(false));
 }
 
 function renderHouseScreen() {
@@ -1906,30 +2106,33 @@ function renderHouseScreen() {
   ensureHouseRoomSlots();
   renderHouseBarVisibility();
 
-  const btnVisit = document.getElementById("btn-house-mode-visit");
+  const isDecorating = houseUiMode === "decorate";
   const btnDeco = document.getElementById("btn-house-mode-decorate");
   const drawerEl = document.getElementById("house-editor-drawer");
   const layoutBody = document.getElementById("house-layout-body");
 
-  if (btnVisit) btnVisit.classList.toggle("active", houseUiMode === "visit");
-  if (btnDeco) btnDeco.classList.toggle("active", houseUiMode === "decorate");
-  if (drawerEl) drawerEl.classList.toggle("hidden", houseUiMode !== "decorate");
-  if (layoutBody) layoutBody.classList.toggle("is-decorating", houseUiMode === "decorate");
+  if (btnDeco) btnDeco.classList.toggle("hidden", isDecorating);
+  if (drawerEl) drawerEl.classList.toggle("hidden", !isDecorating);
+  if (layoutBody) layoutBody.classList.toggle("is-decorating", isDecorating);
 
   const stageEl = document.getElementById("house-25d-stage");
   if (stageEl) {
     stageEl.innerHTML = renderHouse25DSvg();
     bindHouseStageEvents(stageEl);
+    computeHouseCameraBounds(false);
+    requestAnimationFrame(() => computeHouseCameraBounds(false));
   }
 
   const statsEl = document.getElementById("house-stats-pill");
   if (statsEl) {
     const ownedCount = Object.keys(state.ownedHouseItems || {}).length;
     const trCount = Object.keys(state.unlockedTrophies || {}).length;
-    const beltCount = (typeof countEarnedBelts === "function")
-      ? countEarnedBelts("homophones") + countEarnedBelts("conjugaison") + countEarnedBelts("grammaire")
-      : 0;
-    statsEl.textContent = `🛋️ ${ownedCount} décos • 🏆 ${trCount} • 🥋 ${beltCount}`;
+    statsEl.textContent = `🛋️ ${ownedCount} · 🏆 ${trCount}`;
+  }
+
+  const walletEl = document.getElementById("house-drawer-wallet");
+  if (walletEl) {
+    walletEl.textContent = `🪙 ${state.coins || 0} · 💎 ${state.gems || 0}`;
   }
 
   // Room tabs
@@ -1943,16 +2146,14 @@ function renderHouseScreen() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `chip-btn ${activeRoom === rm.id ? "active" : ""}`;
-      btn.textContent = unlocked ? rm.label : `🔒 ${rm.label}`;
+      btn.title = rm.label;
+      btn.innerHTML = `<span class="rm-ico">${unlocked ? rm.icon : "🔒"}</span><span class="rm-lbl">${escHtml(rm.short)}</span>`;
       btn.addEventListener("click", () => {
         if (!unlocked) {
           sfx.ko();
-          const bar = document.getElementById("house-inspect-bar");
-          if (bar) {
-            if (rm.id === "chambre") bar.innerHTML = "🔒 <strong>Chambre verrouillée :</strong> réussis 1 carte d'entraînement ou atteins 15 XP pour l'ouvrir !";
-            else if (rm.id === "trophies") bar.innerHTML = "🔒 <strong>Salle des Trophées :</strong> obtiens ta 1re ceinture Charivari ou maîtrise 1 dictée !";
-            else if (rm.id === "jardin") bar.innerHTML = "🔒 <strong>Jardin des Familiers :</strong> adopte un familier ou passe au niveau 2 !";
-          }
+          if (rm.id === "chambre") showHouseToast("🔒 <strong>Chambre verrouillée :</strong> réussis 1 carte d'entraînement ou atteins 15 XP !", 3200);
+          else if (rm.id === "trophies") showHouseToast("🔒 <strong>Salle des Trophées :</strong> obtiens ta 1re ceinture Charivari ou maîtrise 1 dictée !", 3200);
+          else if (rm.id === "jardin") showHouseToast("🔒 <strong>Jardin des Familiers :</strong> adopte un familier ou passe au niveau 2 !", 3200);
           return;
         }
         sfx.tap();
@@ -1964,6 +2165,7 @@ function renderHouseScreen() {
         else if (activeHouseCat === "trophies") activeHouseCat = "furniture";
         saveState();
         renderHouseScreen();
+        requestAnimationFrame(() => computeHouseCameraBounds(true));
       });
       roomTabsEl.appendChild(btn);
     });
@@ -2103,6 +2305,7 @@ function renderHouseScreen() {
             toggleWishlistItem(it.id);
             renderHouseScreen();
           }
+          showHouseToast(`⭐ <strong>${escHtml(it.name)}</strong> épinglé en objectif !`, 2400);
           return;
         }
         state.coins -= (it.coins || 0);
@@ -2131,22 +2334,22 @@ function renderHouseScreen() {
         switchedRoom = true;
       }
 
-      const bar = document.getElementById("house-inspect-bar");
-      if (bar) {
-        const petId = state.avatar?.pet;
-        const petName = (petId && petId !== "pet-none") ? getPetCustom(petId).name : null;
-        if (it.id === "furn-arbre-chat-bleu" && petName) {
-          bar.innerHTML = `💙 <strong>${escHtml(it.name)} installé !</strong> ${escHtml(petName)} grimpe tout en haut pour faire la sieste !`;
-        } else if (!isShell && !switchedRoom && it.room && unlockedRooms[it.room] === false) {
-          bar.innerHTML = `${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> placé(e) dans ${escHtml(HOUSE_ROOM_BADGES[it.room] || it.room)} (pièce bientôt débloquée !).`;
-        } else {
-          bar.innerHTML = `${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> installé(e) dans ${escHtml(HOUSE_ROOM_BADGES[targetRoom] || "ta maison")} !`;
-        }
+      const petId = state.avatar?.pet;
+      const petName = (petId && petId !== "pet-none") ? getPetCustom(petId).name : null;
+      if (it.id === "furn-arbre-chat-bleu" && petName) {
+        showHouseToast(`💙 <strong>${escHtml(it.name)} installé !</strong> ${escHtml(petName)} grimpe tout en haut !`, 2800);
+      } else if (!isShell && !switchedRoom && it.room && unlockedRooms[it.room] === false) {
+        showHouseToast(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> placé dans ${escHtml(HOUSE_ROOM_BADGES[it.room] || it.room)} !`, 2600);
+      } else {
+        showHouseToast(`${escHtml(it.emoji || "✨")} <strong>${escHtml(it.name)}</strong> installé !`, 2200);
       }
 
       saveState();
       renderWorldHudMeta();
       renderHouseScreen();
+      if (!isShell) {
+        requestAnimationFrame(() => focusHouseCameraOnRoomPoint(targetRoom, it.slot));
+      }
     });
 
     gridEl.appendChild(card);
@@ -2169,8 +2372,7 @@ function rotateActiveHouseSlot() {
 
   if (!targetSlot) {
     sfx.ko();
-    const bar = document.getElementById("house-inspect-bar");
-    if (bar) bar.innerHTML = "🔄 Place d'abord un meuble ou clique dessus dans la pièce pour le retourner !";
+    showHouseToast("🔄 Place d'abord un meuble ou touche-le dans la pièce pour le retourner !", 2600);
     return;
   }
 
@@ -2181,10 +2383,7 @@ function rotateActiveHouseSlot() {
   sfx.tap();
 
   const item = getHouseItem(roomSlots[targetSlot]);
-  const bar = document.getElementById("house-inspect-bar");
-  if (bar) {
-    bar.innerHTML = `<span>🔄 <strong>${escHtml(item?.name || HOUSE_SLOT_LABELS[targetSlot] || targetSlot)}</strong> retourné(e) !</span>`;
-  }
+  showHouseToast(`🔄 <strong>${escHtml(item?.name || HOUSE_SLOT_LABELS[targetSlot] || targetSlot)}</strong> retourné(e) !`, 2000);
   renderHouseScreen();
 }
 
@@ -2195,6 +2394,7 @@ function initHouseModule() {
       sfx.tap();
       houseUiMode = "visit";
       activeHouseSlotKey = null;
+      hideHouseToast();
       if (typeof World25D !== "undefined" && typeof World25D.setSceneMode === "function") {
         World25D.setSceneMode("world");
       }
@@ -2204,11 +2404,11 @@ function initHouseModule() {
     });
   }
 
-  const visitBtn = document.getElementById("btn-house-mode-visit");
-  if (visitBtn) visitBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("visit"); });
-
   const decoBtn = document.getElementById("btn-house-mode-decorate");
   if (decoBtn) decoBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("decorate"); });
+
+  const doneBtn = document.getElementById("btn-house-done");
+  if (doneBtn) doneBtn.addEventListener("click", () => { sfx.tap(); setHouseModeUi("visit"); });
 
   const rotateBtn = document.getElementById("btn-house-rotate");
   if (rotateBtn) rotateBtn.addEventListener("click", rotateActiveHouseSlot);
@@ -2221,6 +2421,15 @@ function initHouseModule() {
       renderHouseScreen();
     });
   }
+
+  window.addEventListener("resize", () => {
+    const isHouseMode = typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function"
+      ? World25D.getSceneMode() === "house"
+      : false;
+    if (isHouseMode) {
+      requestAnimationFrame(() => computeHouseCameraBounds(false));
+    }
+  });
 
   document.querySelectorAll("#parcours-tabs [data-parcours-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2242,8 +2451,7 @@ function initHouseModule() {
       }
       if (typeof enterLandmark === "function") enterLandmark("house");
       if (!unlocked.trophies) {
-        const bar = document.getElementById("house-inspect-bar");
-        if (bar) bar.innerHTML = "🔒 <strong>Salle des Trophées :</strong> décroche 1 ceinture ou maîtrise 1 dictée pour ouvrir la porte !";
+        showHouseToast("🔒 <strong>Salle des Trophées :</strong> décroche 1 ceinture ou maîtrise 1 dictée pour ouvrir la porte !", 3200);
       }
     });
   }
