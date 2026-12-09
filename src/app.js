@@ -5086,7 +5086,10 @@ async function handlePaperPhotoSelected(file) {
     return;
   }
 
-  if (loadingEl) loadingEl.classList.remove("hidden");
+  if (loadingEl) {
+    loadingEl.textContent = "🔍 Lecture du cahier en cours...";
+    loadingEl.classList.remove("hidden");
+  }
   try {
     const imgData = await resizePaperImageToJpeg(file, 1600, 0.85);
     if (previewEl && imgData.dataUrl) {
@@ -5112,8 +5115,9 @@ async function handlePaperPhotoSelected(file) {
 
     const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
     const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-2.5-flash"];
+    let lastRetryDone = false;
     let data = null;
-    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+    for (let mIdx = 0; mIdx < candidateModels.length; ) {
       const modelName = candidateModels[mIdx];
       const resp = await window.fetch(GEMINI_INTERACTIONS_URL, {
         method: "POST",
@@ -5147,9 +5151,26 @@ async function handlePaperPhotoSelected(file) {
           || lowMsg.includes("not supported")
           || lowMsg.includes("unsupported")
         ));
-      if (isModelIssue && mIdx < candidateModels.length - 1) {
+      const isTransientBusy = resp.status === 503 || resp.status === 500 || resp.status === 502 || resp.status === 504 || resp.status === 429;
+      const hasNextModel = mIdx < candidateModels.length - 1;
+
+      if (isModelIssue && hasNextModel) {
+        mIdx++;
         continue;
       }
+      if (isTransientBusy && hasNextModel) {
+        if (loadingEl) loadingEl.textContent = "🔍 Serveur occupé, essai d'un autre modèle Gemini...";
+        await new Promise((r) => setTimeout(r, 450));
+        mIdx++;
+        continue;
+      }
+      if (resp.status === 503 && !lastRetryDone) {
+        lastRetryDone = true;
+        if (loadingEl) loadingEl.textContent = "🔍 Serveur occupé, nouvelle tentative automatique...";
+        await new Promise((r) => setTimeout(r, 1200));
+        continue;
+      }
+
       const httpErr = new Error(apiErr.message);
       httpErr.status = resp.status;
       httpErr.reason = apiErr.reason;
@@ -5182,6 +5203,8 @@ async function handlePaperPhotoSelected(file) {
       msg = `🔑 Clé API Gemini invalide ou refusée (HTTP ${err.status}). Vérifie que ta clé AIza... est complète dans ⚙️ Réglages, ou utilise la grille hors-ligne ci-dessous.`;
     } else if (err && err.status === 429) {
       msg = "⏳ Quota Gemini atteint (HTTP 429). Réessaie dans un moment ou utilise la grille hors-ligne ci-dessous.";
+    } else if (err && err.status === 503) {
+      msg = "⏳ Serveurs Gemini temporairement surchargés (HTTP 503). Réessaie dans quelques secondes ou utilise la grille hors-ligne ci-dessous.";
     } else if (err && err.status) {
       msg = `⚠️ Erreur Gemini (HTTP ${err.status}) : ${shortDetail || "Erreur API"} — tu peux utiliser la grille hors-ligne ci-dessous.`;
     } else if (err && err.isParseError) {
