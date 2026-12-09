@@ -690,7 +690,7 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
 const CloudSync = (() => {
   let _callbacks = {
     getState: null,
-    getVersion: () => "1.0.15",
+    getVersion: () => "1.0.16",
     onMergedState: null,
     onStatusChange: null
   };
@@ -881,7 +881,7 @@ const CloudSync = (() => {
     const token = await _ensureFreshToken(false);
     if (!token || !cfg || !_session) return false;
     const url = _getFirestoreDocUrl(cfg, _session.uid);
-    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.15") : "1.0.15").slice(0, 24);
+    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.16") : "1.0.16").slice(0, 24);
     const ts = Math.max(1, Math.floor(Number(stateObj.updatedAt || Date.now()) || Date.now()));
     const heroName = String(stateObj.heroName || "").slice(0, 60);
     const xpVal = Math.max(0, Math.min(10000000, Math.floor(Number(stateObj.xp || 0) || 0)));

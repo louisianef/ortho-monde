@@ -4861,44 +4861,94 @@ function resizePaperImageToJpeg(file, maxDim = 1600, quality = 0.85) {
 
 function extractGeminiOutputsText(data) {
   if (!data || typeof data !== "object") return "";
-  if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text;
+  if (typeof data.output_text === "string" && data.output_text.trim()) return data.output_text.trim();
+
+  const collectParts = (list, outArr) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((part) => {
+      if (!part) return;
+      if (typeof part === "string" && part.trim()) outArr.push(part);
+      else if (typeof part.text === "string" && part.text.trim()) outArr.push(part.text);
+    });
+  };
+
+  // Interactions API primary response shape: steps[] -> model_output -> content[]
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  if (steps.length) {
+    const modelChunks = [];
+    const fallbackChunks = [];
+    steps.forEach((st) => {
+      if (!st || typeof st !== "object") return;
+      const target = (!st.type || st.type === "model_output") ? modelChunks : fallbackChunks;
+      if (typeof st.text === "string" && st.text.trim()) target.push(st.text);
+      collectParts(st.content, target);
+      collectParts(st.parts, target);
+    });
+    if (modelChunks.length) return modelChunks.join("\n").trim();
+    if (fallbackChunks.length) return fallbackChunks.join("\n").trim();
+  }
+
+  // Alternate / legacy Interactions outputs[] shape
   const outputs = Array.isArray(data.outputs) ? data.outputs : [];
   const chunks = [];
   outputs.forEach((out) => {
     if (!out) return;
-    if (typeof out === "string") {
+    if (typeof out === "string" && out.trim()) {
       chunks.push(out);
-    } else if (typeof out.text === "string") {
+    } else if (typeof out.text === "string" && out.text.trim()) {
       chunks.push(out.text);
-    } else if (Array.isArray(out.content)) {
-      out.content.forEach((part) => {
-        if (part && typeof part.text === "string") chunks.push(part.text);
-      });
-    } else if (Array.isArray(out.parts)) {
-      out.parts.forEach((part) => {
-        if (part && typeof part.text === "string") chunks.push(part.text);
-      });
+    } else {
+      collectParts(out.content, chunks);
+      collectParts(out.parts, chunks);
     }
+  });
+  if (chunks.length) return chunks.join("\n").trim();
+
+  // generateContent candidates[] fallback shape
+  const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+  candidates.forEach((cand) => {
+    if (!cand || typeof cand !== "object") return;
+    collectParts(cand.content?.parts, chunks);
+    collectParts(cand.content, chunks);
   });
   return chunks.join("\n").trim();
 }
 
+function extractGeminiApiError(data, status) {
+  const errObj = Array.isArray(data)
+    ? (data.find((entry) => entry && entry.error)?.error || null)
+    : (data && typeof data === "object" ? data.error : null);
+  const message = String(errObj?.message || (status ? `HTTP ${status}` : "Erreur inconnue")).trim();
+  const details = Array.isArray(errObj?.details) ? errObj.details : [];
+  const reasonEntry = details.find((d) => d && typeof d.reason === "string" && d.reason);
+  const reason = String(reasonEntry?.reason || errObj?.status || "").trim();
+  return { message, reason };
+}
+
 function parseGeminiTranscriptionJson(rawText) {
-  let txt = String(rawText || "").trim();
-  const fenceMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenceMatch && fenceMatch[1]) {
-    txt = fenceMatch[1].trim();
+  try {
+    let txt = String(rawText || "").trim();
+    if (!txt) {
+      throw new Error("Réponse vide de l'IA.");
+    }
+    const fenceMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenceMatch && fenceMatch[1]) {
+      txt = fenceMatch[1].trim();
+    }
+    const firstBrace = txt.indexOf("{");
+    const lastBrace = txt.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      txt = txt.slice(firstBrace, lastBrace + 1);
+    }
+    const parsed = JSON.parse(txt);
+    if (!parsed || !Array.isArray(parsed.transcriptions)) {
+      throw new Error("Réponse JSON Gemini sans tableau transcriptions.");
+    }
+    return parsed.transcriptions;
+  } catch (err) {
+    if (err && typeof err === "object") err.isParseError = true;
+    throw err;
   }
-  const firstBrace = txt.indexOf("{");
-  const lastBrace = txt.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    txt = txt.slice(firstBrace, lastBrace + 1);
-  }
-  const parsed = JSON.parse(txt);
-  if (!parsed || !Array.isArray(parsed.transcriptions)) {
-    throw new Error("Réponse JSON Gemini sans tableau transcriptions.");
-  }
-  return parsed.transcriptions;
 }
 
 function isPaperWordMatch(wObj, rawHandwritten) {
@@ -5060,28 +5110,49 @@ async function handlePaperPhotoSelected(file) {
       expectedList
     ].join("\n");
 
-    const resp = await window.fetch("https://generativelanguage.googleapis.com/v1/interactions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        model: "gemini-4-hydrogen",
-        store: false,
-        input: [
-          { type: "image", data: imgData.base64Jpeg, mime_type: "image/jpeg" },
-          { type: "text", text: promptText }
-        ],
-        generation_config: { temperature: 0.1 }
-      })
-    });
+    const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+    const candidateModels = ["gemini-4-hydrogen", "gemini-3.6-flash", "gemini-2.5-flash"];
+    let data = null;
+    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+      const modelName = candidateModels[mIdx];
+      const resp = await window.fetch(GEMINI_INTERACTIONS_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          model: modelName,
+          store: false,
+          input: [
+            { type: "image", data: imgData.base64Jpeg, mime_type: "image/jpeg" },
+            { type: "text", text: promptText }
+          ],
+          generation_config: { temperature: 0.1 }
+        })
+      });
 
-    const data = await resp.json().catch(() => null);
-    if (!resp.ok) {
-      const errDetail = data?.error?.message || `HTTP ${resp.status}`;
-      const httpErr = new Error(errDetail);
+      const respData = await resp.json().catch(() => null);
+      if (resp.ok) {
+        data = respData;
+        break;
+      }
+
+      const apiErr = extractGeminiApiError(respData, resp.status);
+      const lowMsg = `${apiErr.reason} ${apiErr.message}`.toLowerCase();
+      const isModelIssue = resp.status === 404
+        || (resp.status === 400 && (
+          lowMsg.includes("model")
+          || lowMsg.includes("not found")
+          || lowMsg.includes("not supported")
+          || lowMsg.includes("unsupported")
+        ));
+      if (isModelIssue && mIdx < candidateModels.length - 1) {
+        continue;
+      }
+      const httpErr = new Error(apiErr.message);
       httpErr.status = resp.status;
+      httpErr.reason = apiErr.reason;
       throw httpErr;
     }
 
@@ -5099,11 +5170,24 @@ async function handlePaperPhotoSelected(file) {
     });
     openPaperChecklist(aiRows);
   } catch (err) {
-    let msg = "📡 Lecture photo impossible (hors-ligne ou erreur réseau). Tu peux corriger tout de suite avec la grille hors-ligne ci-dessous !";
-    if (err && (err.status === 401 || err.status === 403)) {
-      msg = "🔑 Clé API Gemini refusée ou invalide. Vérifie-la dans ⚙️ Réglages, ou utilise la grille hors-ligne ci-dessous !";
+    const shortDetail = String(err?.message || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    const isInvalidKey400 = Boolean(
+      err && err.status === 400 && (
+        /api.?key/i.test(String(err.reason || ""))
+        || /api key/i.test(String(err.message || ""))
+      )
+    );
+    let msg = "";
+    if (err && (err.status === 401 || err.status === 403 || isInvalidKey400)) {
+      msg = `🔑 Clé API Gemini invalide ou refusée (HTTP ${err.status}). Vérifie que ta clé AIza... est complète dans ⚙️ Réglages, ou utilise la grille hors-ligne ci-dessous.`;
     } else if (err && err.status === 429) {
-      msg = "⏳ Quota Gemini temporairement atteint. Réessaie dans un moment ou utilise la grille hors-ligne ci-dessous !";
+      msg = "⏳ Quota Gemini atteint (HTTP 429). Réessaie dans un moment ou utilise la grille hors-ligne ci-dessous.";
+    } else if (err && err.status) {
+      msg = `⚠️ Erreur Gemini (HTTP ${err.status}) : ${shortDetail || "Erreur API"} — tu peux utiliser la grille hors-ligne ci-dessous.`;
+    } else if (err && err.isParseError) {
+      msg = `⚠️ Réponse IA illisible : ${shortDetail || "Format inattendu"} — tu peux utiliser la grille hors-ligne ci-dessous.`;
+    } else {
+      msg = `📡 Connexion impossible (hors-ligne ou réseau bloqué)${shortDetail ? ` : ${shortDetail}` : ""} — tu peux corriger hors-ligne ci-dessous.`;
     }
     if (errEl) {
       errEl.textContent = msg;
