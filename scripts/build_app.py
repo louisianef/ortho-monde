@@ -70,7 +70,7 @@ def sync_capacitor_assets() -> int:
 
 
 def build() -> None:
-    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.9").strip() or "1.0.9"
+    app_version = os.environ.get("AZURIA_APP_VERSION", "1.0.10").strip() or "1.0.10"
     template = (SRC_DIR / "template.html").read_text(encoding="utf-8")
     styles = (SRC_DIR / "styles.css").read_text(encoding="utf-8")
 
@@ -79,6 +79,7 @@ def build() -> None:
     world25d_js = escape_inline_script((SRC_DIR / "world25d.js").read_text(encoding="utf-8"))
     house_js = escape_inline_script((SRC_DIR / "house.js").read_text(encoding="utf-8"))
     belts_js = escape_inline_script((SRC_DIR / "belts_engine.js").read_text(encoding="utf-8"))
+    cloud_sync_js = escape_inline_script((SRC_DIR / "cloud_sync.js").read_text(encoding="utf-8"))
     app_js = escape_inline_script((SRC_DIR / "app.js").read_text(encoding="utf-8"))
 
     words_obj, words_raw = load_json_inline(DATA_DIR / "words.json")
@@ -91,10 +92,16 @@ def build() -> None:
     shop_obj, shop_raw = load_json_inline(DATA_DIR / "shop_items.json")
     house_obj, house_raw = load_json_inline(DATA_DIR / "house_items.json")
     audio_obj, audio_raw = load_json_inline(DATA_DIR / "audio_manifest.json")
+    firebase_path = DATA_DIR / "firebase_config.json"
+    if firebase_path.is_file():
+        _fb_obj, firebase_raw = load_json_inline(firebase_path)
+    else:
+        firebase_raw = '{"enabled":false}'
 
     base_html = (
         template
         .replace("/*__APP_VERSION__*/", app_version)
+        .replace("/*__FIREBASE_CONFIG__*/null", firebase_raw)
         .replace("/*__FAVICON_DATA__*/", favicon_data_uri)
         .replace("/*__STYLES__*/", styles)
         .replace("/*__WORDS_DATA__*/null", words_raw)
@@ -111,6 +118,7 @@ def build() -> None:
         .replace("/*__WORLD_25D_JS__*/", world25d_js)
         .replace("/*__HOUSE_JS__*/", house_js)
         .replace("/*__BELTS_JS__*/", belts_js)
+        .replace("/*__CLOUD_SYNC_JS__*/", cloud_sync_js)
         .replace("/*__APP_JS__*/", app_js)
     )
 

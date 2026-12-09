@@ -23,6 +23,7 @@ JS_MODULES = [
     "world25d.js",
     "house.js",
     "belts_engine.js",
+    "cloud_sync.js",
     "app.js",
 ]
 REQUIRED_SCREENS = [
@@ -91,7 +92,8 @@ REQUIRED_KEY_DOM_IDS = {
     "btn-welcome-start",
     "btn-open-linked-lesson",
     "hub-artwork-banner",
-    "hub-next-step-banner",
+    "hub-options-disclosure",
+    "hub-options-summary",
     "parcours-tabs",
     "parcours-in-progress-list",
     "parcours-todo-list",
@@ -119,12 +121,23 @@ REQUIRED_KEY_DOM_IDS = {
     "hub-review-banner",
     "hub-dictee-trail",
     "fc-pack-pill",
+    "fc-written-count",
+    "fc-word-dots",
+    "fc-pack-complete-pane",
     "fc-hide-write-btn",
     "fc-write-form",
     "fc-write-input",
     "fc-write-fem",
     "fc-peek-btn",
     "fc-write-submit",
+    "res-threshold-box",
+    "res-journey-mini",
+    "cloud-account-box",
+    "cloud-auth-form",
+    "cloud-email",
+    "cloud-password",
+    "cloud-sync-now-btn",
+    "settings-safety-note",
 }
 REQUIRED_LESSON_IDS = {
     "screen-lessons", "lessons-next-banner", "lessons-progress-text", "lessons-progress-fill",
@@ -146,7 +159,7 @@ FORBIDDEN_LEGACY_TOKENS = (
     "webgl-fallback-nav",
 )
 DATASET_VARS = [
-    "WORDS_DATA", "ARTWORKS_DATA", "HOMOPHONES_DATA", "CONJUGAISON_DATA",
+    "FIREBASE_CONFIG", "WORDS_DATA", "ARTWORKS_DATA", "HOMOPHONES_DATA", "CONJUGAISON_DATA",
     "GRAMMAIRE_DATA", "LESSONS_DATA", "SHOP_DATA", "HOUSE_DATA", "AUDIO_MANIFEST",
 ]
 
@@ -925,8 +938,8 @@ def validate_js_and_css_modules() -> None:
         assert tok not in tpl_src, f"Legacy 3D token '{tok}' found in src/template.html"
     for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
         assert slow_tok not in tpl_src, f"Removed slow button '{slow_tok}' still present in src/template.html"
-    for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known"):
-        assert removed_fc not in tpl_src, f"Removed v1.0.8 learn button '{removed_fc}' still present in src/template.html"
+    for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known", "hub-next-step-banner", "fc-counter"):
+        assert removed_fc not in tpl_src, f"Removed UI element '{removed_fc}' still present in src/template.html"
     assert "btn-toggle-speed" in tpl_src, "Missing #btn-toggle-speed in src/template.html"
     assert "azerty-kbd" in tpl_src, "Missing #azerty-kbd in src/template.html"
 
@@ -951,9 +964,20 @@ def validate_js_and_css_modules() -> None:
     assert "translate3d(" in house_src and ".style.height" not in house_src, (
         "src/house.js must animate drawer with translate3d and have 0 .style.height mutations"
     )
+    assert "function computeListRealProgress(" in house_src, "src/house.js must define computeListRealProgress"
 
     assert "getNextPedagogicalAction" in decls_owner, "Missing global getNextPedagogicalAction() declaration"
     app_src = (ROOT / "src" / "app.js").read_text(encoding="utf-8")
+    m_def_state = re.search(r"function defaultState\(\)\s*\{(.*?)\n\}", app_src, flags=re.DOTALL)
+    assert m_def_state, "Missing defaultState() in src/app.js"
+    assert "tierFilter: 3" in m_def_state.group(1) and "tierDefaultMigratedV110: true" in m_def_state.group(1), (
+        "defaultState() in src/app.js must set tierFilter: 3 and tierDefaultMigratedV110"
+    )
+    cloud_src = (ROOT / "src" / "cloud_sync.js").read_text(encoding="utf-8")
+    for cloud_tok in ("AzuriaLocalVault", "CloudSync", "mergeAzuriaStates"):
+        assert cloud_tok in cloud_src and cloud_tok in decls_owner, (
+            f"src/cloud_sync.js must define top-level '{cloud_tok}'"
+        )
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
     for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
         assert slow_tok not in app_src, f"Removed slow button '{slow_tok}' still referenced in src/app.js"
@@ -1095,10 +1119,27 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v14" in sw_txt, "sw.js cache version must be bumped to azuria-v14"
-    for stale in ("azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v15" in sw_txt, "sw.js cache version must be bumped to azuria-v15"
+    for stale in ("azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
+    assert "reqUrl.origin !== self.location.origin" in sw_txt, "sw.js must bypass cross-origin requests"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
+
+    fb_cfg_path = ROOT / "data" / "firebase_config.json"
+    assert fb_cfg_path.is_file(), "Missing data/firebase_config.json"
+    fb_cfg = json.loads(fb_cfg_path.read_text(encoding="utf-8"))
+    for fb_key in ("enabled", "apiKey", "authDomain", "projectId", "appId", "databaseId"):
+        assert fb_key in fb_cfg, f"data/firebase_config.json missing key '{fb_key}'"
+
+    fb_json_path = ROOT / "firebase.json"
+    rules_path = ROOT / "firestore.rules"
+    assert fb_json_path.is_file(), "Missing firebase.json"
+    assert rules_path.is_file(), "Missing firestore.rules"
+    rules_txt = rules_path.read_text(encoding="utf-8")
+    assert "request.auth != null" in rules_txt and "request.auth.uid == userId" in rules_txt, (
+        "firestore.rules must enforce request.auth != null and request.auth.uid == userId"
+    )
+    assert "allow read, write: if true" not in rules_txt, "firestore.rules must NOT allow open read/write"
 
     validate_workflows()
 
@@ -1114,7 +1155,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v14 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v15 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:

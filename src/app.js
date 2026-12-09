@@ -135,7 +135,10 @@ function defaultState() {
     autoReadTip: true,
     speechSlow: false,
     preferredVoiceName: "",
-    tierFilter: 1,
+    tierFilter: 3,
+    tierDefaultMigratedV110: true,
+    updatedAt: 0,
+    deviceId: "",
     sessionLen: "10",
     seenWelcome: false,
     avatar: {
@@ -489,20 +492,32 @@ function normalizeLoadedState(parsed) {
   }
   merged.listSteps = Object.assign({}, src.listSteps || {});
   merged.listStepBest = Object.assign({}, src.listStepBest || {});
-  // Preserve Finale access for existing v1.0.8 saves where listSteps already unlocked/passed dictation
+  // Preserve Finale access for existing v1.0.8/v1.0.9 saves where listSteps already unlocked/passed dictation
   Object.keys(merged.listSteps).forEach((lid) => {
     const st = merged.listSteps[lid];
     if (!st || typeof st !== "object") return;
-    const hasPackEntries = Object.keys(merged.dicteePackProgress).some((k) => k.startsWith(`${lid}::`));
-    if (!hasPackEntries && (st.scramble || st.dictation)) {
-      const t1Key = `${lid}::1`;
-      merged.dicteePackProgress[t1Key] = merged.dicteePackProgress[t1Key] || {
-        packSize: 8,
-        packs: {},
-        finaleDone: Boolean(st.dictation),
-        finaleBest: st.dictation ? Number(merged.listStepBest?.[lid]?.dictation || 80) : 0,
-        legacyFinaleUnlocked: true
-      };
+    if (st.scramble || st.dictation) {
+      const hasPackEntries = Object.keys(merged.dicteePackProgress).some((k) => k.startsWith(`${lid}::`));
+      if (!hasPackEntries) {
+        const t1Key = `${lid}::1`;
+        merged.dicteePackProgress[t1Key] = merged.dicteePackProgress[t1Key] || {
+          packSize: 8,
+          packs: {},
+          finaleDone: Boolean(st.dictation),
+          finaleBest: st.dictation ? Number(merged.listStepBest?.[lid]?.dictation || 80) : 0,
+          legacyFinaleUnlocked: true
+        };
+      }
+      const t3Key = `${lid}::3`;
+      if (!merged.dicteePackProgress[t3Key]) {
+        merged.dicteePackProgress[t3Key] = {
+          packSize: 8,
+          packs: {},
+          finaleDone: Boolean(st.dictation),
+          finaleBest: st.dictation ? Number(merged.listStepBest?.[lid]?.dictation || 80) : 0,
+          legacyFinaleUnlocked: true
+        };
+      }
     }
   });
   merged.completedLessons = Object.assign({}, src.completedLessons || {});
@@ -510,8 +525,14 @@ function normalizeLoadedState(parsed) {
   merged.unlockedBadges = Object.assign({}, src.unlockedBadges || {});
   merged.customLists = Array.isArray(src.customLists) ? src.customLists : [];
   if (![1, 2, 3].includes(Number(merged.tierFilter))) {
-    merged.tierFilter = 1;
+    merged.tierFilter = 3;
   }
+  if (src.tierDefaultMigratedV110 !== true) {
+    merged.tierFilter = 3;
+  }
+  merged.tierDefaultMigratedV110 = true;
+  merged.updatedAt = Math.max(0, Number(src.updatedAt || 0) || 0);
+  merged.deviceId = typeof src.deviceId === "string" ? src.deviceId : "";
   if (src.seenWelcome === undefined) {
     merged.seenWelcome = Boolean((merged.xp || 0) > 0);
   } else {
@@ -521,22 +542,44 @@ function normalizeLoadedState(parsed) {
   return merged;
 }
 
+let bootRecoveryPending = false;
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultState();
+    if (!raw) {
+      bootRecoveryPending = true;
+      return defaultState();
+    }
     return normalizeLoadedState(JSON.parse(raw));
   } catch (e) {
+    bootRecoveryPending = true;
     return defaultState();
   }
 }
 
 let state = loadState();
 
-function saveState() {
+function saveState(opts = {}) {
+  const options = (opts && typeof opts === "object") ? opts : {};
+  if (bootRecoveryPending && !options.bypassBootGuard) {
+    return;
+  }
+  if (options.touchUpdatedAt !== false) {
+    state.updatedAt = Date.now();
+  }
+  if (!state.deviceId && typeof AzuriaLocalVault !== "undefined" && typeof AzuriaLocalVault.getCachedDeviceId === "function") {
+    state.deviceId = AzuriaLocalVault.getCachedDeviceId();
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {}
+  if (typeof AzuriaLocalVault !== "undefined" && typeof AzuriaLocalVault.saveSnapshot === "function") {
+    AzuriaLocalVault.saveSnapshot(state);
+  }
+  if (!options.skipCloudPush && typeof CloudSync !== "undefined" && typeof CloudSync.schedulePush === "function") {
+    CloudSync.schedulePush();
+  }
 }
 
 function allLists() {
@@ -769,7 +812,7 @@ function syncDailyQuestMirror() {
   };
 }
 
-function reconcileStreakState() {
+function reconcileStreakState(suppressCloudPush = false) {
   const sd = ensureStreakState();
   const today = todayIso();
   let changed = false;
@@ -812,7 +855,7 @@ function reconcileStreakState() {
     }
   });
 
-  if (changed) saveState();
+  if (changed) saveState({ skipCloudPush: Boolean(suppressCloudPush) });
   return sd;
 }
 
@@ -1562,8 +1605,12 @@ function launchConfetti() {
 
 function checkBadges() {
   const totalMastered = Object.keys(state.mastered).length;
+  let changed = false;
   const award = (id) => {
-    if (!state.unlockedBadges[id]) state.unlockedBadges[id] = new Date().toISOString();
+    if (!state.unlockedBadges[id]) {
+      state.unlockedBadges[id] = new Date().toISOString();
+      changed = true;
+    }
   };
   if (state.bestStreak >= 5) award("combo-5");
   if (state.bestStreak >= 10) award("combo-10");
@@ -1589,7 +1636,7 @@ function checkBadges() {
   if (bestDays >= 7) award("streak-7");
   if (bestDays >= 14) award("streak-14");
   if (bestDays >= 30) award("streak-30");
-  saveState();
+  if (changed) saveState();
 }
 
 function getExplorerRank() {
@@ -2524,6 +2571,46 @@ function getListArtworkHtml(l, showBadge = true) {
   return `<div class="list-artwork-wrap">${innerHtml}${badgeHtml}</div>`;
 }
 
+function getListProgressMetaSafe(l, tierOverride = null) {
+  if (typeof computeListRealProgress === "function") {
+    return computeListRealProgress(l, state, tierOverride);
+  }
+  const activeTier = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 3));
+  const tierMax = [1, 2, 3].includes(activeTier) ? activeTier : 3;
+  const words = Array.isArray(l?.words) ? l.words : [];
+  const tierWords = words.filter((w) => (w.tier || 1) <= tierMax);
+  const effectiveWords = tierWords.length ? tierWords : words;
+  const tp = ensureDicteeTierProgress(l.id, tierMax, false);
+  const writtenSet = new Set();
+  Object.values(tp.packs || {}).forEach((pk) => {
+    if (pk && Array.isArray(pk.learnedWordIds)) pk.learnedWordIds.forEach((wid) => writtenSet.add(wid));
+  });
+  const masteredCount = words.filter((w) => state.mastered?.[w.id]).length;
+  const tierMasteredCount = effectiveWords.filter((w) => state.mastered?.[w.id]).length;
+  const writtenCount = Math.max(writtenSet.size, tierMasteredCount);
+  const total = words.length;
+  const tierTotal = effectiveWords.length || total;
+  const steps = state.listSteps?.[l.id] || {};
+  const listComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && Boolean(tp.finaleDone));
+  const rawPct = tierTotal > 0 ? Math.round((writtenCount / tierTotal) * 100) : 0;
+  const hasAny = writtenCount > 0 || masteredCount > 0 || Boolean(tp.finaleDone) || Object.keys(tp.packs || {}).length > 0;
+  const realPct = listComplete ? 100 : hasAny ? Math.max(1, Math.min(99, rawPct)) : 0;
+  const isStarted = !listComplete && realPct > 0;
+  const fbMeta = typeof getListNextStepMeta === "function" ? getListNextStepMeta(l, state, tierMax) : null;
+  return {
+    total,
+    tierTotal,
+    masteredCount,
+    writtenCount,
+    seenCount: words.filter((w) => state.seen?.[w.id]).length,
+    realPct,
+    steps,
+    listComplete,
+    isStarted,
+    nextStep: fbMeta?.nextStep || { label: listComplete ? "Terminée 🎉" : "Découvrir les mots" }
+  };
+}
+
 function renderDicteesHome() {
   updateTopbar();
   const lists = allLists();
@@ -2549,31 +2636,40 @@ function renderDicteesHome() {
 
   const grid = document.getElementById("lists-grid");
   grid.innerHTML = "";
-  lists.forEach((l) => {
-    const meta = (typeof getListNextStepMeta === "function")
-      ? getListNextStepMeta(l, state)
-      : {
-          total: l.words.length,
-          masteredCount: l.words.filter((w) => state.mastered[w.id]).length,
-          seenCount: l.words.filter((w) => state.seen[w.id]).length,
-          listComplete: false,
-          isStarted: false,
-          nextStep: { label: "Découvrir les mots" }
-        };
-    const lp = meta.total ? Math.round((meta.masteredCount / meta.total) * 100) : 0;
+  const cardsData = lists.map((l) => {
+    const meta = getListProgressMetaSafe(l);
+    const realPct = typeof meta.realPct === "number"
+      ? meta.realPct
+      : (meta.total ? Math.round((meta.masteredCount / meta.total) * 100) : 0);
+    const bucket = meta.listComplete ? 2 : meta.isStarted ? 0 : 1;
+    return { l, meta, realPct, bucket };
+  });
+  cardsData.sort((a, b) => {
+    if (a.bucket !== b.bucket) return a.bucket - b.bucket;
+    if (a.bucket === 0 && b.realPct !== a.realPct) return b.realPct - a.realPct;
+    return (Number(a.l.num || 999) - Number(b.l.num || 999));
+  });
+
+  cardsData.forEach(({ l, meta, realPct }) => {
+    const progCount = meta.writtenCount !== undefined
+      ? Math.min(meta.tierTotal || meta.total, meta.writtenCount)
+      : meta.masteredCount;
+    const progTotal = meta.tierTotal || meta.total;
     const statusPill = meta.listComplete
       ? `<span class="state-pill is-done">✅ Terminée</span>`
       : meta.isStarted
-        ? `<span class="state-pill is-progress">⏳ En cours</span>`
+        ? `<span class="state-pill is-progress">🔥 En cours</span>`
         : `<span class="state-pill is-new">🆕 Pas commencée</span>`;
     const nextLine = meta.listComplete
-      ? `🎉 Liste 100 % maîtrisée !`
-      : `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep.label)}`;
+      ? `🎉 Liste maîtrisée à 100 % !`
+      : `<strong>Prochaine étape :</strong> ${escHtml(meta.nextStep?.label || "Découvrir les mots")}`;
+    const ctaLabel = meta.listComplete ? "Revoir" : meta.isStarted ? "▶ Continuer" : "Commencer";
+    const ctaCls = meta.isStarted && !meta.listComplete ? "btn-primary" : "btn-soft";
 
     const hasArt = Boolean(typeof ARTWORKS_DATA !== "undefined" && ARTWORKS_DATA && ARTWORKS_DATA[l.id]);
     const countryPrefix = hasArt ? "" : `${escHtml(l.emoji || "🌍")} `;
     const card = document.createElement("div");
-    card.className = `list-card theme-${l.theme || "custom"}`;
+    card.className = `list-card theme-${l.theme || "custom"} ${meta.listComplete ? "is-done" : meta.isStarted ? "is-in-progress" : ""}`.trim();
     card.innerHTML = `
       ${getListArtworkHtml(l, true)}
       <div class="list-card-head" style="justify-content:space-between; align-items:flex-start;">
@@ -2584,10 +2680,13 @@ function renderDicteesHome() {
         ${statusPill}
       </div>
       <div class="progress-wrap">
-        <div class="progress-meta"><span>Maîtrisés</span><span>${meta.masteredCount} / ${meta.total} (${lp}%)</span></div>
-        <div class="progress-bar"><div class="progress-fill" style="width:${lp}%"></div></div>
+        <div class="progress-meta"><span>Progression</span><span>${progCount} / ${progTotal} mots (${realPct}%)</span></div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${realPct}%"></div></div>
       </div>
-      <div class="subtle-note" style="color:var(--ink);">${nextLine}</div>
+      <div class="list-card-foot" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto;">
+        <div class="subtle-note" style="color:var(--ink); flex:1; min-width:0;">${nextLine}</div>
+        <button type="button" class="btn ${ctaCls} btn-sm list-card-cta">${ctaLabel}</button>
+      </div>
     `;
     card.addEventListener("click", () => {
       sfx.tap();
@@ -2602,6 +2701,8 @@ function renderDicteesHome() {
 }
 
 /* LIST HUB */
+const expandedDonePacks = new Set();
+
 function openDicteeList(listId) {
   const l = getListById(listId);
   if (!l) {
@@ -2623,7 +2724,7 @@ function getFilteredWords(listId, catOverride = null) {
   const l = getListById(listId);
   if (!l) return [];
   const cat = catOverride || activeCat;
-  const maxTier = Number(state.tierFilter || 1);
+  const maxTier = Number(state.tierFilter || 3);
   return l.words.filter((w) => {
     if ((w.tier || 1) > maxTier) return false;
     if (cat === "review") return Boolean(state.reviewQueue[w.id]);
@@ -2633,13 +2734,13 @@ function getFilteredWords(listId, catOverride = null) {
 }
 
 function getDicteeTierKey(listId, tierOverride = null) {
-  const t = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 1));
-  return `${listId}::${[1, 2, 3].includes(t) ? t : 1}`;
+  const t = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 3));
+  return `${listId}::${[1, 2, 3].includes(t) ? t : 3}`;
 }
 
 function getListWordsForTier(listObj, tierOverride = null) {
   if (!listObj || !Array.isArray(listObj.words)) return [];
-  const maxTier = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 1));
+  const maxTier = Number(tierOverride !== null ? tierOverride : (state.tierFilter || 3));
   return listObj.words.filter((w) => (w.tier || 1) <= maxTier);
 }
 
@@ -2887,10 +2988,13 @@ function renderListHub(listId) {
     }
   }
 
-  const mCount = l.words.filter((w) => state.mastered[w.id]).length;
-  const mPct = l.words.length ? Math.round((mCount / l.words.length) * 100) : 0;
-  document.getElementById("hub-mastery-text").textContent = `${mCount} / ${l.words.length} maîtrisés`;
-  document.getElementById("hub-mastery-fill").style.width = `${mPct}%`;
+  const activeTier = Number(state.tierFilter || 3);
+  const realProg = getListProgressMetaSafe(l, activeTier);
+  const progCount = Math.min(realProg.tierTotal || realProg.total, realProg.writtenCount !== undefined ? realProg.writtenCount : realProg.masteredCount);
+  const progTotal = realProg.tierTotal || realProg.total || l.words.length;
+  const progPct = typeof realProg.realPct === "number" ? realProg.realPct : (progTotal ? Math.round((progCount / progTotal) * 100) : 0);
+  document.getElementById("hub-mastery-text").textContent = `${progPct}% · ${progCount}/${progTotal} mots`;
+  document.getElementById("hub-mastery-fill").style.width = `${progPct}%`;
 
   const tierWords1 = l.words.filter((w) => (w.tier || 1) <= 1);
   const tierWords2 = l.words.filter((w) => (w.tier || 1) <= 2);
@@ -2901,7 +3005,7 @@ function renderListHub(listId) {
 
   document.querySelectorAll("#tier-chips .chip-btn").forEach((b) => {
     const t = Number(b.dataset.tier);
-    b.classList.toggle("active", t === Number(state.tierFilter));
+    b.classList.toggle("active", t === activeTier);
     if (t === 1) b.textContent = `⭐ Niveau 1 (Gras) • ${tierMaster1}/${tierWords1.length}`;
     else if (t === 2) b.textContent = `⭐⭐ Niveaux 1+2 • ${tierMaster2}/${tierWords2.length}`;
     else if (t === 3) b.textContent = `⭐⭐⭐ Toute la liste • ${tierMaster3}/${tierWords3.length}`;
@@ -2910,7 +3014,7 @@ function renderListHub(listId) {
     b.classList.toggle("active", b.dataset.slen === String(state.sessionLen));
   });
 
-  const revCount = l.words.filter((w) => state.reviewQueue[w.id] && (w.tier || 1) <= Number(state.tierFilter)).length;
+  const revCount = l.words.filter((w) => state.reviewQueue[w.id] && (w.tier || 1) <= activeTier).length;
   const catChips = document.getElementById("cat-chips");
   const cats = [
     { k: "all", label: "Tous" }, { k: "nom", label: "Noms" },
@@ -2930,11 +3034,17 @@ function renderListHub(listId) {
     catChips.appendChild(btn);
   });
 
-  const activeTier = Number(state.tierFilter || 1);
   const isFullTierTrack = activeCat === "all";
   const selected = getFilteredWords(listId);
   const selTotal = selected.length;
   document.getElementById("hub-selected-count").textContent = selTotal;
+
+  const summaryEl = document.getElementById("hub-options-summary");
+  if (summaryEl) {
+    const tierShort = activeTier === 1 ? "Niveau 1 (Gras)" : activeTier === 2 ? "Niveaux 1+2" : "Toute la liste";
+    const catPart = activeCat !== "all" ? ` · ${activeCat === "review" ? "À revoir" : (CAT_LABELS[activeCat] || activeCat)}` : "";
+    summaryEl.textContent = `${tierShort}${catPart} · ${selTotal} mot${selTotal > 1 ? "s" : ""}`;
+  }
 
   // 1) Urgent review banner for mistakes in current list
   const listMistakes = getListMistakeWords(listId);
@@ -2998,7 +3108,7 @@ function renderListHub(listId) {
   const legacyFinaleUnlocked = Boolean(tierProg.legacyFinaleUnlocked)
     || (!hasRecordedAnyPack && Boolean(legacyListSteps.scramble || legacyListSteps.dictation));
   const finaleDone = Boolean(tierProg.finaleDone)
-    || (activeTier === 1 && !hasRecordedAnyPack && Boolean(legacyListSteps.dictation));
+    || ((activeTier === 1 || activeTier === 3) && !hasRecordedAnyPack && Boolean(legacyListSteps.dictation));
   const finaleUnlocked = isFullTierTrack && (allPacksScrambleDone || finaleDone || legacyFinaleUnlocked || Boolean(savedFinale));
 
   let frontier = null;
@@ -3014,85 +3124,7 @@ function renderListHub(listId) {
     }
   }
 
-  // 3) Render #hub-next-step-banner synchronously
-  const bannerEl = document.getElementById("hub-next-step-banner");
-  if (bannerEl) {
-    const tierName = activeTier === 1 ? "Niveau 1 (Gras)" : activeTier === 2 ? "Niveaux 1+2" : "Toute la liste";
-    let stepTitle = "";
-    let stepSub = "";
-    let btnTxt = "";
-    let actionFn = null;
-
-    if (!isFullTierTrack) {
-      stepTitle = `Entraînement ciblé (${selTotal} mot${selTotal > 1 ? "s" : ""})`;
-      stepSub = `${tierName} — filtre actif : observe, joue ou révise cette sélection.`;
-      btnTxt = "▶ Découvrir";
-      actionFn = () => startLearn({ packIndex: 0 });
-    } else if (frontier && frontier.packIndex >= 0) {
-      const pNum = frontier.packIndex + 1;
-      const pTotal = packStates.length;
-      const pCount = packStates[frontier.packIndex].packWords.length;
-      if (frontier.step === "learn") {
-        stepTitle = `Paquet ${pNum}/${pTotal} · Étape 1 : Regarder, Masquer & Écrire`;
-        stepSub = `${pCount} mots à observer puis écrire de mémoire pour débloquer le Quiz.`;
-        btnTxt = "▶ Découvrir & Écrire";
-        actionFn = () => startLearn({ packIndex: frontier.packIndex });
-      } else if (frontier.step === "quiz") {
-        stepTitle = `Paquet ${pNum}/${pTotal} · Étape 2 : Quiz des pièges`;
-        stepSub = `${pCount} mots — objectif ≥ 70 % pour débloquer Lettres en vrac.`;
-        btnTxt = "▶ Lancer le Quiz";
-        actionFn = () => startQuiz({ packIndex: frontier.packIndex });
-      } else {
-        stepTitle = `Paquet ${pNum}/${pTotal} · Étape 3 : Lettres en vrac`;
-        stepSub = `${pCount} mots — objectif ≥ 70 % pour ouvrir ${pNum < pTotal ? `le Paquet ${pNum + 1}` : "la Grande Dictée"} !`;
-        btnTxt = "▶ Lettres en vrac";
-        actionFn = () => startScramble({ packIndex: frontier.packIndex });
-      }
-    } else if ((frontier && frontier.step === "finale") || (finaleUnlocked && !finaleDone)) {
-      if (savedFinale) {
-        stepTitle = `🏆 Grande Dictée : reprise (${savedFinale.index}/${savedFinale.words.length})`;
-        stepSub = `Reprends ta dictée exactement où tu t'es arrêté(e) !`;
-        btnTxt = "▶️ Reprendre";
-        actionFn = () => startDictation({ isFinale: true, resume: true });
-      } else {
-        stepTitle = `🏆 Étape finale : Grande Dictée du voyage (${tierWords.length} mots)`;
-        stepSub = `${tierName} — réussis ≥ 80 % sans indice pour décrocher le trophée !`;
-        btnTxt = "🏆 Grande Dictée";
-        actionFn = () => startDictation({ isFinale: true, resume: false });
-      }
-    } else {
-      stepTitle = activeTier < 3 ? `🎉 ${tierName} validé ! Prêt(e) pour le niveau suivant ?` : "🏆 Liste validée à 100 % !";
-      stepSub = `${mCount} / ${l.words.length} mots maîtrisés sans indice.`;
-      btnTxt = activeTier < 3 ? `⭐ Passer au Niveau ${activeTier + 1}` : "🔁 Rejouer la Grande Dictée";
-      actionFn = () => {
-        if (activeTier < 3) {
-          state.tierFilter = activeTier + 1;
-          saveState();
-          renderListHub(listId);
-        } else {
-          startDictation({ isFinale: true, resume: false });
-        }
-      };
-    }
-
-    bannerEl.innerHTML = `
-      <div style="min-width:0; flex:1;">
-        <div style="font-size:0.74rem; font-weight:850; text-transform:uppercase; letter-spacing:0.04em; color:var(--primary-dark); margin-bottom:2px;">🎯 Prochaine étape • ${escHtml(tierName)}</div>
-        <strong style="display:block; font-size:0.98rem; color:var(--ink); margin-bottom:2px;">${escHtml(stepTitle)}</strong>
-        <div class="subtle-note">${escHtml(stepSub)}</div>
-      </div>
-      <button type="button" class="btn btn-primary btn-sm js-hub-next-cta">${escHtml(btnTxt)}</button>
-    `;
-    const ctaBtn = bannerEl.querySelector(".js-hub-next-cta");
-    if (ctaBtn && actionFn) {
-      ctaBtn.addEventListener("click", () => {
-        sfx.tap();
-        actionFn();
-      });
-    }
-  }
-
-  // 4) Render sinuous trail in #hub-dictee-trail
+  // 3) Render sinuous trail in #hub-dictee-trail (Option B: collapse done & locked packs)
   const trailWrap = document.getElementById("hub-dictee-trail");
   if (!trailWrap) return;
   trailWrap.innerHTML = "";
@@ -3104,6 +3136,42 @@ function renderListHub(listId) {
 
   packStates.forEach((ps, i) => {
     const packUnlocked = !isFullTierTrack || i === 0 || packStates[i - 1].scrambleDone;
+    const isPackDone = Boolean(isFullTierTrack && ps.learnDone && ps.quizDone && ps.scrambleDone);
+    const packExpandKey = `${listId}::${activeTier}::${i}`;
+    const isExpandedDone = isPackDone && expandedDonePacks.has(packExpandKey);
+
+    if (isPackDone && !isExpandedDone) {
+      const section = document.createElement("section");
+      section.className = `dt-pack-section dt-theme-${i % 4} is-collapsed-done`;
+      const rowBtn = document.createElement("button");
+      rowBtn.type = "button";
+      rowBtn.className = "dt-pack-collapse-row";
+      rowBtn.innerHTML = `<span>✅ Paquet ${i + 1} · ${ps.packWords.length} mots</span> <span class="dt-collapse-pill">· Terminé ▾</span>`;
+      rowBtn.addEventListener("click", () => {
+        sfx.tap();
+        expandedDonePacks.add(packExpandKey);
+        renderListHub(listId);
+      });
+      section.appendChild(rowBtn);
+      trailWrap.appendChild(section);
+      return;
+    }
+
+    if (!packUnlocked) {
+      const section = document.createElement("section");
+      section.className = `dt-pack-section dt-theme-${i % 4} is-collapsed-locked is-locked`;
+      const lockBtn = document.createElement("button");
+      lockBtn.type = "button";
+      lockBtn.className = "dt-pack-collapse-row";
+      lockBtn.innerHTML = `<span>🔒 Paquet ${i + 1} · ${ps.packWords.length} mots</span> <span class="dt-collapse-pill">Verrouillé</span>`;
+      lockBtn.addEventListener("click", () => {
+        showDicteeTrailLockFeedback(lockBtn, `Termine d'abord le Paquet ${i} (Lettres en vrac) !`);
+      });
+      section.appendChild(lockBtn);
+      trailWrap.appendChild(section);
+      return;
+    }
+
     const step1Unlocked = packUnlocked;
     const step2Unlocked = !isFullTierTrack || (packUnlocked && ps.learnDone);
     const step3Unlocked = !isFullTierTrack || (packUnlocked && ps.learnDone && ps.quizDone);
@@ -3112,7 +3180,7 @@ function renderListHub(listId) {
     const masteredInPack = ps.packWords.filter((w) => state.mastered?.[w.id]).length;
 
     const section = document.createElement("section");
-    section.className = `dt-pack-section dt-theme-${i % 4}${packUnlocked ? "" : " is-locked"}`;
+    section.className = `dt-pack-section dt-theme-${i % 4} ${isExpandedDone ? "is-expanded-done" : "is-active-pack"}`;
 
     const chipsHtml = ps.packWords.map((w) => {
       const isMistake = Boolean(state.reviewQueue?.[w.id]);
@@ -3122,6 +3190,10 @@ function renderListHub(listId) {
       return `<span class="dt-word-chip ${chipCls}">${prefix}${escHtml((w.det || "") + w.word)}</span>`;
     }).join("");
 
+    const collapseDoneHtml = isExpandedDone
+      ? `<button type="button" class="btn btn-soft btn-sm js-dt-collapse-done">Replier ▴</button>`
+      : "";
+
     const header = document.createElement("div");
     header.className = "dt-pack-header";
     header.innerHTML = `
@@ -3130,10 +3202,21 @@ function renderListHub(listId) {
           <span class="dt-pack-badge">Paquet ${i + 1}/${packStates.length}</span>
           <strong>${ps.packWords.length} mots</strong>
         </div>
-        <span class="dt-pack-progress">${isFullTierTrack ? `${doneStepsCount}/3 étapes · ` : ""}${masteredInPack}/${ps.packWords.length} 🌟</span>
+        <div class="chips-row">
+          <span class="dt-pack-progress">${isFullTierTrack ? `${doneStepsCount}/3 étapes · ` : ""}${masteredInPack}/${ps.packWords.length} 🌟</span>
+          ${collapseDoneHtml}
+        </div>
       </div>
       <div class="dt-word-chips">${chipsHtml}</div>
     `;
+    const collapseBtn = header.querySelector(".js-dt-collapse-done");
+    if (collapseBtn) {
+      collapseBtn.addEventListener("click", () => {
+        sfx.tap();
+        expandedDonePacks.delete(packExpandKey);
+        renderListHub(listId);
+      });
+    }
     section.appendChild(header);
 
     const pathEl = document.createElement("div");
@@ -3326,7 +3409,7 @@ let learnIdx = 0;
 let learnHidden = false;
 let learnSession = {
   listId: null,
-  tier: 1,
+  tier: 3,
   packIndex: 0,
   packCount: 1,
   queue: [],
@@ -3334,6 +3417,58 @@ let learnSession = {
   isFullTierTrack: false,
   phase: "observe"
 };
+
+function buildStepJourneyMiniHtml(states = {}) {
+  const steps = [
+    { key: "learn", title: "1. Apprendre les mots", doneSub: "Fait !", nextSub: "Observe et écris chaque mot", lockSub: "À venir" },
+    { key: "quiz", title: "2. Quiz des pièges", doneSub: "Validé !", nextSub: "Choisis la bonne orthographe", lockSub: "Choisis la bonne orthographe" },
+    { key: "scramble", title: "3. Lettres en vrac", doneSub: "Validé !", nextSub: "Remets les lettres dans l'ordre", lockSub: "Remets les lettres dans l'ordre" },
+    { key: "finale", title: "4. Grande Dictée", doneSub: "Validée !", nextSub: "Écris tous les mots sans aide", lockSub: "Écris tous les mots sans aide" }
+  ];
+  return steps.map((s) => {
+    const st = states[s.key] || "locked";
+    const cls = st === "done" ? "is-done" : st === "next" ? "is-next" : "is-locked";
+    const icon = st === "done" ? "✅" : st === "next" ? "👉" : "🔒";
+    const sub = st === "done"
+      ? (states[`${s.key}Sub`] || s.doneSub)
+      : st === "next"
+        ? (states[`${s.key}Sub`] || s.nextSub)
+        : (states[`${s.key}Sub`] || s.lockSub);
+    return `<div class="sjm-step ${cls}"><div class="sjm-title">${icon} ${escHtml(s.title)}</div><div class="sjm-sub">${escHtml(sub)}</div></div>`;
+  }).join("");
+}
+
+function renderLearnDotsAndCount() {
+  const total = learnWords.length;
+  const doneCount = learnWords.filter((lw) => learnSession.completedWordIds && learnSession.completedWordIds.has(lw.id)).length;
+  const countEl = document.getElementById("fc-written-count");
+  if (countEl) countEl.textContent = `Écrits : ${doneCount} / ${total}`;
+
+  const dotsEl = document.getElementById("fc-word-dots");
+  if (!dotsEl) return;
+  dotsEl.innerHTML = "";
+  learnWords.forEach((lw, idx) => {
+    const isDone = Boolean(learnSession.completedWordIds && learnSession.completedWordIds.has(lw.id));
+    const isCurrent = idx === learnIdx;
+    const isMistake = isWordPrioritized(lw);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `fc-dot ${isDone ? "is-done" : isCurrent ? "is-current" : "is-pending"}${isCurrent && isDone ? " is-current" : ""}${isMistake ? " is-mistake" : ""}`;
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", String(isCurrent));
+    btn.setAttribute("aria-label", `Mot ${idx + 1} sur ${total} : ${lw.word}${isDone ? " (écrit)" : ""}`);
+    btn.title = `${lw.det || ""}${lw.word}`;
+    btn.textContent = isDone ? "✅" : isCurrent ? "●" : "○";
+    btn.addEventListener("click", () => {
+      sfx.tap();
+      cancelExerciseAutoAdvance();
+      learnIdx = idx;
+      enterLearnObservePhase(true);
+      renderLearnCard(true, false);
+    });
+    dotsEl.appendChild(btn);
+  });
+}
 
 function getWordListSourceInfo(wordObj) {
   if (!wordObj) return { isCustom: false, label: "📋 Fiche école", cls: "source-pill charivari" };
@@ -3364,7 +3499,7 @@ function startLearn(arg = false) {
   const hasPackIdx = typeof opts.packIndex === "number" && opts.packIndex >= 0 && opts.packIndex < packs.length;
   const packIndex = hasPackIdx ? opts.packIndex : 0;
   const queue = (packs[packIndex] || sourcePool).slice();
-  const activeTier = Number(state.tierFilter || 1);
+  const activeTier = Number(state.tierFilter || 3);
   const isFullTierTrack = Boolean(targetListId && !isGlobalReviewMode && activeCat === "all" && words.length > 0);
   const completedSet = new Set();
   if (isFullTierTrack) {
@@ -3389,6 +3524,13 @@ function startLearn(arg = false) {
     ? opts.wordIndex
     : 0;
   learnHidden = false;
+  const tabsBar = document.querySelector("#screen-learn .tabs-bar");
+  if (tabsBar) tabsBar.classList.remove("hidden");
+  const completePane = document.getElementById("fc-pack-complete-pane");
+  if (completePane) {
+    completePane.classList.add("hidden");
+    completePane.innerHTML = "";
+  }
   showScreen("screen-learn");
   renderFullSheet();
   switchLearnTab(openSheet ? "sheet" : "flashcards");
@@ -3396,6 +3538,10 @@ function startLearn(arg = false) {
 
 function switchLearnTab(tab) {
   const isCards = tab === "flashcards";
+  const tabsBar = document.querySelector("#screen-learn .tabs-bar");
+  if (tabsBar) tabsBar.classList.remove("hidden");
+  const completePane = document.getElementById("fc-pack-complete-pane");
+  if (completePane) completePane.classList.add("hidden");
   document.getElementById("tab-flashcards").classList.toggle("active", isCards);
   document.getElementById("tab-sheet").classList.toggle("active", !isCards);
   document.getElementById("learn-flashcards-pane").classList.toggle("hidden", !isCards);
@@ -3576,20 +3722,36 @@ function completeLearnPack() {
   sfx.win();
   launchConfetti();
 
-  const fb = document.getElementById("fc-feedback");
-  if (fb) {
+  const tabsBar = document.querySelector("#screen-learn .tabs-bar");
+  const sheetPane = document.getElementById("learn-sheet-pane");
+  const completePane = document.getElementById("fc-pack-complete-pane");
+  if (tabsBar) tabsBar.classList.add("hidden");
+  if (pane) pane.classList.add("hidden");
+  if (sheetPane) sheetPane.classList.add("hidden");
+
+  if (completePane) {
     const pNum = learnSession.packIndex + 1;
     const pTotal = learnSession.packCount;
-    fb.className = "feedback-box good";
-    fb.classList.remove("hidden");
-    fb.innerHTML = `
-      <strong>🎉 Bravo ! Paquet ${pNum}/${pTotal} mémorisé (${learnWords.length} mots écrits sans erreur) ! +8 🪙 · +15 XP</strong>
-      <div class="chips-row" style="margin-top:4px;">
-        <button type="button" class="btn btn-primary btn-sm js-fc-go-quiz">🎯 Passer au Quiz (Étape 2) →</button>
-        <button type="button" class="btn btn-soft btn-sm js-fc-back-trail">🏠 Retour au parcours</button>
+    const journeyHtml = buildStepJourneyMiniHtml({
+      learn: "done",
+      quiz: "next",
+      scramble: "locked",
+      finale: "locked"
+    });
+    completePane.classList.remove("hidden");
+    completePane.innerHTML = `
+      <div class="stars-big" aria-hidden="true">🎉</div>
+      <h2 style="margin:0; font-size:1.38rem; font-weight:900;">Paquet ${pNum}/${pTotal} mémorisé !</h2>
+      <p class="subtle-note" style="margin:0; font-weight:800;">
+        ${learnWords.length} mots écrits sans erreur · +8 🪙 · +15 XP
+      </p>
+      <div class="step-journey-mini">${journeyHtml}</div>
+      <div class="chips-row" style="justify-content:center; width:100%; margin-top:4px;">
+        <button type="button" class="btn btn-primary js-fc-go-quiz">🎯 Continuer : Quiz des pièges →</button>
+        <button type="button" class="btn btn-soft js-fc-back-trail">Voir le plan de la liste</button>
       </div>
     `;
-    const quizBtn = fb.querySelector(".js-fc-go-quiz");
+    const quizBtn = completePane.querySelector(".js-fc-go-quiz");
     if (quizBtn) {
       quizBtn.addEventListener("click", () => {
         sfx.tap();
@@ -3597,7 +3759,7 @@ function completeLearnPack() {
         else startQuiz(learnSession.queue.slice());
       });
     }
-    const backBtn = fb.querySelector(".js-fc-back-trail");
+    const backBtn = completePane.querySelector(".js-fc-back-trail");
     if (backBtn) {
       backBtn.addEventListener("click", () => {
         sfx.tap();
@@ -3655,6 +3817,18 @@ function checkLearnWriteAnswer(e) {
     updateTopbar();
     sfx.ok();
 
+    renderLearnDotsAndCount();
+    const badgesEl = document.getElementById("fc-badges");
+    if (badgesEl) {
+      badgesEl.innerHTML = `
+        <span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat] || w.cat}</span>
+        <span class="tier-pill tier-${w.tier || 1}">${TIER_LABELS[w.tier || 1]}</span>
+        ${isWordPrioritized(w) ? '<span class="priority-review-pill">🔁 À consolider</span>' : ""}
+        <span class="step-badge done">✍️ Écrit</span>
+        ${state.mastered[w.id] ? '<span class="step-badge done">🌟 Maîtrisé</span>' : ""}
+      `;
+    }
+
     enterLearnObservePhase(true);
     const hideWriteBtn = document.getElementById("fc-hide-write-btn");
     if (hideWriteBtn) hideWriteBtn.classList.add("hidden");
@@ -3683,6 +3857,7 @@ function checkLearnWriteAnswer(e) {
   recordWordMistake(w.id);
   sfx.ko();
   enterLearnObservePhase(true);
+  renderLearnDotsAndCount();
 
   const fb = document.getElementById("fc-feedback");
   if (fb) {
@@ -3715,7 +3890,7 @@ function checkLearnWriteAnswer(e) {
       ${diffHtml}
       ${explainBoxHtml}
       <div>💡 ${escHtml(w.tip)}</div>
-      <div class="subtle-note">Clique sur « 🙈 Masquer le mot &amp; Écrire » ci-dessus pour réessayer !</div>
+      <div class="subtle-note">Clique sur « 🙈 Masquer le mot &amp; Écrire » en bas pour réessayer !</div>
     `;
     const listenBtn = fb.querySelector(".js-listen-explain");
     if (listenBtn) {
@@ -3735,6 +3910,13 @@ function checkLearnWriteAnswer(e) {
 
 function renderLearnCard(autoSpeak = true, preserveFeedback = false) {
   if (!learnWords.length) return;
+  const tabsBar = document.querySelector("#screen-learn .tabs-bar");
+  if (tabsBar) tabsBar.classList.remove("hidden");
+  const completePane = document.getElementById("fc-pack-complete-pane");
+  if (completePane) completePane.classList.add("hidden");
+  const pane = document.getElementById("learn-flashcards-pane");
+  if (pane) pane.classList.remove("hidden");
+
   const w = learnWords[learnIdx];
   state.seen[w.id] = true;
   saveState();
@@ -3742,11 +3924,9 @@ function renderLearnCard(autoSpeak = true, preserveFeedback = false) {
 
   const packPill = document.getElementById("fc-pack-pill");
   if (packPill) {
-    packPill.textContent = learnSession.packCount > 1
-      ? `Paquet ${learnSession.packIndex + 1}/${learnSession.packCount} · Mot ${learnIdx + 1}/${learnWords.length}`
-      : `Paquet 1/1 · Mot ${learnIdx + 1}/${learnWords.length}`;
+    packPill.textContent = `Paquet ${learnSession.packIndex + 1}/${learnSession.packCount}`;
   }
-  document.getElementById("fc-counter").textContent = `Mot ${learnIdx + 1} / ${learnWords.length}`;
+  renderLearnDotsAndCount();
   const isWritten = Boolean(learnSession.completedWordIds && learnSession.completedWordIds.has(w.id));
   document.getElementById("fc-badges").innerHTML = `
     <span class="cat-pill cat-${w.cat}">${CAT_LABELS[w.cat] || w.cat}</span>
@@ -3769,8 +3949,8 @@ function renderLearnCard(autoSpeak = true, preserveFeedback = false) {
   if (nextBtn) {
     const isLast = learnIdx >= learnWords.length - 1;
     const allDone = learnWords.every((lw) => learnSession.completedWordIds.has(lw.id));
-    nextBtn.textContent = (isLast && allDone) ? "Terminer ✅" : isLast ? "Mot restant →" : "Suivant →";
-    nextBtn.className = (isLast && allDone) ? "btn btn-primary btn-sm" : "btn btn-soft btn-sm";
+    nextBtn.textContent = (isLast && allDone) ? "Terminer ✅" : isLast ? "Mot restant ›" : "Suivant ›";
+    nextBtn.className = "btn btn-soft btn-sm fc-nav-btn";
   }
 
   if (autoSpeak) {
@@ -3835,24 +4015,28 @@ function renderFullSheet() {
 
 /* STEP 2: QUIZ */
 let qzItems = [], qzIdx = 0, qzScore = 0, qzCombo = 0, qzMaxCombo = 0, qzAnswered = false, qzRecap = [], qzPoolCache = [];
-let qzSessionMeta = { listId: null, tier: 1, packIndex: -1, isFullTierTrack: false };
+let qzSessionMeta = { listId: null, tier: 3, packIndex: -1, isFullTierTrack: false, isSubsetRetry: false, preservedNext: null };
 
 function startQuiz(arg = null) {
   cancelExerciseAutoAdvance();
   let poolOverride = null;
   let packIndex = -1;
+  let isSubsetRetry = false;
+  let preservedNext = null;
   if (Array.isArray(arg)) {
     poolOverride = arg;
   } else if (arg && typeof arg === "object") {
     if (Array.isArray(arg.pool)) poolOverride = arg.pool;
     if (typeof arg.packIndex === "number") packIndex = arg.packIndex;
+    isSubsetRetry = Boolean(arg.isSubsetRetry);
+    preservedNext = arg.preservedNext || null;
     if (arg.listId) {
       activeListId = arg.listId;
       isGlobalReviewMode = false;
     }
   }
 
-  const activeTier = Number(state.tierFilter || 1);
+  const activeTier = Number(state.tierFilter || 3);
   const allSel = getFilteredWords(activeListId);
   let isFullTierTrack = false;
   if (poolOverride) {
@@ -3870,8 +4054,8 @@ function startQuiz(arg = null) {
   }
   if (!qzPoolCache.length) return;
 
-  qzSessionMeta = { listId: activeListId, tier: activeTier, packIndex, isFullTierTrack };
-  const chosen = pickSessionWords(qzPoolCache, packIndex < 0);
+  qzSessionMeta = { listId: activeListId, tier: activeTier, packIndex, isFullTierTrack, isSubsetRetry, preservedNext };
+  const chosen = pickSessionWords(qzPoolCache, packIndex < 0 && !isSubsetRetry);
   qzItems = chosen.map((w, idx) => ({
     wordObj: w,
     type: Boolean(w.gap && w.gap.choices && w.gap.choices.length >= 3 && (idx % 2 === 1)) ? "gap" : "ortho"
@@ -4030,7 +4214,7 @@ function handleQuizAnswer(isOk, clickedBtn, rightAns, w) {
 
 /* STEP 3: SCRAMBLE */
 let scItems = [], scIdx = 0, scScore = 0, scCombo = 0, scMaxCombo = 0, scRecap = [], scTargetWord = "", scSlots = [], scTiles = [], scHadMistake = false, scDoneCurrent = false;
-let scSessionMeta = { listId: null, tier: 1, packIndex: -1, isFullTierTrack: false };
+let scSessionMeta = { listId: null, tier: 3, packIndex: -1, isFullTierTrack: false, isSubsetRetry: false, preservedNext: null };
 
 function isLetterChar(ch) { return /[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]/.test(ch); }
 
@@ -4038,18 +4222,22 @@ function startScramble(arg = null) {
   cancelExerciseAutoAdvance();
   let poolOverride = null;
   let packIndex = -1;
+  let isSubsetRetry = false;
+  let preservedNext = null;
   if (Array.isArray(arg)) {
     poolOverride = arg;
   } else if (arg && typeof arg === "object") {
     if (Array.isArray(arg.pool)) poolOverride = arg.pool;
     if (typeof arg.packIndex === "number") packIndex = arg.packIndex;
+    isSubsetRetry = Boolean(arg.isSubsetRetry);
+    preservedNext = arg.preservedNext || null;
     if (arg.listId) {
       activeListId = arg.listId;
       isGlobalReviewMode = false;
     }
   }
 
-  const activeTier = Number(state.tierFilter || 1);
+  const activeTier = Number(state.tierFilter || 3);
   const allSel = getFilteredWords(activeListId);
   let pool = [];
   let isFullTierTrack = false;
@@ -4068,9 +4256,9 @@ function startScramble(arg = null) {
   }
   if (!pool.length) return;
 
-  scSessionMeta = { listId: activeListId, tier: activeTier, packIndex, isFullTierTrack };
+  scSessionMeta = { listId: activeListId, tier: activeTier, packIndex, isFullTierTrack, isSubsetRetry, preservedNext };
   scItems = [];
-  pickSessionWords(pool, packIndex < 0).forEach((w) => {
+  pickSessionWords(pool, packIndex < 0 && !isSubsetRetry).forEach((w) => {
     if (w.fem) {
       scItems.push({ wordObj: w, target: w.word, formLabel: "Forme au masculin" });
       scItems.push({ wordObj: w, target: w.fem, formLabel: "Forme au féminin" });
@@ -4226,7 +4414,7 @@ function validateScramble() {
 
 /* STEP 4: DICTATION */
 let dcItems = [], dcIdx = 0, dcScore = 0, dcCombo = 0, dcMaxCombo = 0, dcRecap = [], dcHintLevel = 0, dcResolved = false, dcFirstTry = true, activeInputEl = null;
-let dcSessionMeta = { isFinale: false, isMistakeReview: false, listId: null, tier: 1, tierKey: null };
+let dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry: false, preservedNext: null, listId: null, tier: 3, tierKey: null };
 
 function startDictation(arg = null) {
   cancelExerciseAutoAdvance();
@@ -4234,6 +4422,8 @@ function startDictation(arg = null) {
   let isFinale = false;
   let resume = false;
   let isMistakeReview = false;
+  let isSubsetRetry = false;
+  let preservedNext = null;
   let targetListId = activeListId;
 
   if (Array.isArray(arg)) {
@@ -4243,17 +4433,19 @@ function startDictation(arg = null) {
     isFinale = Boolean(arg.isFinale);
     resume = Boolean(arg.resume);
     isMistakeReview = Boolean(arg.isMistakeReview);
+    isSubsetRetry = Boolean(arg.isSubsetRetry);
+    preservedNext = arg.preservedNext || null;
     if (arg.listId) targetListId = arg.listId;
   }
 
-  const activeTier = Number(state.tierFilter || 1);
+  const activeTier = Number(state.tierFilter || 3);
   const tierKey = targetListId ? getDicteeTierKey(targetListId, activeTier) : null;
 
   if (isFinale && targetListId) {
     const l = getListById(targetListId);
     const tierWords = getListWordsForTier(l, activeTier);
     if (!tierWords.length) return;
-    dcSessionMeta = { isFinale: true, isMistakeReview: false, listId: targetListId, tier: activeTier, tierKey };
+    dcSessionMeta = { isFinale: true, isMistakeReview: false, isSubsetRetry: false, preservedNext: null, listId: targetListId, tier: activeTier, tierKey };
 
     const svData = resume ? getValidGrandDicteeSave(targetListId, activeTier) : null;
     if (svData) {
@@ -4277,14 +4469,14 @@ function startDictation(arg = null) {
   } else if (isMistakeReview) {
     const pool = Array.isArray(poolOverride) ? poolOverride.slice() : getListMistakeWords(targetListId);
     if (!pool.length) return;
-    dcSessionMeta = { isFinale: false, isMistakeReview: true, listId: targetListId, tier: activeTier, tierKey: null };
+    dcSessionMeta = { isFinale: false, isMistakeReview: true, isSubsetRetry, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
     dcItems = sortWordsWithMistakePriority(pool);
     dcIdx = 0; dcScore = 0; dcCombo = 0; dcMaxCombo = 0; dcRecap = [];
   } else {
     const pool = poolOverride || getFilteredWords(targetListId);
     if (!pool.length) return;
-    dcSessionMeta = { isFinale: false, isMistakeReview: false, listId: targetListId, tier: activeTier, tierKey: null };
-    dcItems = pickSessionWords(pool, true);
+    dcSessionMeta = { isFinale: false, isMistakeReview: false, isSubsetRetry, preservedNext, listId: targetListId, tier: activeTier, tierKey: null };
+    dcItems = pickSessionWords(pool, !isSubsetRetry);
     dcIdx = 0; dcScore = 0; dcCombo = 0; dcMaxCombo = 0; dcRecap = [];
   }
 
@@ -4402,11 +4594,21 @@ function clearAzertyBackspaceTimers() {
   }
 }
 
+function isAzertyForbiddenInput(inputEl) {
+  if (!inputEl) return false;
+  return Boolean(
+    inputEl.id === "cloud-email" ||
+    inputEl.id === "cloud-password" ||
+    (typeof inputEl.closest === "function" && inputEl.closest("#modal-settings"))
+  );
+}
+
 function azertyGetActiveInput() {
   const candidate = azertyTargetInputEl || activeInputEl;
   const activeScreenEl = document.getElementById(currentScreen);
   if (
     candidate &&
+    !isAzertyForbiddenInput(candidate) &&
     !candidate.disabled &&
     document.contains(candidate) &&
     (!activeScreenEl || activeScreenEl.contains(candidate)) &&
@@ -4708,6 +4910,10 @@ function ensureAzertyKeyboardBuilt() {
 }
 
 function showAzertyKeyboard(inputEl, opts = {}) {
+  if (isAzertyForbiddenInput(inputEl)) {
+    hideAzertyKeyboard();
+    return false;
+  }
   ensureAzertyKeyboardBuilt();
   azertyCurrentOpts = opts || {};
   if (inputEl) {
@@ -5050,6 +5256,13 @@ function showDictationNext() {
 
 /* DICTÉES RESULTS */
 let lastMode = "quiz", lastRecap = [];
+let lastResultsMeta = {
+  nextActionMode: null,
+  nextActionPack: -1,
+  nextActionIsFinale: false,
+  nextActionLabel: "",
+  journeyStates: null
+};
 
 function finishSession(mode, score, total, maxCombo, recap) {
   hideAzertyKeyboard();
@@ -5061,8 +5274,18 @@ function finishSession(mode, score, total, maxCombo, recap) {
   let nextActionPack = -1;
   let nextActionIsFinale = false;
   let nextActionLabel = "➡️ Étape suivante";
+  let thresholdMsg = "";
+  let hideRetryErrors = false;
+  let journeyStates = null;
 
-  if (!isGlobalReviewMode && activeListId) {
+  const activeSessionMeta = mode === "quiz"
+    ? qzSessionMeta
+    : mode === "scramble"
+      ? scSessionMeta
+      : dcSessionMeta;
+  const isSubsetRetry = Boolean(activeSessionMeta && activeSessionMeta.isSubsetRetry);
+
+  if (!isGlobalReviewMode && activeListId && !isSubsetRetry && !(mode === "dictation" && dcSessionMeta.isMistakeReview)) {
     state.listSteps[activeListId] = state.listSteps[activeListId] || {};
     state.listStepBest = state.listStepBest || {};
     state.listStepBest[activeListId] = state.listStepBest[activeListId] || {};
@@ -5072,12 +5295,31 @@ function finishSession(mode, score, total, maxCombo, recap) {
         const tp = ensureDicteeTierProgress(activeListId, qzSessionMeta.tier, true);
         const pk = ensureDicteePackEntry(tp, qzSessionMeta.packIndex);
         pk.quizBest = Math.max(pk.quizBest || 0, pct);
-        if (pct >= 70) pk.quizDone = true;
+        const passed = pct >= 70;
+        if (passed) pk.quizDone = true;
         syncListStepsFromPacks(activeListId);
-        if (pk.quizDone) {
+        if (passed) {
           nextActionMode = "scramble";
           nextActionPack = qzSessionMeta.packIndex;
-          nextActionLabel = "➡️ Étape 3 : Lettres en vrac";
+          nextActionLabel = "🧩 Continuer : Lettres en vrac →";
+          journeyStates = {
+            learn: "done",
+            quiz: "done",
+            scramble: "next",
+            finale: tp.finaleDone ? "done" : "locked"
+          };
+        } else {
+          thresholdMsg = `🎯 Objectif 70 % pour débloquer l'étape suivante — tu as fait ${pct} %. Retente cette étape : tes mots ratés passeront en premier !`;
+          nextActionMode = "quiz";
+          nextActionPack = qzSessionMeta.packIndex;
+          nextActionLabel = "🔁 Retenter cette étape (erreurs en premier)";
+          hideRetryErrors = true;
+          journeyStates = {
+            learn: "done",
+            quiz: "next",
+            scramble: pk.scrambleDone ? "done" : "locked",
+            finale: tp.finaleDone ? "done" : "locked"
+          };
         }
       } else {
         state.listStepBest[activeListId].quiz = Math.max(state.listStepBest[activeListId].quiz || 0, pct);
@@ -5089,11 +5331,12 @@ function finishSession(mode, score, total, maxCombo, recap) {
         const tp = ensureDicteeTierProgress(activeListId, scSessionMeta.tier, true);
         const pk = ensureDicteePackEntry(tp, scSessionMeta.packIndex);
         pk.scrambleBest = Math.max(pk.scrambleBest || 0, pct);
-        if (pct >= 70) pk.scrambleDone = true;
+        const passed = pct >= 70;
+        if (passed) pk.scrambleDone = true;
         syncListStepsFromPacks(activeListId);
-        if (pk.scrambleDone) {
-          const tWords = getListWordsForTier(getListById(activeListId), scSessionMeta.tier);
-          const packs = splitWordsIntoPacks(tWords);
+        const tWords = getListWordsForTier(getListById(activeListId), scSessionMeta.tier);
+        const packs = splitWordsIntoPacks(tWords);
+        if (passed) {
           if (scSessionMeta.packIndex + 1 < packs.length) {
             nextActionMode = "learn";
             nextActionPack = scSessionMeta.packIndex + 1;
@@ -5101,8 +5344,26 @@ function finishSession(mode, score, total, maxCombo, recap) {
           } else {
             nextActionMode = "dictation";
             nextActionIsFinale = true;
-            nextActionLabel = "🏆 Grande Dictée du voyage";
+            nextActionLabel = "🏆 Continuer : Grande Dictée →";
           }
+          journeyStates = {
+            learn: "done",
+            quiz: "done",
+            scramble: "done",
+            finale: tp.finaleDone ? "done" : (scSessionMeta.packIndex + 1 >= packs.length ? "next" : "locked")
+          };
+        } else {
+          thresholdMsg = `🎯 Objectif 70 % pour débloquer l'étape suivante — tu as fait ${pct} %. Retente cette étape : tes mots ratés passeront en premier !`;
+          nextActionMode = "scramble";
+          nextActionPack = scSessionMeta.packIndex;
+          nextActionLabel = "🔁 Retenter cette étape (erreurs en premier)";
+          hideRetryErrors = true;
+          journeyStates = {
+            learn: "done",
+            quiz: "done",
+            scramble: "next",
+            finale: tp.finaleDone ? "done" : "locked"
+          };
         }
       } else {
         state.listStepBest[activeListId].scramble = Math.max(state.listStepBest[activeListId].scramble || 0, pct);
@@ -5117,7 +5378,8 @@ function finishSession(mode, score, total, maxCombo, recap) {
         const tp = ensureDicteeTierProgress(activeListId, dcSessionMeta.tier, true);
         const wasDict = Boolean(state.listSteps[activeListId].dictation);
         tp.finaleBest = Math.max(tp.finaleBest || 0, pct);
-        if (pct >= 80) {
+        const passed = pct >= 80;
+        if (passed) {
           tp.finaleDone = true;
           state.listSteps[activeListId].dictation = true;
           if (!wasDict) listMasteredNow = true;
@@ -5125,9 +5387,27 @@ function finishSession(mode, score, total, maxCombo, recap) {
           if (tObj && !state.unlockedTrophies?.[tObj.id]) {
             unlockedDicteeTrophy = typeof unlockTrophy === "function" ? (unlockTrophy(tObj.id) || tObj) : tObj;
           }
+          journeyStates = {
+            learn: "done",
+            quiz: "done",
+            scramble: "done",
+            finale: "done"
+          };
+        } else {
+          thresholdMsg = `🎯 Objectif 80 % sans indice pour valider la Grande Dictée — tu as fait ${pct} %. Retente la Grande Dictée : tes mots ratés passeront en premier !`;
+          nextActionMode = "dictation";
+          nextActionIsFinale = true;
+          nextActionLabel = "🔁 Retenter la Grande Dictée (erreurs en premier)";
+          hideRetryErrors = true;
+          journeyStates = {
+            learn: "done",
+            quiz: "done",
+            scramble: "done",
+            finale: "next"
+          };
         }
         syncListStepsFromPacks(activeListId);
-      } else if (!dcSessionMeta.isMistakeReview) {
+      } else {
         state.listStepBest[activeListId].dictation = Math.max(state.listStepBest[activeListId].dictation || 0, pct);
         const wasDict = Boolean(state.listSteps[activeListId].dictation);
         if (pct >= 80) {
@@ -5140,7 +5420,23 @@ function finishSession(mode, score, total, maxCombo, recap) {
         }
       }
     }
+  } else if (isSubsetRetry && activeSessionMeta.preservedNext) {
+    const pn = activeSessionMeta.preservedNext;
+    nextActionMode = pn.nextActionMode || null;
+    nextActionPack = typeof pn.nextActionPack === "number" ? pn.nextActionPack : -1;
+    nextActionIsFinale = Boolean(pn.nextActionIsFinale);
+    nextActionLabel = pn.nextActionLabel || "➡️ Étape suivante";
+    journeyStates = pn.journeyStates || null;
   }
+
+  lastResultsMeta = {
+    nextActionMode,
+    nextActionPack,
+    nextActionIsFinale,
+    nextActionLabel,
+    journeyStates
+  };
+
   state.unlockedBadges["first-step"] = state.unlockedBadges["first-step"] || new Date().toISOString();
   if (pct === 100 && total >= 3) state.unlockedBadges["perfect-run"] = state.unlockedBadges["perfect-run"] || new Date().toISOString();
 
@@ -5160,18 +5456,45 @@ function finishSession(mode, score, total, maxCombo, recap) {
   document.getElementById("res-xp").textContent = `+${bonusCoins} 🪙 • +${earnedStars} ⭐`;
   document.getElementById("res-combo").textContent = `🔥 Série max : ${maxCombo}`;
 
+  const thresholdBox = document.getElementById("res-threshold-box");
+  if (thresholdBox) {
+    if (thresholdMsg) {
+      thresholdBox.textContent = thresholdMsg;
+      thresholdBox.classList.remove("hidden");
+    } else {
+      thresholdBox.textContent = "";
+      thresholdBox.classList.add("hidden");
+    }
+  }
+
+  const journeyBox = document.getElementById("res-journey-mini");
+  if (journeyBox) {
+    if (journeyStates) {
+      journeyBox.innerHTML = buildStepJourneyMiniHtml(journeyStates);
+      journeyBox.classList.remove("hidden");
+    } else {
+      journeyBox.innerHTML = "";
+      journeyBox.classList.add("hidden");
+    }
+  }
+
   if (typeof renderWishlistBanner === "function") {
     renderWishlistBanner("res-wishlist");
   }
 
-  const missed = recap.filter((r) => !r.ok).map((r) => r.wordObj);
-  document.getElementById("res-retry-errors").classList.toggle("hidden", missed.length === 0);
+  const missed = Array.from(new Map(recap.filter((r) => !r.ok && r.wordObj).map((r) => [r.wordObj.id, r.wordObj])).values());
+  document.getElementById("res-retry-errors").classList.toggle("hidden", hideRetryErrors || missed.length === 0);
   const nextStepBtn = document.getElementById("res-next-step");
   nextStepBtn.classList.toggle("hidden", !nextActionMode);
   nextStepBtn.dataset.nextMode = nextActionMode || "";
   nextStepBtn.dataset.packIndex = nextActionPack >= 0 ? String(nextActionPack) : "";
   nextStepBtn.dataset.isFinale = nextActionIsFinale ? "1" : "";
   nextStepBtn.textContent = nextActionLabel;
+
+  const backListBtn = document.getElementById("res-back-list");
+  if (backListBtn) {
+    backListBtn.textContent = isGlobalReviewMode ? "← Révision" : "Voir le plan de la liste";
+  }
 
   const recapEl = document.getElementById("res-recap");
   recapEl.innerHTML = "";
@@ -5226,6 +5549,108 @@ function populateVoiceSelector() {
     sel.appendChild(opt);
   });
   sel.value = voices.some((v) => v.name === current) ? current : "";
+}
+
+let activeCloudAuthMode = "signin";
+
+function syncCloudAccountUI(msgOverride = null, isError = false) {
+  const status = (typeof CloudSync !== "undefined" && typeof CloudSync.getStatus === "function")
+    ? CloudSync.getStatus()
+    : {
+        configured: false,
+        signedIn: false,
+        state: "unconfigured",
+        email: "",
+        lastSyncedAt: 0,
+        message: "Double sauvegarde locale active (navigateur + IndexedDB)."
+      };
+
+  const pill = document.getElementById("cloud-status-pill");
+  if (pill) {
+    const cls = status.state === "online"
+      ? "is-online"
+      : status.state === "syncing"
+        ? "is-syncing"
+        : "is-offline";
+    pill.className = `cloud-status-pill ${cls}`;
+    if (status.state === "online") pill.textContent = "☁️ Synchronisé";
+    else if (status.state === "syncing") pill.textContent = "🔄 Synchro...";
+    else if (status.state === "offline") pill.textContent = "📡 Hors ligne";
+    else if (status.state === "error") pill.textContent = "⚠️ En attente";
+    else if (status.state === "signed_out") pill.textContent = "☁️ Non connecté";
+    else pill.textContent = "💾 Local sécurisé";
+  }
+
+  const infoEl = document.getElementById("cloud-info-note");
+  if (infoEl) infoEl.textContent = status.message || "";
+
+  const authWrap = document.getElementById("cloud-auth-wrap");
+  const userRow = document.getElementById("cloud-user-row");
+  if (authWrap) authWrap.classList.toggle("hidden", Boolean(status.signedIn));
+  if (userRow) userRow.classList.toggle("hidden", !status.signedIn);
+
+  const tabSignIn = document.getElementById("cloud-tab-signin");
+  const tabSignUp = document.getElementById("cloud-tab-signup");
+  if (tabSignIn) tabSignIn.classList.toggle("active", activeCloudAuthMode === "signin");
+  if (tabSignUp) tabSignUp.classList.toggle("active", activeCloudAuthMode === "signup");
+
+  const passIn = document.getElementById("cloud-password");
+  if (passIn) passIn.setAttribute("autocomplete", activeCloudAuthMode === "signup" ? "new-password" : "current-password");
+  const submitBtn = document.getElementById("cloud-auth-submit");
+  if (submitBtn) submitBtn.textContent = activeCloudAuthMode === "signup" ? "✨ Créer mon compte" : "☁️ Se connecter";
+
+  const userEmailEl = document.getElementById("cloud-user-email");
+  if (userEmailEl) userEmailEl.textContent = status.email || "";
+  const lastSyncEl = document.getElementById("cloud-last-sync");
+  if (lastSyncEl) {
+    if (status.lastSyncedAt) {
+      const t = new Date(status.lastSyncedAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      lastSyncEl.textContent = `Dernière synchro à ${t}`;
+    } else {
+      lastSyncEl.textContent = "Synchronisation prête";
+    }
+  }
+
+  const msgEl = document.getElementById("cloud-msg");
+  if (msgEl && msgOverride !== null) {
+    if (msgOverride) {
+      msgEl.textContent = msgOverride;
+      msgEl.style.color = isError ? "#B91C1C" : "var(--primary-dark)";
+      msgEl.classList.remove("hidden");
+    } else {
+      msgEl.textContent = "";
+      msgEl.classList.add("hidden");
+    }
+  }
+}
+
+function applyCloudMergedState(merged, opts = {}) {
+  if (!merged || typeof merged !== "object") return;
+  state = normalizeLoadedState(merged);
+  if (opts.touchUpdatedAt) state.updatedAt = Date.now();
+  reconcileStreakState(true);
+  saveState({ touchUpdatedAt: Boolean(opts.touchUpdatedAt), skipCloudPush: Boolean(opts.skipSavePush) });
+  renderQuestMap();
+  populateVoiceSelector();
+  syncQuestsDot();
+  const welcomeOverlay = document.getElementById("welcome-guide-overlay");
+  if (welcomeOverlay && (state.seenWelcome || (state.xp || 0) > 0)) {
+    welcomeOverlay.classList.add("hidden");
+  }
+  if (typeof renderHouseScreen === "function" && typeof World25D !== "undefined" && typeof World25D.getSceneMode === "function" && World25D.getSceneMode() === "house") {
+    renderHouseScreen();
+  }
+  if (typeof World25D !== "undefined") {
+    if (typeof World25D.refreshAvatarAndPet === "function") World25D.refreshAvatarAndPet();
+    if (typeof World25D.refreshWorldState === "function") World25D.refreshWorldState();
+  }
+  if (currentScreen === "screen-dictees") renderDicteesHome();
+  else if (currentScreen === "screen-list" && activeListId) renderListHub(activeListId);
+  else if (currentScreen === "screen-defis") renderDefisScreen();
+  else if (currentScreen === "screen-lessons") renderLessonsScreen();
+  else if (currentScreen === "screen-dojo") renderDojoScreen();
+  else if (currentScreen === "screen-avatar" && typeof renderAvatarScreen === "function") renderAvatarScreen();
+  syncCloudAccountUI();
 }
 
 function initApp() {
@@ -5700,12 +6125,18 @@ function initApp() {
 
   // Results
   document.getElementById("res-retry-errors").addEventListener("click", () => {
-    const missed = lastRecap.filter((r) => !r.ok).map((r) => r.wordObj);
+    const missed = Array.from(new Map(lastRecap.filter((r) => !r.ok && r.wordObj).map((r) => [r.wordObj.id, r.wordObj])).values());
     if (!missed.length) return;
-    if (lastMode === "quiz") startQuiz(missed);
-    else if (lastMode === "scramble") startScramble(missed);
-    else if (dcSessionMeta.isMistakeReview) startDictation({ isMistakeReview: true, listId: activeListId, pool: missed });
-    else startDictation(missed);
+    const preservedNext = {
+      nextActionMode: lastResultsMeta.nextActionMode,
+      nextActionPack: lastResultsMeta.nextActionPack,
+      nextActionIsFinale: lastResultsMeta.nextActionIsFinale,
+      nextActionLabel: lastResultsMeta.nextActionLabel,
+      journeyStates: lastResultsMeta.journeyStates
+    };
+    if (lastMode === "quiz") startQuiz({ pool: missed, isSubsetRetry: true, preservedNext });
+    else if (lastMode === "scramble") startScramble({ pool: missed, isSubsetRetry: true, preservedNext });
+    else startDictation({ isMistakeReview: true, isSubsetRetry: true, listId: activeListId, pool: missed, preservedNext });
   });
   document.getElementById("res-next-step").addEventListener("click", (e) => {
     const ds = e.currentTarget.dataset;
@@ -5758,7 +6189,7 @@ function initApp() {
   const getCurrentAppVersion = () => (
     typeof APP_VERSION === "string" && APP_VERSION && !APP_VERSION.includes("__APP_VERSION__")
       ? APP_VERSION.trim()
-      : "1.0.9"
+      : "1.0.10"
   );
   const compareVersions = (a, b) => {
     const pa = String(a || "0").replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
@@ -5837,8 +6268,82 @@ function initApp() {
     populateVoiceSelector();
     updateSettingsTilesUI();
     syncUpdateUI();
+    syncCloudAccountUI("", false);
     openModal("modal-settings");
   };
+
+  document.querySelectorAll("[data-cloud-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfx.tap();
+      activeCloudAuthMode = btn.dataset.cloudMode === "signup" ? "signup" : "signin";
+      syncCloudAccountUI("", false);
+    });
+  });
+
+  const cloudForm = document.getElementById("cloud-auth-form");
+  if (cloudForm) {
+    cloudForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (typeof CloudSync === "undefined") return;
+      const email = document.getElementById("cloud-email")?.value || "";
+      const password = document.getElementById("cloud-password")?.value || "";
+      const submitBtn = document.getElementById("cloud-auth-submit");
+      if (submitBtn) submitBtn.disabled = true;
+      syncCloudAccountUI("⏳ Connexion en cours...", false);
+      try {
+        const res = activeCloudAuthMode === "signup"
+          ? await CloudSync.signUp(email, password)
+          : await CloudSync.signIn(email, password);
+        if (res && res.ok) {
+          const passEl = document.getElementById("cloud-password");
+          if (passEl) passEl.value = "";
+          syncCloudAccountUI("✅ Compte connecté et progression synchronisée !", false);
+        } else {
+          syncCloudAccountUI(res?.error || "Impossible de se connecter.", !res?.unconfigured);
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+
+  const cloudResetBtn = document.getElementById("cloud-reset-btn");
+  if (cloudResetBtn) {
+    cloudResetBtn.addEventListener("click", async () => {
+      sfx.tap();
+      if (typeof CloudSync === "undefined") return;
+      const email = document.getElementById("cloud-email")?.value || "";
+      const res = await CloudSync.resetPassword(email);
+      if (res && res.ok) syncCloudAccountUI(res.message, false);
+      else syncCloudAccountUI(res?.error || "Impossible d'envoyer l'e-mail.", !res?.unconfigured);
+    });
+  }
+
+  const cloudSyncBtn = document.getElementById("cloud-sync-now-btn");
+  if (cloudSyncBtn) {
+    cloudSyncBtn.addEventListener("click", async () => {
+      sfx.tap();
+      if (typeof CloudSync === "undefined") return;
+      cloudSyncBtn.disabled = true;
+      try {
+        const res = await CloudSync.syncNow({ forcePush: false });
+        if (res && res.ok) syncCloudAccountUI("✅ Synchronisation terminée !", false);
+        else syncCloudAccountUI(res?.error || res?.message || "Synchronisation en attente.", Boolean(res?.error));
+      } finally {
+        cloudSyncBtn.disabled = false;
+      }
+    });
+  }
+
+  const cloudSignOutBtn = document.getElementById("cloud-signout-btn");
+  if (cloudSignOutBtn) {
+    cloudSignOutBtn.addEventListener("click", async () => {
+      sfx.tap();
+      if (typeof CloudSync === "undefined") return;
+      await CloudSync.signOut();
+      syncCloudAccountUI("Déconnecté — tes progrès restent sauvegardés localement.", false);
+    });
+  }
   const checkUpdateBtn = document.getElementById("btn-check-update");
   if (checkUpdateBtn) {
     checkUpdateBtn.addEventListener("click", () => { sfx.tap(); checkForAppUpdate(true); });
@@ -5933,6 +6438,36 @@ function initApp() {
   if (welcomeOverlay) {
     const shouldShowWelcome = !state.seenWelcome && (state.xp || 0) === 0 && currentScreen === "screen-map";
     welcomeOverlay.classList.toggle("hidden", !shouldShowWelcome);
+  }
+  if (typeof AzuriaLocalVault !== "undefined" && typeof AzuriaLocalVault.recoverLocalStorageIfEmpty === "function") {
+    AzuriaLocalVault.recoverLocalStorageIfEmpty(STORAGE_KEY).then((res) => {
+      bootRecoveryPending = false;
+      if (res && res.recovered && res.state) {
+        const isFresh = (state.xp || 0) === 0
+          && Object.keys(state.mastered || {}).length === 0
+          && Object.keys(state.beltsProgress || {}).length === 0
+          && Object.keys(state.dicteePackProgress || {}).length === 0;
+        if (isFresh) {
+          applyCloudMergedState(res.state, { skipSavePush: true });
+        }
+      } else if ((state.xp || 0) > 0 || Object.keys(state.mastered || {}).length > 0 || Object.keys(state.dicteePackProgress || {}).length > 0) {
+        AzuriaLocalVault.saveSnapshot(state);
+      }
+    }).catch(() => {
+      bootRecoveryPending = false;
+    });
+  } else {
+    bootRecoveryPending = false;
+  }
+  if (typeof CloudSync !== "undefined" && typeof CloudSync.init === "function") {
+    CloudSync.init({
+      getState: () => state,
+      getVersion: () => getCurrentAppVersion(),
+      onMergedState: (merged) => applyCloudMergedState(merged, { skipSavePush: true }),
+      onStatusChange: () => syncCloudAccountUI()
+    });
+  } else {
+    syncCloudAccountUI();
   }
   setTimeout(() => { checkForAppUpdate(false); }, 3500);
 }

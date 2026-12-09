@@ -420,8 +420,8 @@
 
               <div class="progress-wrap">
                 <div class="progress-meta">
-                  <span>Maîtrise de cette liste</span>
-                  <span id="hub-mastery-text">0 / 0 maîtrisés</span>
+                  <span>Progression de la liste</span>
+                  <span id="hub-mastery-text">0% · 0/0 mots</span>
                 </div>
                 <div class="progress-bar">
                   <div id="hub-mastery-fill" class="progress-fill" style="width:0%"></div>
@@ -431,35 +431,33 @@
           </div>
         </div>
 
-        <div class="card filter-block">
-          <div>
-            <div class="filter-label">Niveau de la fiche (comme à l'école)</div>
-            <div id="tier-chips" class="chips-row" style="margin-top:6px;">
-              <button type="button" class="chip-btn" data-tier="1">⭐ Niveau 1 (Gras)</button>
-              <button type="button" class="chip-btn" data-tier="2">⭐⭐ Niveaux 1+2</button>
-              <button type="button" class="chip-btn" data-tier="3">⭐⭐⭐ Toute la liste</button>
+        <details id="hub-options-disclosure" class="options-disclosure hub-options-bar">
+          <summary>
+            <span>⚙️ Niveau &amp; options</span>
+            <span id="hub-options-summary" class="subtle-note">Toute la liste · 0 mots</span>
+          </summary>
+          <div class="filter-block" style="margin-top:8px;">
+            <div>
+              <div class="filter-label">Niveau de la fiche (comme à l'école)</div>
+              <div id="tier-chips" class="chips-row" style="margin-top:6px;">
+                <button type="button" class="chip-btn" data-tier="1">⭐ Niveau 1 (Gras)</button>
+                <button type="button" class="chip-btn" data-tier="2">⭐⭐ Niveaux 1+2</button>
+                <button type="button" class="chip-btn" data-tier="3">⭐⭐⭐ Toute la liste</button>
+              </div>
             </div>
-          </div>
-
-          <details class="options-disclosure">
-            <summary>
-              <span>⚙️ Options avancées (catégories &amp; longueur)</span>
-              <span class="subtle-note"><span id="hub-selected-count">0</span> mot(s) prêts</span>
-            </summary>
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              <div id="cat-chips" class="chips-row"></div>
+            <div id="cat-chips" class="chips-row"></div>
+            <div class="chips-row" style="justify-content:space-between;">
               <div class="chips-row">
                 <span class="subtle-note">Longueur Quiz / Jeux :</span>
                 <button type="button" class="chip-btn" data-slen="10">10 mots</button>
                 <button type="button" class="chip-btn" data-slen="all">Toute la sélection</button>
               </div>
+              <span class="subtle-note"><span id="hub-selected-count">0</span> mot(s) prêts</span>
             </div>
-          </details>
-        </div>
+          </div>
+        </details>
 
         <div id="hub-review-banner" class="hub-review-banner hidden"></div>
-
-        <div id="hub-next-step-banner" class="next-action-banner"></div>
 
         <div id="hub-dictee-trail" class="dictee-trail-wrap"></div>
       </div>
@@ -476,18 +474,18 @@
         <div id="learn-flashcards-pane" class="card flashcard">
           <div class="exercise-head" style="width:100%;">
             <div class="chips-row">
-              <span id="fc-pack-pill" class="tier-pill">Paquet 1/1 · Mot 1/8</span>
-              <span id="fc-counter" class="q-counter">Mot 1 / 8</span>
+              <span id="fc-pack-pill" class="tier-pill">Paquet 1/1</span>
+              <span id="fc-written-count" class="q-counter">Écrits : 0 / 8</span>
             </div>
             <div id="fc-badges" class="meta-badges"></div>
           </div>
+          <div id="fc-word-dots" class="fc-word-dots" role="tablist" aria-label="Mots du paquet"></div>
           <div id="fc-word-box" class="word-showcase"></div>
           <div class="chips-row fc-audio-row" style="justify-content:center;">
             <button id="fc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
             <button id="fc-speak-tip" type="button" class="btn btn-soft btn-sm">💡 Écouter l'astuce</button>
             <button id="fc-voice-toggle" type="button" class="btn btn-soft btn-sm">🔊 Voix auto</button>
           </div>
-          <button id="fc-hide-write-btn" type="button" class="btn btn-warn">🙈 Masquer le mot &amp; Écrire</button>
           <form id="fc-write-form" class="fc-write-form hidden" autocomplete="off">
             <div class="input-pair">
               <div class="input-row">
@@ -514,11 +512,14 @@
           <div id="fc-clue" class="clue-box"></div>
           <div id="fc-sentence" class="sentence-box"></div>
           <div id="fc-feedback" class="hidden" style="width:100%; max-width:760px;"></div>
+          <button id="fc-hide-write-btn" type="button" class="btn btn-warn fc-main-cta">🙈 Masquer le mot &amp; Écrire</button>
           <div class="chips-row fc-nav-row" style="width:100%; justify-content:space-between; margin-top:4px;">
-            <button id="fc-prev" type="button" class="btn btn-soft btn-sm">← Précédent</button>
-            <button id="fc-next" type="button" class="btn btn-soft btn-sm">Suivant →</button>
+            <button id="fc-prev" type="button" class="btn btn-soft btn-sm fc-nav-btn">‹ Précédent</button>
+            <button id="fc-next" type="button" class="btn btn-soft btn-sm fc-nav-btn">Suivant ›</button>
           </div>
         </div>
+
+        <div id="fc-pack-complete-pane" class="card results-hero hidden"></div>
 
         <div id="learn-sheet-pane" class="hidden">
           <div class="card" style="margin-bottom:12px;">
@@ -673,11 +674,13 @@
             <span id="res-xp" class="stat-pill coins">+0 🪙</span>
             <span id="res-combo" class="stat-pill streak">🔥 Série max : 0</span>
           </div>
+          <div id="res-threshold-box" class="res-threshold-box hidden"></div>
+          <div id="res-journey-mini" class="step-journey-mini"></div>
           <div id="res-wishlist" style="width:100%;"></div>
           <div class="chips-row" style="justify-content:center; margin-top:6px;">
             <button id="res-retry-errors" type="button" class="btn btn-warn hidden">🔁 Retravailler mes erreurs</button>
             <button id="res-next-step" type="button" class="btn btn-primary hidden">➡️ Étape suivante</button>
-            <button id="res-back-list" type="button" class="btn btn-soft">🏠 Retour à la liste</button>
+            <button id="res-back-list" type="button" class="btn btn-soft">Voir le plan de la liste</button>
           </div>
         </div>
         <div class="card">
@@ -1113,6 +1116,51 @@
       </div>
 
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
+      <div id="cloud-account-box" class="cloud-account-box">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:0.95rem; color:var(--primary-dark);">☁️ Compte &amp; Sauvegarde Cloud</strong>
+          <span id="cloud-status-pill" class="cloud-status-pill is-offline">💾 Local sécurisé</span>
+        </div>
+        <div id="cloud-info-note" class="subtle-note">
+          Double sauvegarde locale active (navigateur + coffre IndexedDB).
+        </div>
+
+        <div id="cloud-auth-wrap">
+          <div class="cloud-mode-tabs" role="tablist" aria-label="Mode compte Cloud">
+            <button id="cloud-tab-signin" type="button" class="cloud-mode-tab active" data-cloud-mode="signin">Se connecter</button>
+            <button id="cloud-tab-signup" type="button" class="cloud-mode-tab" data-cloud-mode="signup">Créer un compte</button>
+          </div>
+          <form id="cloud-auth-form" class="cloud-auth-form" autocomplete="on">
+            <div class="form-field">
+              <label for="cloud-email">E-mail (parent ou élève)</label>
+              <input id="cloud-email" type="email" inputmode="email" autocomplete="email" placeholder="exemple@email.fr">
+            </div>
+            <div class="form-field">
+              <label for="cloud-password">Mot de passe</label>
+              <input id="cloud-password" type="password" autocomplete="current-password" placeholder="6 caractères minimum">
+            </div>
+            <div class="chips-row" style="justify-content:space-between;">
+              <button id="cloud-reset-btn" type="button" class="btn btn-soft btn-sm">Mot de passe oublié</button>
+              <button id="cloud-auth-submit" type="submit" class="btn btn-primary btn-sm">☁️ Se connecter</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="cloud-user-row" class="cloud-user-row hidden">
+          <div style="min-width:0; flex:1;">
+            <strong id="cloud-user-email" style="display:block; font-size:0.9rem; word-break:break-all;"></strong>
+            <span id="cloud-last-sync" class="subtle-note">Synchronisation prête</span>
+          </div>
+          <div class="chips-row">
+            <button id="cloud-sync-now-btn" type="button" class="btn btn-primary btn-sm">🔄 Synchroniser</button>
+            <button id="cloud-signout-btn" type="button" class="btn btn-soft btn-sm">Déconnexion</button>
+          </div>
+        </div>
+
+        <div id="cloud-msg" class="subtle-note hidden"></div>
+      </div>
+
+      <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <p class="subtle-note" style="margin:0;">
         Exporte les progrès, ceintures, maison, avatar et listes personnalisées en fichier JSON (utile pour passer du PC à la tablette), ou importe une sauvegarde.
       </p>
@@ -1127,11 +1175,14 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.9</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.10</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>
         <a id="btn-download-update" class="btn btn-good btn-sm hidden" href="https://github.com/louisianef/ortho-monde/releases/latest" target="_blank" rel="noopener">⬇️ Télécharger la mise à jour (APK)</a>
+      </div>
+      <div id="settings-safety-note" class="settings-safety-note">
+        🔒 <strong>Protection des progrès :</strong> tes mots, ceintures, maison et séries sont enregistrés automatiquement en double (navigateur + coffre local IndexedDB) et conservés lors des mises à jour.
       </div>
 
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
@@ -1144,6 +1195,7 @@
 
   <script>
     const APP_VERSION = "/*__APP_VERSION__*/";
+    const FIREBASE_CONFIG = /*__FIREBASE_CONFIG__*/null;
     const WORDS_DATA = /*__WORDS_DATA__*/null;
     const ARTWORKS_DATA = /*__ARTWORKS_DATA__*/null;
     const HOMOPHONES_DATA = /*__HOMOPHONES_DATA__*/null;
@@ -1160,6 +1212,7 @@
     /*__WORLD_25D_JS__*/
     /*__HOUSE_JS__*/
     /*__BELTS_JS__*/
+    /*__CLOUD_SYNC_JS__*/
     /*__APP_JS__*/
     /*__SW_REGISTER__*/
   </script>

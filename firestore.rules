@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection path: users/{userId}/azuria
+// Document ID: state (strictly one sync document per signed-in user)
+// Full path: /users/{userId}/azuria/state
+// Ownership: Structurally scoped to {userId} == request.auth.uid
+//            (no parent /users/{userId} document is required or exposed).
+// Operations:
+//   - get: Owner only
+//   - list: Denied (prevents enumeration)
+//   - create: Owner only + strict schema/type/size validation
+//   - update: Owner only + strict schema/type/size validation (full-document PATCH/PUT)
+//   - delete: Denied (prevents accidental wipe of child progress)
+// Fields:
+//   - schemaVersion: int (required, must equal 1) - sync payload schema version
+//   - updatedAt: int (required, > 0) - client epoch milliseconds timestamp
+//   - payloadJson: string (required, length 2..450000) - serialized Azuria state JSON
+//   - appVersion: string (optional, length 0..24) - client app version string
+//   - deviceId: string (optional, length 0..64) - client device identifier
+//   - heroName: string (optional, length 0..60) - child hero display name
+//   - xp: int (optional, 0..10000000) - total hero XP summary
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the target userId path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist on the document
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate optional string field (when present, must be a string within size bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    // Validate optional integer field (when present, must be an int within numeric bounds)
+    function isValidOptionalInt(data, field, minVal, maxVal) {
+      return !(field in data) ||
+             (data[field] is int &&
+              data[field] >= minVal &&
+              data[field] <= maxVal);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    // Strictly validate the Azuria cloud sync state document schema and bounds
+    function isValidAzuriaState(data) {
+      return hasOnlyAllowedFields(data, [
+               'schemaVersion',
+               'appVersion',
+               'updatedAt',
+               'deviceId',
+               'heroName',
+               'xp',
+               'payloadJson'
+             ]) &&
+             hasRequiredFields(data, [
+               'schemaVersion',
+               'updatedAt',
+               'payloadJson'
+             ]) &&
+             data.schemaVersion is int &&
+             data.schemaVersion == 1 &&
+             data.updatedAt is int &&
+             data.updatedAt > 0 &&
+             data.payloadJson is string &&
+             data.payloadJson.size() >= 2 &&
+             data.payloadJson.size() <= 450000 &&
+             isValidOptionalInt(data, 'xp', 0, 10000000) &&
+             isValidOptionalString(data, 'heroName', 0, 60) &&
+             isValidOptionalString(data, 'appVersion', 0, 24) &&
+             isValidOptionalString(data, 'deviceId', 0, 64);
+    }
+
+    // ===============================================================
+    // Default Deny & Collection Rules
+    // ===============================================================
+
+    // Default deny all reads and writes everywhere else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Single cloud sync document per signed-in user
+    match /users/{userId}/azuria/state {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidAzuriaState(request.resource.data);
+      allow update: if isOwner(userId) && isValidAzuriaState(request.resource.data);
+      allow delete: if false;
+    }
+  }
+}

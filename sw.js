@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azuria-v14';
+const CACHE_NAME = 'azuria-v15';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -26,7 +26,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
-  if (reqUrl.origin === self.location.origin && reqUrl.pathname.includes('/audio/') && reqUrl.pathname.toLowerCase().endsWith('.mp3')) {
+  if (reqUrl.origin !== self.location.origin) return;
+  if (reqUrl.pathname.includes('/audio/') && reqUrl.pathname.toLowerCase().endsWith('.mp3')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(cache =>
         cache.match(event.request).then(cached => {

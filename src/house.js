@@ -541,50 +541,271 @@ function getListShortLabel(l) {
   return [l.code, l.country || l.title].filter(Boolean).join(" ").trim();
 }
 
-function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
+function computeListRealProgress(l, stOverride = null, tierOverride = null) {
   const st = stOverride || ((typeof state !== "undefined" && state) ? state : {});
   const words = Array.isArray(l?.words) ? l.words : [];
   const total = words.length;
   const masteredCount = words.filter((w) => st.mastered?.[w.id]).length;
   const seenCount = words.filter((w) => st.seen?.[w.id]).length;
-  const steps = st.listSteps?.[l?.id] || {};
-  const listComplete = total > 0 && masteredCount >= total;
-  const isStarted = !listComplete && (seenCount > 0 || masteredCount > 0 || Boolean(steps.learn || steps.quiz || steps.scramble || steps.dictation));
 
-  const tierMax = Number(tierOverride !== null ? tierOverride : (st.tierFilter || 1));
-  const selWords = words.filter((w) => (w.tier || 1) <= tierMax);
-  const selTotal = selWords.length || total;
-  const selSeen = selWords.length ? selWords.filter((w) => st.seen?.[w.id]).length : seenCount;
-  const learnDone = selTotal > 0 && selSeen >= selTotal;
+  const rawTier = Number(tierOverride !== null ? tierOverride : (st.tierFilter || 3));
+  const tierMax = [1, 2, 3].includes(rawTier) ? rawTier : 3;
+
+  const filteredTierWords = words.filter((w) => (w.tier || 1) <= tierMax);
+  const tierWords = filteredTierWords.length ? filteredTierWords : words;
+  const n = tierWords.length;
+
+  const packs = [];
+  if (n > 0) {
+    if (n <= 8) {
+      packs.push(tierWords.slice());
+    } else {
+      const packTotal = Math.ceil(n / 8);
+      const baseSize = Math.floor(n / packTotal);
+      const rem = n % packTotal;
+      let cursor = 0;
+      for (let i = 0; i < packTotal; i++) {
+        const size = baseSize + (i < rem ? 1 : 0);
+        packs.push(tierWords.slice(cursor, cursor + size));
+        cursor += size;
+      }
+    }
+  }
+  const packCount = packs.length;
+
+  const listId = l?.id || "";
+  const tierKey = `${listId}::${tierMax}`;
+  const tp = st.dicteePackProgress?.[tierKey];
+  const pm = (tp && tp.packs && typeof tp.packs === "object") ? tp.packs : {};
+  const pmKeys = Object.keys(pm);
+  const sv = st.grandDicteeSave?.[tierKey];
+  const legacySteps = st.listSteps?.[listId] || {};
+
+  const hasAnyRecordedListPack = Boolean(
+    listId && st.dicteePackProgress && Object.keys(st.dicteePackProgress).some((k) => {
+      if (!k.startsWith(`${listId}::`)) return false;
+      const entry = st.dicteePackProgress[k];
+      if (!entry || typeof entry !== "object") return false;
+      if (entry.finaleDone) return true;
+      const ep = entry.packs || {};
+      return Object.values(ep).some((p) => (
+        p && (p.learnDone || p.quizDone || p.scrambleDone || (Array.isArray(p.learnedWordIds) && p.learnedWordIds.length > 0))
+      ));
+    })
+  );
+
+  const writtenWordIds = new Set();
+  let packEarnedUnits = 0;
+  let activePackIndex = -1;
+  let activeStep = "finale";
+  let activePackWritten = 0;
+  let activePackLen = 0;
+  let allTierLearnDone = packCount > 0;
+
+  for (let i = 0; i < packCount; i++) {
+    const packWords = packs[i];
+    const packLen = packWords.length;
+    const pk = pm[String(i)] || {};
+    const learnDone = Boolean(pk.learnDone);
+    const quizDone = Boolean(pk.quizDone);
+    const scrambleDone = Boolean(pk.scrambleDone);
+
+    if (!learnDone) allTierLearnDone = false;
+
+    const pkLearnedIds = Array.isArray(pk.learnedWordIds) ? pk.learnedWordIds.map(String) : [];
+    const learnedSet = new Set(pkLearnedIds);
+
+    if (learnDone) {
+      packWords.forEach((w) => {
+        if (w && w.id) writtenWordIds.add(String(w.id));
+      });
+    } else {
+      pkLearnedIds.forEach((wid) => {
+        if (wid) writtenWordIds.add(wid);
+      });
+    }
+
+    const matchingCount = packWords.filter((w) => w && learnedSet.has(String(w.id))).length;
+    const writtenInPack = learnDone
+      ? packLen
+      : (matchingCount > 0 ? matchingCount : Math.min(packLen, learnedSet.size));
+
+    const learnUnit = learnDone ? 1 : (packLen > 0 ? Math.min(0.9, writtenInPack / packLen) : 0);
+    const quizUnit = quizDone ? 1 : 0;
+    const scrambleUnit = scrambleDone ? 1 : 0;
+    packEarnedUnits += learnUnit + quizUnit + scrambleUnit;
+
+    if (activePackIndex === -1 && (!learnDone || !quizDone || !scrambleDone)) {
+      activePackIndex = i;
+      activeStep = !learnDone ? "learn" : (!quizDone ? "quiz" : "scramble");
+      activePackWritten = writtenInPack;
+      activePackLen = packLen;
+    }
+  }
+
+  if (!pmKeys.length && !hasAnyRecordedListPack && packCount > 0) {
+    if (legacySteps.scramble || legacySteps.dictation) {
+      packEarnedUnits = Math.max(packEarnedUnits, packCount * 3);
+      activePackIndex = -1;
+      activeStep = "finale";
+    } else {
+      const legacyStepUnits = (legacySteps.learn ? 1 : 0) + (legacySteps.quiz ? 1 : 0);
+      const legacyMasteredUnits = (total > 0 && masteredCount > 0)
+        ? (masteredCount / total) * (packCount * 3)
+        : 0;
+      packEarnedUnits = Math.max(
+        packEarnedUnits,
+        Math.min(packCount * 3, Math.max(legacyStepUnits, legacyMasteredUnits))
+      );
+    }
+  } else if (!pmKeys.length && hasAnyRecordedListPack && packCount > 0 && masteredCount > 0 && total > 0) {
+    const masteredUnits = (masteredCount / total) * (packCount * 3);
+    packEarnedUnits = Math.max(packEarnedUnits, Math.min(packCount * 3, masteredUnits));
+  }
+
+  const finaleDone = Boolean(tp?.finaleDone) || (!hasAnyRecordedListPack && !pmKeys.length && Boolean(legacySteps.dictation));
+  const hasSavedFinale = Boolean(sv && Array.isArray(sv.wordIds) && sv.wordIds.length > 0 && Number(sv.index || 0) < sv.wordIds.length);
+  const finaleUnit = finaleDone
+    ? 2
+    : (sv && Array.isArray(sv.wordIds) && n > 0
+      ? Math.min(1.6, (Math.max(0, Number(sv.index || 0)) / n) * 1.6)
+      : 0);
+
+  const earnedUnits = packEarnedUnits + (n > 0 ? finaleUnit : 0);
+  const totalUnits = packCount * 3 + (n > 0 ? 2 : 0);
+
+  const listComplete = (total > 0 && masteredCount >= total) || (tierMax === 3 && finaleDone);
+  const writtenCount = Math.max(writtenWordIds.size, masteredCount);
+
+  const hasAnySignal = Boolean(
+    writtenCount > 0
+    || seenCount > 0
+    || masteredCount > 0
+    || Boolean(sv)
+    || pmKeys.length > 0
+    || Boolean(tp?.finaleDone)
+    || Boolean(legacySteps.learn || legacySteps.quiz || legacySteps.scramble || legacySteps.dictation)
+  );
+
+  let realPct = 0;
+  if (total === 0) {
+    realPct = 0;
+  } else if (listComplete) {
+    realPct = 100;
+  } else {
+    const rawPct = totalUnits > 0 ? Math.round((earnedUnits / totalUnits) * 100) : 0;
+    realPct = hasAnySignal ? Math.max(1, Math.min(99, rawPct)) : 0;
+  }
+
+  const isStarted = !listComplete && realPct > 0;
 
   let nextStep;
   if (listComplete) {
+    activePackIndex = -1;
+    activeStep = "done";
     nextStep = { mode: null, label: "Terminée 🎉", messageSuffix: "est 100 % maîtrisée !" };
-  } else if (!learnDone && !steps.learn) {
-    nextStep = selSeen > 0
-      ? { mode: "learn", label: `Découvrir (${selSeen}/${selTotal} vus)`, messageSuffix: "termine l'étape Découvrir !" }
-      : { mode: "learn", label: "Découvrir les mots", messageSuffix: "commence par Découvrir !" };
-  } else if (!steps.quiz) {
-    nextStep = { mode: "quiz", label: "Quiz des pièges", messageSuffix: "passe à l'étape Quiz !" };
-  } else if (!steps.scramble) {
-    nextStep = { mode: "scramble", label: "Lettres en vrac", messageSuffix: "passe à l'étape Lettres en vrac !" };
-  } else if (!steps.dictation) {
-    nextStep = { mode: "dictation", label: "Dictée intégrale", messageSuffix: "passe à l'étape Dictée !" };
+  } else if (activePackIndex >= 0) {
+    const pNum = activePackIndex + 1;
+    const pTotal = packCount;
+    if (activeStep === "learn") {
+      const label = activePackWritten > 0
+        ? `Paquet ${pNum}/${pTotal} · Découvrir (${activePackWritten}/${activePackLen})`
+        : `Paquet ${pNum}/${pTotal} · Découvrir`;
+      const messageSuffix = activePackWritten > 0
+        ? `termine Découvrir du Paquet ${pNum}/${pTotal} !`
+        : (pTotal > 1 ? `commence par le Paquet ${pNum}/${pTotal} !` : "commence par Découvrir !");
+      nextStep = { mode: "learn", label, messageSuffix };
+    } else if (activeStep === "quiz") {
+      nextStep = {
+        mode: "quiz",
+        label: `Paquet ${pNum}/${pTotal} · Quiz`,
+        messageSuffix: pTotal > 1 ? `passe au Quiz du Paquet ${pNum}/${pTotal} !` : "passe à l'étape Quiz !"
+      };
+    } else {
+      nextStep = {
+        mode: "scramble",
+        label: `Paquet ${pNum}/${pTotal} · Lettres en vrac`,
+        messageSuffix: pTotal > 1 ? `passe aux Lettres en vrac (Paquet ${pNum}/${pTotal}) !` : "passe à l'étape Lettres en vrac !"
+      };
+    }
+  } else if (total === 0) {
+    activeStep = "learn";
+    nextStep = { mode: "learn", label: "Découvrir les mots", messageSuffix: "commence par Découvrir !" };
+  } else if (!finaleDone) {
+    activeStep = "finale";
+    if (hasSavedFinale) {
+      const doneF = Math.max(0, Number(sv.index || 0));
+      nextStep = {
+        mode: "dictation",
+        label: `Grande Dictée (${doneF}/${sv.wordIds.length})`,
+        messageSuffix: "reprends ta Grande Dictée finale !"
+      };
+    } else {
+      nextStep = {
+        mode: "dictation",
+        label: "Grande Dictée finale",
+        messageSuffix: "passe à la Grande Dictée finale !"
+      };
+    }
   } else {
-    nextStep = { mode: "dictation", label: `Niveaux 2 & 3 (${masteredCount}/${total})`, messageSuffix: `encore ${total - masteredCount} mot(s) à maîtriser !` };
+    activeStep = "finale";
+    nextStep = {
+      mode: "dictation",
+      label: `Niveaux supérieurs (${masteredCount}/${total})`,
+      messageSuffix: `encore ${total - masteredCount} mot(s) à maîtriser !`
+    };
   }
 
   return {
     total,
+    tierTotal: n,
     masteredCount,
+    writtenCount,
     seenCount,
-    selTotal,
-    selSeen,
-    learnDone,
-    steps,
+    realPct,
+    packCount,
+    activePackIndex,
+    activeStep,
+    allTierLearnDone,
+    steps: legacySteps,
     listComplete,
     isStarted,
     nextStep
+  };
+}
+
+function getListNextStepMeta(l, stOverride = null, tierOverride = null) {
+  const st = stOverride || ((typeof state !== "undefined" && state) ? state : {});
+  const prog = computeListRealProgress(l, st, tierOverride);
+  const words = Array.isArray(l?.words) ? l.words : [];
+  const rawTier = Number(tierOverride !== null ? tierOverride : (st.tierFilter || 3));
+  const tierMax = [1, 2, 3].includes(rawTier) ? rawTier : 3;
+  const selWords = words.filter((w) => (w.tier || 1) <= tierMax);
+  const selTotal = selWords.length || prog.total;
+  const selSeen = selWords.length ? selWords.filter((w) => st.seen?.[w.id]).length : prog.seenCount;
+  const tierPm = st.dicteePackProgress?.[`${l?.id || ""}::${tierMax}`]?.packs;
+  const hasPm = Boolean(tierPm && typeof tierPm === "object" && Object.keys(tierPm).length > 0);
+  const learnDone = hasPm
+    ? (prog.allTierLearnDone || Boolean(prog.steps?.learn))
+    : (Boolean(prog.steps?.learn) || (selTotal > 0 && selSeen >= selTotal));
+
+  return {
+    total: prog.total,
+    tierTotal: prog.tierTotal,
+    masteredCount: prog.masteredCount,
+    writtenCount: prog.writtenCount,
+    seenCount: prog.seenCount,
+    realPct: prog.realPct,
+    packCount: prog.packCount,
+    activePackIndex: prog.activePackIndex,
+    activeStep: prog.activeStep,
+    selTotal,
+    selSeen,
+    learnDone,
+    steps: prog.steps,
+    listComplete: prog.listComplete,
+    isStarted: prog.isStarted,
+    nextStep: prog.nextStep
   };
 }
 
@@ -750,7 +971,7 @@ function getNextPedagogicalAction() {
       landmarkId: "dictees",
       kind: "dictee",
       title: firstList ? `${firstList.title} (${firstShort})` : "Dictée O1 Chine",
-      message: `Commence ton 1er voyage : Dictée ${firstShort} (Niveau 1) !`,
+      message: `Commence ton 1er voyage : Dictée ${firstShort} !`,
       ctaLabel: `▶ Commencer ${firstShort}`,
       listId: firstList ? firstList.id : "grande-muraille",
       beltId: null,
@@ -1079,15 +1300,18 @@ function renderParcoursModal() {
     const meta = getListNextStepMeta(l, state);
     const shortLbl = getListShortLabel(l);
     if (!meta.listComplete && meta.isStarted) {
-      const pct = meta.total > 0
-        ? (meta.masteredCount > 0 ? Math.round((meta.masteredCount / meta.total) * 100) : Math.max(8, Math.round((meta.seenCount / meta.total) * 28)))
-        : 10;
+      const pct = typeof meta.realPct === "number"
+        ? meta.realPct
+        : (meta.total > 0
+          ? (meta.masteredCount > 0 ? Math.round((meta.masteredCount / meta.total) * 100) : Math.max(1, Math.round((meta.seenCount / meta.total) * 28)))
+          : 1);
+      const progCount = Math.max(meta.writtenCount || 0, meta.masteredCount || 0);
       inProgressItems.push({
         title: `${l.emoji || "📖"} ${shortLbl ? shortLbl + " — " : ""}${l.title}`,
-        sub: `${meta.masteredCount} / ${meta.total} mots maîtrisés • Prochaine étape : ${meta.nextStep.label}`,
+        sub: `${pct} % (${progCount}/${meta.total} mots) • Prochaine étape : ${meta.nextStep.label}`,
         pct,
         pillCls: "is-progress",
-        pillTxt: "⏳ En cours",
+        pillTxt: "🔥 En cours",
         cta: "▶ Continuer",
         onClick: () => {
           if (typeof closeModal === "function") closeModal("modal-quests");
@@ -1098,7 +1322,7 @@ function renderParcoursModal() {
       todoDicteesAdded++;
       todoItems.push({
         title: `${l.emoji || "📖"} ${shortLbl ? shortLbl + " — " : ""}${l.title}`,
-        sub: `Voyage de ${meta.total} mots • Commence au Niveau 1 (mots en gras).`,
+        sub: `Voyage de ${meta.total} mots • Prochaine étape : ${meta.nextStep.label}.`,
         pct: 0,
         pillCls: "is-new",
         pillTxt: "🆕 Pas commencée",
