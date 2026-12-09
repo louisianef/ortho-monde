@@ -1,8 +1,8 @@
 {
-  "enabled": false,
-  "apiKey": "",
-  "authDomain": "",
-  "projectId": "",
-  "appId": "",
+  "enabled": true,
+  "apiKey": "AIzaSyDIq6r01H4n7nXJ0LNLXdiAaYJbGgME3Nk",
+  "authDomain": "azuria-famille.firebaseapp.com",
+  "projectId": "azuria-famille",
+  "appId": "1:405114590357:web:8ebd36f99d863eea50b79c",
   "databaseId": "(default)"
 }
