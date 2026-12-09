@@ -6405,12 +6405,21 @@ function initApp() {
     };
     reader.readAsText(file, "utf-8");
   });
-  document.getElementById("btn-reset-progress").addEventListener("click", () => {
-    if (!confirm("Effacer tous les progrès, ceintures et objets ?")) return;
-    if (!confirm("Es-tu bien sûr(e) ? Cette action est définitive.")) return;
+  document.getElementById("btn-reset-progress").addEventListener("click", async () => {
+    const cloudSigned = Boolean(typeof CloudSync !== "undefined" && CloudSync.isSignedIn());
+    const firstMsg = cloudSigned
+      ? "Effacer les progrès sur cet appareil ? (Ton compte Cloud sera déconnecté avant pour protéger la sauvegarde en ligne.)"
+      : "Effacer tous les progrès, ceintures et objets sur cet appareil ?";
+    if (!confirm(firstMsg)) return;
+    if (!confirm("Es-tu bien sûr(e) ? Cette action efface la partie locale de façon définitive.")) return;
+    const typed = prompt("Sécurité parent : pour confirmer l'effacement définitif, tape le mot EFFACER :");
+    if (String(typed || "").trim().toUpperCase() !== "EFFACER") return;
+    if (cloudSigned) {
+      await CloudSync.signOut();
+    }
     const keptCustom = state.customLists;
     state = defaultState(); state.customLists = keptCustom;
-    saveState(); renderQuestMap(); populateVoiceSelector(); closeModal("modal-settings");
+    saveState(); renderQuestMap(); populateVoiceSelector(); syncCloudAccountUI(); closeModal("modal-settings");
     if (typeof World25D !== "undefined") {
       if (typeof World25D.setSceneMode === "function") World25D.setSceneMode("world");
       if (typeof World25D.refreshAvatarAndPet === "function") World25D.refreshAvatarAndPet();

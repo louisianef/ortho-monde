@@ -870,7 +870,7 @@ const CloudSync = (() => {
     const token = await _ensureFreshToken(false);
     if (!token || !cfg || !_session) return false;
     const url = _getFirestoreDocUrl(cfg, _session.uid);
-    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.11") : "1.0.11").slice(0, 24);
+    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.12") : "1.0.12").slice(0, 24);
     const ts = Math.max(1, Math.floor(Number(stateObj.updatedAt || Date.now()) || Date.now()));
     const heroName = String(stateObj.heroName || "").slice(0, 60);
     const xpVal = Math.max(0, Math.min(10000000, Math.floor(Number(stateObj.xp || 0) || 0)));

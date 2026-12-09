@@ -979,6 +979,7 @@ def validate_js_and_css_modules() -> None:
             f"src/cloud_sync.js must define top-level '{cloud_tok}'"
         )
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
+    assert '"EFFACER"' in app_src, "btn-reset-progress must enforce typing 'EFFACER' before local reset"
     for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
         assert slow_tok not in app_src, f"Removed slow button '{slow_tok}' still referenced in src/app.js"
     for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known"):
@@ -1119,8 +1120,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v16" in sw_txt, "sw.js cache version must be bumped to azuria-v16"
-    for stale in ("azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v17" in sw_txt, "sw.js cache version must be bumped to azuria-v17"
+    for stale in ("azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "reqUrl.origin !== self.location.origin" in sw_txt, "sw.js must bypass cross-origin requests"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
@@ -1158,7 +1159,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v16 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v17 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:
