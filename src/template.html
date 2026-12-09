@@ -457,69 +457,11 @@
           </details>
         </div>
 
+        <div id="hub-review-banner" class="hub-review-banner hidden"></div>
+
         <div id="hub-next-step-banner" class="next-action-banner"></div>
 
-        <div class="activities-grid">
-          <div class="activity-card" data-mode="learn">
-            <div class="activity-top">
-              <div class="activity-icon" style="background:#EEF2FF;">👀</div>
-              <div>
-                <div class="step-tag">Étape 1</div>
-                <h3>Découvrir &amp; Mémoriser</h3>
-                <p>Observe les pièges surlignés, écoute le mot, découvre l'astuce et joue à « Photo mentale ».</p>
-              </div>
-            </div>
-            <div class="chips-row" style="justify-content:space-between;">
-              <span id="step-status-learn" class="state-pill is-new">🆕 À découvrir</span>
-              <span class="btn btn-soft btn-sm js-step-cta">Ouvrir →</span>
-            </div>
-          </div>
-
-          <div class="activity-card" data-mode="quiz">
-            <div class="activity-top">
-              <div class="activity-icon" style="background:#FEF3C7;">🎯</div>
-              <div>
-                <div class="step-tag">Étape 2</div>
-                <h3>Quiz des pièges</h3>
-                <p>Trouve la bonne orthographe parmi les pièges et complète les lettres manquantes (objectif ≥ 70 %).</p>
-              </div>
-            </div>
-            <div class="chips-row" style="justify-content:space-between;">
-              <span id="step-status-quiz" class="state-pill is-new">🆕 À faire</span>
-              <span class="btn btn-soft btn-sm js-step-cta">Jouer →</span>
-            </div>
-          </div>
-
-          <div class="activity-card" data-mode="scramble">
-            <div class="activity-top">
-              <div class="activity-icon" style="background:#DCFCE7;">🧩</div>
-              <div>
-                <div class="step-tag">Étape 3</div>
-                <h3>Lettres en vrac</h3>
-                <p>Reconstruis chaque mot lettre par lettre en touchant les tuiles ou au clavier (objectif ≥ 70 %).</p>
-              </div>
-            </div>
-            <div class="chips-row" style="justify-content:space-between;">
-              <span id="step-status-scramble" class="state-pill is-new">🆕 À faire</span>
-              <span class="btn btn-soft btn-sm js-step-cta">Construire →</span>
-            </div>
-          </div>
-
-          <div class="activity-card" data-mode="dictation">
-            <div class="activity-top">
-              <div class="activity-icon" style="background:#FCE7F3;">✍️</div>
-              <div>
-                <div class="step-tag">Étape 4</div>
-                <h3>Dictée intégrale</h3>
-                <p>Écoute et écris le mot complet sans aide. Chaque réussite sans indice valide le mot 🌟 (objectif ≥ 80 %).</p>
-              </div>
-            </div>
-            <div class="chips-row" style="justify-content:space-between;">
-              <span id="step-status-dictation" class="state-pill is-new">🆕 À faire</span>
-              <span class="btn btn-soft btn-sm js-step-cta">Démarrer →</span>
-            </div>
-          </div>
-        </div>
+        <div id="hub-dictee-trail" class="dictee-trail-wrap"></div>
       </div>
     </section>
 
@@ -533,26 +475,47 @@
 
         <div id="learn-flashcards-pane" class="card flashcard">
           <div class="exercise-head" style="width:100%;">
-            <span id="fc-counter" class="q-counter">Mot 1 / 10</span>
+            <div class="chips-row">
+              <span id="fc-pack-pill" class="tier-pill">Paquet 1/1 · Mot 1/8</span>
+              <span id="fc-counter" class="q-counter">Mot 1 / 8</span>
+            </div>
             <div id="fc-badges" class="meta-badges"></div>
           </div>
           <div id="fc-word-box" class="word-showcase"></div>
-          <div class="chips-row" style="justify-content:center;">
+          <div class="chips-row fc-audio-row" style="justify-content:center;">
             <button id="fc-speak" type="button" class="btn btn-primary btn-sm">🔊 Écouter</button>
             <button id="fc-speak-tip" type="button" class="btn btn-soft btn-sm">💡 Écouter l'astuce</button>
             <button id="fc-voice-toggle" type="button" class="btn btn-soft btn-sm">🔊 Voix auto</button>
-            <button id="fc-photo-btn" type="button" class="btn btn-warn btn-sm">🙈 Photo mentale</button>
           </div>
+          <button id="fc-hide-write-btn" type="button" class="btn btn-warn">🙈 Masquer le mot &amp; Écrire</button>
+          <form id="fc-write-form" class="fc-write-form hidden" autocomplete="off">
+            <div class="input-pair">
+              <div class="input-row">
+                <span id="fc-write-det" class="det-pill hidden"></span>
+                <input id="fc-write-input" class="dict-input" type="text"
+                       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
+                       placeholder="Écris le mot de mémoire...">
+              </div>
+            </div>
+            <div id="fc-write-fem-wrap" class="input-pair hidden">
+              <label class="filter-label" for="fc-write-fem">Au féminin</label>
+              <div class="input-row">
+                <input id="fc-write-fem" class="dict-input" type="text"
+                       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"
+                       placeholder="Forme au féminin...">
+              </div>
+            </div>
+            <div class="fc-write-actions">
+              <button id="fc-peek-btn" type="button" class="btn btn-soft btn-sm">👀 Revoir le mot</button>
+              <button id="fc-write-submit" type="submit" class="btn btn-good">✓ Vérifier</button>
+            </div>
+          </form>
           <div id="fc-tip" class="tip-box"></div>
           <div id="fc-clue" class="clue-box"></div>
           <div id="fc-sentence" class="sentence-box"></div>
           <div id="fc-feedback" class="hidden" style="width:100%; max-width:760px;"></div>
-          <div class="chips-row" style="width:100%; justify-content:space-between; margin-top:4px;">
+          <div class="chips-row fc-nav-row" style="width:100%; justify-content:space-between; margin-top:4px;">
             <button id="fc-prev" type="button" class="btn btn-soft btn-sm">← Précédent</button>
-            <div class="chips-row">
-              <button id="fc-mark-review" type="button" class="btn btn-warn btn-sm">🔁 À revoir</button>
-              <button id="fc-mark-known" type="button" class="btn btn-good btn-sm">✅ Je connais</button>
-            </div>
             <button id="fc-next" type="button" class="btn btn-soft btn-sm">Suivant →</button>
           </div>
         </div>
@@ -1164,7 +1127,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.8</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.9</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>

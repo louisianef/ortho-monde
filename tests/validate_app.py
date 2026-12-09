@@ -116,6 +116,15 @@ REQUIRED_KEY_DOM_IDS = {
     "azerty-sys-toggle",
     "azerty-kbd-submit",
     "azerty-restore-btn",
+    "hub-review-banner",
+    "hub-dictee-trail",
+    "fc-pack-pill",
+    "fc-hide-write-btn",
+    "fc-write-form",
+    "fc-write-input",
+    "fc-write-fem",
+    "fc-peek-btn",
+    "fc-write-submit",
 }
 REQUIRED_LESSON_IDS = {
     "screen-lessons", "lessons-next-banner", "lessons-progress-text", "lessons-progress-fill",
@@ -916,6 +925,8 @@ def validate_js_and_css_modules() -> None:
         assert tok not in tpl_src, f"Legacy 3D token '{tok}' found in src/template.html"
     for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
         assert slow_tok not in tpl_src, f"Removed slow button '{slow_tok}' still present in src/template.html"
+    for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known"):
+        assert removed_fc not in tpl_src, f"Removed v1.0.8 learn button '{removed_fc}' still present in src/template.html"
     assert "btn-toggle-speed" in tpl_src, "Missing #btn-toggle-speed in src/template.html"
     assert "azerty-kbd" in tpl_src, "Missing #azerty-kbd in src/template.html"
 
@@ -946,6 +957,21 @@ def validate_js_and_css_modules() -> None:
     assert 'STORAGE_KEY = "orthomonde_state_v1"' in app_src, "STORAGE_KEY must remain 'orthomonde_state_v1' to preserve existing saves"
     for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
         assert slow_tok not in app_src, f"Removed slow button '{slow_tok}' still referenced in src/app.js"
+    for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known"):
+        assert removed_fc not in app_src, f"Removed v1.0.8 learn button '{removed_fc}' still referenced in src/app.js"
+    for v109_tok in (
+        "splitWordsIntoPacks",
+        "ensureDicteeTierProgress",
+        "wordMistakes",
+        "dicteePackProgress",
+        "grandDicteeSave",
+        "startReviewMistakesMode",
+        "enterLearnObservePhase",
+        "enterLearnWritePhase",
+        "recordWordMistake",
+        "clearWordMistake",
+    ):
+        assert v109_tok in app_src, f"Missing v1.0.9 Formule A token '{v109_tok}' in src/app.js"
     assert "btn-toggle-speed" in app_src, "Missing btn-toggle-speed handler in src/app.js"
     assert "configureSpellingInput" in app_src and '"inputmode", isAzertyModeActive() ? "none"' in app_src, (
         "Missing integrated AZERTY inputmode='none' handling in src/app.js"
@@ -999,6 +1025,8 @@ def validate_html_outputs(word_list_ids: set[str]) -> None:
             assert f'id="{kid}"' in html, f"Missing key id '{kid}' in {rel}"
         for slow_tok in ("fc-speak-slow", "sc-speak-slow", "dc-speak-slow"):
             assert slow_tok not in html, f"Removed slow button '{slow_tok}' still present in {rel}"
+        for removed_fc in ("fc-photo-btn", "fc-mark-review", "fc-mark-known"):
+            assert removed_fc not in html, f"Removed v1.0.8 learn button '{removed_fc}' still present in {rel}"
         assert 'id="btn-toggle-speed"' in html, f"Missing #btn-toggle-speed in {rel}"
         assert 'autocomplete="off"' in html and 'spellcheck="false"' in html
 
@@ -1067,8 +1095,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v13" in sw_txt, "sw.js cache version must be bumped to azuria-v13"
-    for stale in ("azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v14" in sw_txt, "sw.js cache version must be bumped to azuria-v14"
+    for stale in ("azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
 
@@ -1086,7 +1114,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v13 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v14 + audio/), Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:

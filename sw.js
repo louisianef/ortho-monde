@@ -1,4 +1,4 @@
-const CACHE_NAME = 'azuria-v13';
+const CACHE_NAME = 'azuria-v14';
 const PRECACHE_URLS = [
   './',
   './index.html',
