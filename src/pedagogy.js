@@ -960,6 +960,32 @@ function speakLessonObj(lesObj, forceSlow = false, opts = {}) {
   return speakTipText(fallbackText, forceSlow, opts);
 }
 
+function speakVocabItem(item, includeDef = true, forceSlow = false, opts = {}) {
+  if (!item) return false;
+  const term = String(item.term || item.word || "").trim();
+  if (!term) return false;
+  if (!includeDef) {
+    return speakText(term, forceSlow, opts);
+  }
+  const parts = [/[.!?]$/.test(term) ? term : `${term}.`];
+  const defn = String(item.definition || "").trim();
+  if (defn) parts.push(/[.!?]$/.test(defn) ? defn : `${defn}.`);
+  const syns = Array.isArray(item.synonyms) ? item.synonyms.map((s) => String(s || "").trim()).filter(Boolean) : [];
+  const ants = Array.isArray(item.antonyms) ? item.antonyms.map((a) => String(a || "").trim()).filter(Boolean) : [];
+  if (syns.length) parts.push(`${syns.length > 1 ? "Synonymes" : "Synonyme"} : ${syns.join(", ")}.`);
+  if (ants.length) parts.push(`${ants.length > 1 ? "Contraires" : "Contraire"} : ${ants.join(", ")}.`);
+  const fallbackText = parts.join(" ").trim();
+  const manifest = (typeof AUDIO_MANIFEST !== "undefined" && AUDIO_MANIFEST) ? AUDIO_MANIFEST : null;
+  if (item.id && manifest && manifest.vocab && manifest.vocab[item.id]) {
+    const fbOpts = Object.assign({}, opts, { fromSequence: true });
+    return playAudioKey("vocab", item.id, Object.assign({}, opts, {
+      forceSlow,
+      fallbackFn: () => speakText(fallbackText, forceSlow, fbOpts)
+    }));
+  }
+  return speakText(fallbackText, forceSlow, opts);
+}
+
 function speakLearnCardSequence(wObj) {
   if (!wObj) return false;
   if (typeof state === "undefined" || !state || state.voiceEnabled === false || state.autoReadTip === false) {

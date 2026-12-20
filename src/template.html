@@ -832,6 +832,103 @@
       </div>
     </section>
 
+    <!-- OVERLAY SCREEN: VOCABULAIRE & IMAGIER -->
+    <section id="screen-vocab" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div id="vocab-home-pane" style="display:flex; flex-direction:column; gap:13px;">
+          <div class="overlay-window-head">
+            <h2>📘 Vocabulaire &amp; Imagier</h2>
+            <button id="vocab-btn-new-theme" type="button" class="btn btn-primary btn-sm">➕ Créer une fiche</button>
+          </div>
+
+          <div class="card hero-banner">
+            <div class="hero-top">
+              <div>
+                <h3 class="hero-title" style="margin:0;">Mes fiches illustrées &amp; lexiques</h3>
+                <p class="hero-sub">Observe l'imagier, écoute chaque définition et valide le défi du thème !</p>
+              </div>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span>Progression globale</span>
+                <span id="vocab-global-progress-text">0 / 0 mots maîtrisés</span>
+              </div>
+              <div class="progress-bar">
+                <div id="vocab-global-progress-fill" class="progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div id="vocab-review-banner" class="vocab-review-banner review-banner hidden"></div>
+          </div>
+
+          <div id="vocab-themes-grid" class="vocab-themes-grid"></div>
+        </div>
+
+        <div id="vocab-theme-pane" class="hidden" style="display:flex; flex-direction:column; gap:13px;">
+          <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="chips-row" style="justify-content:space-between;">
+              <button id="vocab-theme-back" type="button" class="btn btn-soft btn-sm">← Tous les thèmes</button>
+            </div>
+            <div>
+              <h2 id="vocab-theme-title" style="margin:0; font-size:1.3rem; font-weight:900;">Thème</h2>
+              <div id="vocab-theme-sub" class="subtle-note"></div>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-meta">
+                <span>Maîtrise du thème</span>
+                <span id="vocab-theme-progress-text">0 / 0 mots maîtrisés</span>
+              </div>
+              <div class="progress-bar">
+                <div id="vocab-theme-progress-fill" class="progress-fill" style="width:0%"></div>
+              </div>
+            </div>
+            <div id="vocab-filter-chips" class="vocab-filter-chips chips-row"></div>
+          </div>
+
+          <div id="vocab-activities-grid" class="vocab-activities-grid"></div>
+
+          <h3 class="vocab-section-title">🖼️ Imagier illustré</h3>
+          <div id="vocab-gallery-imagier" class="vocab-imagier-grid"></div>
+
+          <h3 class="vocab-section-title">📖 Lexique &amp; définitions</h3>
+          <div id="vocab-gallery-lexique" class="vocab-lexique-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OVERLAY SCREEN: VOCABULAIRE PLAY -->
+    <section id="screen-vocab-play" class="screen overlay-screen">
+      <div class="overlay-window">
+        <div class="card" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="vp-play-head exercise-head">
+            <span id="vp-counter" class="q-counter">1 / 10</span>
+            <span id="vp-combo" class="stat-pill streak" style="min-height:34px; font-size:0.82rem;">🔥 0</span>
+          </div>
+          <div class="progress-bar">
+            <div id="vp-progress" class="progress-fill" style="width:0%"></div>
+          </div>
+          <div id="vp-catchup-banner" class="catchup-banner hidden"></div>
+          <div id="vp-flashcards-pane" class="hidden"></div>
+          <div id="vp-quiz-pane" class="hidden"></div>
+          <div id="vp-match-pane" class="hidden"></div>
+          <div id="vp-results-pane" class="results-hero hidden">
+            <div id="vp-res-stars" class="stars-big">⭐⭐⭐</div>
+            <h2 id="vp-res-title" style="margin:0; font-size:1.45rem; font-weight:900;">Bravo !</h2>
+            <p id="vp-res-summary" style="margin:0; color:var(--ink-muted); font-weight:750;"></p>
+            <div id="vp-catchup-badge" class="res-catchup-badge hidden"></div>
+            <div class="chips-row" style="justify-content:center;">
+              <span id="vp-res-xp" class="stat-pill coins">+0 🪙</span>
+            </div>
+            <div class="vp-res-actions chips-row" style="justify-content:center; margin-top:6px;">
+              <button id="vp-res-retry-errors" type="button" class="btn btn-warn hidden">🔁 Revoir mes erreurs</button>
+              <button id="vp-res-replay" type="button" class="btn btn-soft">🔁 Rejouer</button>
+              <button id="vp-res-back-theme" type="button" class="btn btn-primary">← Retour au thème</button>
+            </div>
+            <div id="vp-res-recap" class="recap-list" style="width:100%;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- OVERLAY SCREEN: DÉFIS, COACH, QUÊTES & WISHLIST -->
     <section id="screen-defis" class="screen overlay-screen">
       <div class="overlay-window">
@@ -877,6 +974,10 @@
       <button type="button" class="mbn-item" data-mbn="lessons">
         <span class="mbn-ico" aria-hidden="true">📖</span>
         <span class="mbn-lbl">Leçons</span>
+      </button>
+      <button type="button" class="mbn-item" data-mbn="vocab">
+        <span class="mbn-ico" aria-hidden="true">📘</span>
+        <span class="mbn-lbl">Vocab.</span>
       </button>
       <button type="button" class="mbn-item" data-mbn="house">
         <span class="mbn-ico" aria-hidden="true">🏡</span>
@@ -1112,6 +1213,40 @@
     </div>
   </div>
 
+  <!-- MODAL: CUSTOM VOCAB THEME CREATOR -->
+  <div id="modal-vocab-custom" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>➕ Créer une fiche de vocabulaire</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-vocab-custom">✕</button>
+      </div>
+      <p class="vocab-custom-help subtle-note" style="margin:0;">
+        Une ligne par mot au format <code>mot : définition</code> ou <code>mot : définition | syn: a, b | ant: c</code>.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="chips-row" style="flex-wrap:nowrap;">
+          <div class="form-field" style="flex:1; min-width:0;">
+            <label for="vc-theme-title">Titre du thème *</label>
+            <input id="vc-theme-title" type="text" maxlength="48" placeholder="Ex : La forêt">
+          </div>
+          <div class="form-field" style="width:76px; flex-shrink:0;">
+            <label for="vc-theme-emoji">Icône</label>
+            <input id="vc-theme-emoji" type="text" maxlength="8" placeholder="🌲" value="📝">
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="vc-items-text">Mots et définitions (un par ligne) *</label>
+          <textarea id="vc-items-text" class="vocab-custom-textarea" placeholder="une clairière : endroit sans arbres au milieu de la forêt&#10;la lisière : le bord d'une forêt | syn: le bord, l'orée&#10;vaste : très grand | ant: petit, étroit"></textarea>
+        </div>
+        <div id="vc-msg" class="subtle-note hidden" style="color:#B91C1C; font-weight:750;"></div>
+        <div class="chips-row" style="justify-content:flex-end;">
+          <button id="vc-cancel-btn" type="button" class="btn btn-soft btn-sm">Annuler</button>
+          <button id="vc-save-btn" type="button" class="btn btn-primary btn-sm">✨ Créer la fiche</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: SETTINGS, AUDIO & BACKUP -->
   <div id="modal-settings" class="modal-backdrop">
     <div class="modal-card">
@@ -1246,7 +1381,7 @@
       <hr style="border:none; border-top:2px solid var(--border); width:100%;">
       <div id="settings-update-box" class="settings-update-box">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.17</strong>
+          <strong id="settings-version-label" style="font-size:0.9rem; color:var(--primary-dark);">📱 Version installée : v1.0.18</strong>
           <button id="btn-check-update" type="button" class="btn btn-soft btn-sm">🔄 Vérifier les mises à jour</button>
         </div>
         <div id="settings-update-status" class="subtle-note">Mises à jour APK avec signature permanente (conserve 100 % des progrès).</div>
@@ -1276,6 +1411,8 @@
     const SHOP_DATA = /*__SHOP_DATA__*/null;
     const HOUSE_DATA = /*__HOUSE_DATA__*/null;
     const AUDIO_MANIFEST = /*__AUDIO_MANIFEST__*/null;
+    const VOCAB_DATA = /*__VOCAB_DATA__*/null;
+    const VOCAB_ARTWORKS_DATA = /*__VOCAB_ARTWORKS_DATA__*/null;
     const INITIAL_DATA = WORDS_DATA;
 
     /*__PEDAGOGY_JS__*/
@@ -1284,6 +1421,7 @@
     /*__HOUSE_JS__*/
     /*__BELTS_JS__*/
     /*__CLOUD_SYNC_JS__*/
+    /*__VOCAB_JS__*/
     /*__APP_JS__*/
     /*__SW_REGISTER__*/
   </script>

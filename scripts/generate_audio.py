@@ -45,6 +45,10 @@ GEMINI_STYLES = {
         "Institutrice française passionnée, douce et expressive qui lit une leçon de grammaire "
         "ou d'orthographe avec des pauses naturelles, un rythme fluide et une voix rassurante."
     ),
+    "vocab": (
+        "Institutrice française chaleureuse, claire et expressive qui présente un mot de vocabulaire "
+        "et sa définition à un élève de CE2 ou CM1, avec une pause naturelle entre le mot et la définition."
+    ),
     "fx": (
         "Institutrice française joyeuse, souriante et enthousiaste qui félicite chaleureusement un enfant."
     ),
@@ -815,7 +819,7 @@ async def synth_one_edge(sem: asyncio.Semaphore, text: str, out_path: Path, forc
 
 def build_all_jobs() -> tuple[dict, list[tuple[str, str, Path]]]:
     words_data = json.loads((DATA_DIR / "words.json").read_text(encoding="utf-8"))
-    manifest = {"voice": EDGE_VOICE, "words": {}, "tips": {}, "rules": {}, "lessons": {}, "fx": {}}
+    manifest = {"voice": EDGE_VOICE, "words": {}, "tips": {}, "rules": {}, "lessons": {}, "vocab": {}, "fx": {}}
     jobs: list[tuple[str, str, Path]] = []
 
     for lst in words_data["lists"]:
@@ -864,6 +868,33 @@ def build_all_jobs() -> tuple[dict, list[tuple[str, str, Path]]]:
             if les.get("tip"):
                 l_parts.append(f"Astuce : {les['tip']}")
             jobs.append(("lesson", prepare_french_for_tts(" ".join(p for p in l_parts if p)), ROOT / l_rel))
+
+    vocab_path = DATA_DIR / "vocab.json"
+    if vocab_path.is_file():
+        vocab_data = json.loads(vocab_path.read_text(encoding="utf-8"))
+        for theme in vocab_data.get("themes", []):
+            for it in theme.get("items", []):
+                vid = it["id"]
+                slug = safe_slug(vid)
+                v_rel = f"audio/v/{slug}.mp3"
+                manifest["vocab"][vid] = v_rel
+                term = str(it.get("term") or it.get("word") or "").strip()
+                defn = str(it.get("definition") or "").strip()
+                parts = []
+                if term:
+                    parts.append(term if term.endswith((".", "!", "?")) else f"{term}.")
+                if defn:
+                    parts.append(defn if defn.endswith((".", "!", "?")) else f"{defn}.")
+                syns = [str(s).strip() for s in (it.get("synonyms") or []) if str(s).strip()]
+                ants = [str(a).strip() for a in (it.get("antonyms") or []) if str(a).strip()]
+                if syns:
+                    syn_lbl = "Synonymes" if len(syns) > 1 else "Synonyme"
+                    parts.append(f"{syn_lbl} : {', '.join(syns)}.")
+                if ants:
+                    ant_lbl = "Contraires" if len(ants) > 1 else "Contraire"
+                    parts.append(f"{ant_lbl} : {', '.join(ants)}.")
+                phrase = " ".join(p for p in parts if p)
+                jobs.append(("vocab", prepare_french_for_tts(phrase), ROOT / v_rel))
 
     for fx_id, fx_text in FX_CLIPS.items():
         fx_rel = f"audio/fx/{fx_id}.mp3"
@@ -1015,7 +1046,8 @@ def main() -> None:
     print(
         f"[OK] Audio manifest generated ({manifest['voice']}): "
         f"{len(manifest['words'])} words, {len(manifest['tips'])} tips, "
-        f"{len(manifest['rules'])} rules, {len(manifest['lessons'])} lessons, {len(manifest['fx'])} fx"
+        f"{len(manifest['rules'])} rules, {len(manifest['lessons'])} lessons, "
+        f"{len(manifest['vocab'])} vocab, {len(manifest['fx'])} fx"
     )
 
 

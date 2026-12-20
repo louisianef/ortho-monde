@@ -230,6 +230,11 @@ function defaultState() {
     openedLessons: {},
     unlockedBadges: {},
     customLists: [],
+    vocabMastered: {},
+    vocabSeen: {},
+    vocabReviewQueue: {},
+    vocabThemeProgress: {},
+    customVocabThemes: [],
     coachCollapsed: false
   };
 }
@@ -541,6 +546,24 @@ function normalizeLoadedState(parsed) {
   merged.openedLessons = Object.assign({}, src.openedLessons || {});
   merged.unlockedBadges = Object.assign({}, src.unlockedBadges || {});
   merged.customLists = Array.isArray(src.customLists) ? src.customLists : [];
+  merged.vocabMastered = Object.assign({}, src.vocabMastered || {});
+  merged.vocabSeen = Object.assign({}, src.vocabSeen || {});
+  merged.vocabReviewQueue = Object.assign({}, src.vocabReviewQueue || {});
+  merged.vocabThemeProgress = {};
+  if (src.vocabThemeProgress && typeof src.vocabThemeProgress === "object") {
+    Object.keys(src.vocabThemeProgress).forEach((tid) => {
+      const tp = src.vocabThemeProgress[tid];
+      if (!tp || typeof tp !== "object") return;
+      merged.vocabThemeProgress[String(tid)] = {
+        flashcardsDone: Boolean(tp.flashcardsDone),
+        quizBestPct: Math.max(0, Math.min(100, Number(tp.quizBestPct || 0) || 0)),
+        matchDone: Boolean(tp.matchDone),
+        challengePassed: Boolean(tp.challengePassed),
+        challengeBestPct: Math.max(0, Math.min(100, Number(tp.challengeBestPct || 0) || 0))
+      };
+    });
+  }
+  merged.customVocabThemes = Array.isArray(src.customVocabThemes) ? src.customVocabThemes.slice() : [];
   if (![1, 2, 3].includes(Number(merged.tierFilter))) {
     merged.tierFilter = 3;
   }
@@ -1288,6 +1311,11 @@ function updateBackButtonLabel() {
   } else if (currentScreen === "screen-lessons") {
     const detailPane = document.getElementById("lesson-detail-pane");
     backBtn.textContent = (detailPane && !detailPane.classList.contains("hidden")) ? "← Leçons" : "← Carte";
+  } else if (currentScreen === "screen-vocab") {
+    const themePane = document.getElementById("vocab-theme-pane");
+    backBtn.textContent = (themePane && !themePane.classList.contains("hidden")) ? "← Vocab." : "← Carte";
+  } else if (currentScreen === "screen-vocab-play") {
+    backBtn.textContent = "← Thème";
   } else if ((currentScreen === "screen-dojo" || currentScreen === "screen-avatar") && subScreenOrigin === "screen-defis") {
     backBtn.textContent = "← Défis";
   } else {
@@ -1296,7 +1324,7 @@ function updateBackButtonLabel() {
 }
 
 const EXERCISE_SCREENS = new Set([
-  "screen-learn", "screen-quiz", "screen-scramble", "screen-dictation", "screen-belt-play"
+  "screen-learn", "screen-quiz", "screen-scramble", "screen-dictation", "screen-belt-play", "screen-vocab-play"
 ]);
 
 let exerciseAutoAdvanceTimer = null;
@@ -1399,6 +1427,14 @@ function updateTopLocationPill(inHouse, questsOpen) {
     const detailPane = document.getElementById("lesson-detail-pane");
     const les = activeLessonId && detailPane && !detailPane.classList.contains("hidden") ? getLessonById(activeLessonId) : null;
     txt = les ? `📖 ${les.code || les.id}` : "📖 Leçons";
+  } else if (currentScreen === "screen-vocab") {
+    const themePane = document.getElementById("vocab-theme-pane");
+    const th = (typeof activeVocabThemeId !== "undefined" && activeVocabThemeId && themePane && !themePane.classList.contains("hidden") && typeof getVocabThemeById === "function")
+      ? getVocabThemeById(activeVocabThemeId)
+      : null;
+    txt = th ? `📘 ${th.title}` : "📘 Vocabulaire";
+  } else if (currentScreen === "screen-vocab-play") {
+    txt = "📘 Exercice";
   } else if (currentScreen === "screen-avatar") {
     txt = "🦸‍♀️ Avatar";
   } else if (currentScreen === "screen-dojo") {
@@ -1454,6 +1490,7 @@ function syncMobileNavState() {
   else if (currentScreen === "screen-defis" || questsOpen) activeKey = "defis";
   else if (currentScreen === "screen-belt-map" || currentScreen === "screen-belt-play") activeKey = "belts";
   else if (currentScreen === "screen-lessons") activeKey = "lessons";
+  else if (currentScreen === "screen-vocab" || currentScreen === "screen-vocab-play") activeKey = "vocab";
   else if ([
     "screen-map", "screen-dictees", "screen-list", "screen-learn",
     "screen-quiz", "screen-scramble", "screen-dictation", "screen-results"
@@ -1548,12 +1585,23 @@ function enterLandmark(id) {
     showScreen("screen-dojo");
   } else if (id === "lessons") {
     openLessonsScreen();
+  } else if (id === "vocab") {
+    if (typeof openVocabScreen === "function") openVocabScreen();
   }
 }
 
 function handleBack() {
   if (currentScreen === "screen-belt-play") {
     openBeltMap(activeDiscipline);
+  } else if (currentScreen === "screen-vocab-play") {
+    if (typeof openVocabScreen === "function") openVocabScreen(typeof activeVocabThemeId !== "undefined" ? activeVocabThemeId : null);
+  } else if (currentScreen === "screen-vocab") {
+    const themePane = document.getElementById("vocab-theme-pane");
+    if (themePane && !themePane.classList.contains("hidden")) {
+      if (typeof openVocabScreen === "function") openVocabScreen(null);
+    } else {
+      closeOverlayToWorld();
+    }
   } else if (currentScreen === "screen-lessons") {
     const detailPane = document.getElementById("lesson-detail-pane");
     if (detailPane && !detailPane.classList.contains("hidden")) {
@@ -5579,7 +5627,8 @@ function isAzertyForbiddenInput(inputEl) {
     inputEl.id === "settings-gemini-key" ||
     (typeof inputEl.closest === "function" && (
       inputEl.closest("#modal-settings") ||
-      inputEl.closest("#dc-paper-pane")
+      inputEl.closest("#dc-paper-pane") ||
+      inputEl.closest("#modal-vocab-custom")
     ))
   );
 }
@@ -7017,6 +7066,8 @@ function initApp() {
         openDefisScreen();
       } else if (target === "lessons") {
         openLessonsScreen();
+      } else if (target === "vocab") {
+        if (typeof openVocabScreen === "function") openVocabScreen();
       } else if (target === "house") {
         enterLandmark("house");
       }
@@ -7864,7 +7915,8 @@ function initApp() {
       await CloudSync.signOut();
     }
     const keptCustom = state.customLists;
-    state = defaultState(); state.customLists = keptCustom;
+    const keptCustomVocab = state.customVocabThemes;
+    state = defaultState(); state.customLists = keptCustom; state.customVocabThemes = keptCustomVocab;
     saveState(); renderQuestMap(); populateVoiceSelector(); syncCloudAccountUI(); syncGeminiKeyUI(); closeModal("modal-settings");
     if (typeof World25D !== "undefined") {
       if (typeof World25D.setSceneMode === "function") World25D.setSceneMode("world");
@@ -7878,6 +7930,7 @@ function initApp() {
   initAvatarModule();
   if (typeof initHouseModule === "function") initHouseModule();
   initBeltsModule();
+  if (typeof initVocabModule === "function") initVocabModule();
   populateVoiceSelector();
   if ("speechSynthesis" in window && typeof window.speechSynthesis.addEventListener === "function") {
     window.speechSynthesis.addEventListener("voiceschanged", populateVoiceSelector);

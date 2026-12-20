@@ -680,6 +680,56 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
   });
   merged.customLists = Object.values(customMap);
 
+  // Vocabulaire & Imagier (v1.0.18)
+  merged.vocabMastered = _csMergeTruthyMap(L.vocabMastered, R.vocabMastered);
+  merged.vocabSeen = _csMergeTruthyMap(L.vocabSeen, R.vocabSeen);
+  const mergedVocabReview = {};
+  const lVRev = (L.vocabReviewQueue && typeof L.vocabReviewQueue === "object") ? L.vocabReviewQueue : {};
+  const rVRev = (R.vocabReviewQueue && typeof R.vocabReviewQueue === "object") ? R.vocabReviewQueue : {};
+  const oVRev = remoteIsNewer ? lVRev : rVRev;
+  const nVRev = remoteIsNewer ? rVRev : lVRev;
+  const oVMast = (older.vocabMastered && typeof older.vocabMastered === "object") ? older.vocabMastered : {};
+  const nVMast = (newer.vocabMastered && typeof newer.vocabMastered === "object") ? newer.vocabMastered : {};
+  new Set(Object.keys(lVRev).concat(Object.keys(rVRev))).forEach((vid) => {
+    const clearedOnNewer = Boolean(nVMast[vid] && !nVRev[vid] && !oVMast[vid] && oVRev[vid]);
+    if (clearedOnNewer) return;
+    if (lVRev[vid] || rVRev[vid]) mergedVocabReview[vid] = true;
+  });
+  merged.vocabReviewQueue = mergedVocabReview;
+
+  const mergedVocabProg = {};
+  const lVP = (L.vocabThemeProgress && typeof L.vocabThemeProgress === "object") ? L.vocabThemeProgress : {};
+  const rVP = (R.vocabThemeProgress && typeof R.vocabThemeProgress === "object") ? R.vocabThemeProgress : {};
+  new Set(Object.keys(lVP).concat(Object.keys(rVP))).forEach((tid) => {
+    const lp = (lVP[tid] && typeof lVP[tid] === "object") ? lVP[tid] : {};
+    const rp = (rVP[tid] && typeof rVP[tid] === "object") ? rVP[tid] : {};
+    mergedVocabProg[tid] = {
+      flashcardsDone: Boolean(lp.flashcardsDone || rp.flashcardsDone),
+      quizBestPct: Math.max(
+        Math.max(0, Math.min(100, Number(lp.quizBestPct || 0) || 0)),
+        Math.max(0, Math.min(100, Number(rp.quizBestPct || 0) || 0))
+      ),
+      matchDone: Boolean(lp.matchDone || rp.matchDone),
+      challengePassed: Boolean(lp.challengePassed || rp.challengePassed),
+      challengeBestPct: Math.max(
+        Math.max(0, Math.min(100, Number(lp.challengeBestPct || 0) || 0)),
+        Math.max(0, Math.min(100, Number(rp.challengeBestPct || 0) || 0))
+      )
+    };
+  });
+  merged.vocabThemeProgress = mergedVocabProg;
+
+  const customVocabMap = {};
+  const oCV = Array.isArray(older.customVocabThemes) ? older.customVocabThemes : [];
+  const nCV = Array.isArray(newer.customVocabThemes) ? newer.customVocabThemes : [];
+  oCV.forEach((t) => {
+    if (t && t.id) customVocabMap[t.id] = _csCloneSafe(t);
+  });
+  nCV.forEach((t) => {
+    if (t && t.id) customVocabMap[t.id] = _csCloneSafe(t);
+  });
+  merged.customVocabThemes = Object.values(customVocabMap);
+
   merged.updatedAt = Math.max(lTs, rTs);
   if (typeof L.deviceId === "string" && L.deviceId) merged.deviceId = L.deviceId;
   else if (typeof R.deviceId === "string" && R.deviceId) merged.deviceId = R.deviceId;
@@ -690,7 +740,7 @@ function mergeAzuriaStates(localRaw, remoteRaw) {
 const CloudSync = (() => {
   let _callbacks = {
     getState: null,
-    getVersion: () => "1.0.17",
+    getVersion: () => "1.0.18",
     onMergedState: null,
     onStatusChange: null
   };
@@ -881,7 +931,7 @@ const CloudSync = (() => {
     const token = await _ensureFreshToken(false);
     if (!token || !cfg || !_session) return false;
     const url = _getFirestoreDocUrl(cfg, _session.uid);
-    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.17") : "1.0.17").slice(0, 24);
+    const ver = (typeof _callbacks.getVersion === "function" ? String(_callbacks.getVersion() || "1.0.18") : "1.0.18").slice(0, 24);
     const ts = Math.max(1, Math.floor(Number(stateObj.updatedAt || Date.now()) || Date.now()));
     const heroName = String(stateObj.heroName || "").slice(0, 60);
     const xpVal = Math.max(0, Math.min(10000000, Math.floor(Number(stateObj.xp || 0) || 0)));

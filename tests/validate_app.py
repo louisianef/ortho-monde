@@ -23,6 +23,7 @@ JS_MODULES = [
     "world25d.js",
     "house.js",
     "belts_engine.js",
+    "vocab.js",
     "cloud_sync.js",
     "app.js",
 ]
@@ -30,6 +31,7 @@ REQUIRED_SCREENS = [
     "screen-map", "screen-avatar", "screen-dojo", "screen-belt-map",
     "screen-belt-play", "screen-dictees", "screen-list", "screen-learn", "screen-quiz",
     "screen-scramble", "screen-dictation", "screen-results", "screen-lessons", "screen-defis",
+    "screen-vocab", "screen-vocab-play",
 ]
 REQUIRED_KEY_DOM_IDS = {
     "top-loc-pill",
@@ -154,6 +156,19 @@ REQUIRED_LESSON_IDS = {
     "ld-back", "ld-code", "ld-domain", "ld-title", "ld-summary", "ld-speak",
     "ld-points", "ld-examples", "ld-tip", "ld-link-btn", "ld-quiz-rule", "ld-quiz-wrap", "ld-quiz-result",
 }
+REQUIRED_VOCAB_IDS = {
+    "screen-vocab", "screen-vocab-play", "modal-vocab-custom",
+    "vocab-home-pane", "vocab-theme-pane", "vocab-themes-grid", "vocab-review-banner",
+    "vocab-global-progress-text", "vocab-global-progress-fill", "vocab-btn-new-theme",
+    "vocab-theme-back", "vocab-theme-title", "vocab-theme-sub", "vocab-theme-progress-text",
+    "vocab-theme-progress-fill", "vocab-filter-chips", "vocab-activities-grid",
+    "vocab-gallery-imagier", "vocab-gallery-lexique",
+    "vp-counter", "vp-combo", "vp-progress", "vp-catchup-banner",
+    "vp-flashcards-pane", "vp-quiz-pane", "vp-match-pane", "vp-results-pane",
+    "vp-catchup-badge", "vp-res-stars", "vp-res-title", "vp-res-summary",
+    "vp-res-xp", "vp-res-recap", "vp-res-retry-errors", "vp-res-replay", "vp-res-back-theme",
+    "vc-theme-title", "vc-theme-emoji", "vc-items-text", "vc-save-btn", "vc-cancel-btn", "vc-msg",
+}
 FORBIDDEN_LEGACY_TOKENS = (
     "World3D",
     "House3D",
@@ -169,7 +184,7 @@ FORBIDDEN_LEGACY_TOKENS = (
 )
 DATASET_VARS = [
     "FIREBASE_CONFIG", "WORDS_DATA", "ARTWORKS_DATA", "HOMOPHONES_DATA", "CONJUGAISON_DATA",
-    "GRAMMAIRE_DATA", "LESSONS_DATA", "SHOP_DATA", "HOUSE_DATA", "AUDIO_MANIFEST",
+    "GRAMMAIRE_DATA", "LESSONS_DATA", "VOCAB_DATA", "VOCAB_ARTWORKS_DATA", "SHOP_DATA", "HOUSE_DATA", "AUDIO_MANIFEST",
 ]
 
 
@@ -814,6 +829,79 @@ def validate_house_data(word_list_ids: set[str], belt_pairs: set[tuple[str, str]
     )
 
 
+def validate_vocab_data() -> set[str]:
+    vocab_path = ROOT / "data" / "vocab.json"
+    assert vocab_path.is_file(), "Missing data/vocab.json"
+    data = json.loads(vocab_path.read_text(encoding="utf-8"))
+    assert data.get("appTitle") == "Azuria", f"Expected appTitle 'Azuria' in vocab.json, got {data.get('appTitle')!r}"
+    themes = data.get("themes", [])
+    assert isinstance(themes, list) and themes, "data/vocab.json must define at least one theme"
+    la_mer = next((t for t in themes if t.get("id") == "la-mer"), None)
+    assert la_mer is not None, "Missing theme 'la-mer' in data/vocab.json"
+    items = la_mer.get("items", [])
+    assert len(items) == 26, f"Expected 26 items in theme 'la-mer', found {len(items)}"
+
+    def norm_tok(txt: str) -> str:
+        t = re.sub(r"\s+", " ", str(txt or "").strip().lower())
+        return re.sub(r"^(?:un|une|des|le|la|les|l'|l’)\s*", "", t).strip()
+
+    seen_ids: set[str] = set()
+    by_id: dict[str, dict] = {}
+    for th in themes:
+        for it in th.get("items", []):
+            iid = it.get("id")
+            assert isinstance(iid, str) and iid.strip(), f"Missing vocab item id in theme {th.get('id')}"
+            assert iid not in seen_ids, f"Duplicate vocab item id: {iid}"
+            seen_ids.add(iid)
+            by_id[iid] = it
+
+    imagier_ids: set[str] = set()
+    lexique_count = 0
+    for it in items:
+        iid = it["id"]
+        kind = it.get("kind")
+        assert kind in {"imagier", "lexique"}, f"Invalid kind '{kind}' on vocab item {iid}"
+        assert isinstance(it.get("term"), str) and it["term"].strip(), f"Empty term on {iid}"
+        assert isinstance(it.get("word"), str) and it["word"].strip(), f"Empty word on {iid}"
+        assert it.get("cat") in {"nom", "verbe", "adjectif", "invariable"}, f"Invalid cat '{it.get('cat')}' on {iid}"
+        assert isinstance(it.get("definition"), str) and it["definition"].strip(), f"Empty definition on {iid}"
+        assert isinstance(it.get("exampleSentence"), str) and it["exampleSentence"].strip(), f"Empty exampleSentence on {iid}"
+        if kind == "imagier":
+            assert it.get("hasImage") is True, f"Imagier item {iid} must have hasImage=true"
+            img_path = ROOT / "assets" / "vocab" / f"{iid}.jpg"
+            assert img_path.is_file(), f"Missing vocab JPEG artwork: {img_path}"
+            raw = img_path.read_bytes()
+            assert len(raw) > 5000 and raw[:3] == b"\xff\xd8\xff", f"Invalid/too-small vocab JPEG: {img_path} ({len(raw)} bytes)"
+            imagier_ids.add(iid)
+        else:
+            assert it.get("hasImage") is False, f"Lexique item {iid} must have hasImage=false"
+            lexique_count += 1
+
+        dists = it.get("distractors", [])
+        assert isinstance(dists, list) and len(dists) == 3 and len(set(dists)) == 3, (
+            f"Vocab item {iid} must have 3 unique distractors, got {dists}"
+        )
+        own_syns = {norm_tok(s) for s in (it.get("synonyms") or []) if norm_tok(s)}
+        own_names = {norm_tok(it.get("term")), norm_tok(it.get("word"))}
+        for d_id in dists:
+            assert d_id != iid, f"Vocab item {iid} lists itself as distractor"
+            assert d_id in by_id, f"Vocab item {iid} references unknown distractor '{d_id}'"
+            d_it = by_id[d_id]
+            assert d_it.get("cat") == it.get("cat"), (
+                f"Vocab item {iid} ({it.get('cat')}) has distractor {d_id} of different cat ({d_it.get('cat')})"
+            )
+            d_names = {norm_tok(d_it.get("term")), norm_tok(d_it.get("word"))}
+            d_syns = {norm_tok(s) for s in (d_it.get("synonyms") or []) if norm_tok(s)}
+            assert not (own_syns & d_names) and not (d_syns & own_names), (
+                f"Vocab item {iid} uses direct synonym '{d_id}' as distractor"
+            )
+
+    assert len(imagier_ids) == 12, f"Expected 12 imagier items in 'la-mer', found {len(imagier_ids)}"
+    assert lexique_count == 14, f"Expected 14 lexique items in 'la-mer', found {lexique_count}"
+    print(f"[PASS] data/vocab.json verified (la-mer: {len(items)} items = 12 imagier + 14 lexique, 12 JPEGs > 5 KB, distractors OK)")
+    return imagier_ids
+
+
 def validate_audio() -> None:
     manifest_path = ROOT / "data" / "audio_manifest.json"
     assert manifest_path.is_file(), "Missing data/audio_manifest.json"
@@ -822,9 +910,9 @@ def validate_audio() -> None:
     assert manifest.get("voice", "").strip(), "audio_manifest.json missing 'voice'"
 
     mp3_checked = 0
-    for cat in ("words", "tips", "rules", "fx"):
+    for cat in ("words", "tips", "rules", "vocab", "fx"):
         assert cat in manifest and isinstance(manifest[cat], dict), f"audio_manifest.json missing '{cat}' object"
-    for cat in ("words", "tips", "rules", "lessons", "fx"):
+    for cat in ("words", "tips", "rules", "lessons", "vocab", "fx"):
         if cat not in manifest:
             continue
         assert isinstance(manifest[cat], dict), f"audio_manifest.json '{cat}' must be an object"
@@ -863,6 +951,8 @@ def validate_dom_cross_check() -> None:
     assert not missing_key_ids, f"Missing required key DOM IDs in template.html: {sorted(missing_key_ids)}"
     missing_lesson_ids = REQUIRED_LESSON_IDS - static_ids
     assert not missing_lesson_ids, f"Missing required lesson DOM IDs in template.html: {sorted(missing_lesson_ids)}"
+    missing_vocab_ids = REQUIRED_VOCAB_IDS - static_ids
+    assert not missing_vocab_ids, f"Missing required vocab DOM IDs in template.html: {sorted(missing_vocab_ids)}"
 
     dynamic_ids = {
         "bp-blank-slot", "bp-conj-input", "dc-retype-input", "dc-skip-retype",
@@ -1059,7 +1149,7 @@ def validate_js_and_css_modules() -> None:
     )
 
 
-def validate_html_outputs(word_list_ids: set[str]) -> None:
+def validate_html_outputs(word_list_ids: set[str], vocab_imagier_ids: set[str]) -> None:
     placeholder_re = re.compile(r"/\*__[A-Z0-9_]+__\*/|<!--__[A-Z0-9_]+__-->")
 
     for rel, expect_sw in [
@@ -1102,6 +1192,10 @@ def validate_html_outputs(word_list_ids: set[str]) -> None:
             if var_name == "ARTWORKS_DATA":
                 assert word_list_ids.issubset(set(parsed_ds.keys())), (
                     f"ARTWORKS_DATA missing list artwork(s) in {rel}: {sorted(word_list_ids - set(parsed_ds.keys()))}"
+                )
+            elif var_name == "VOCAB_ARTWORKS_DATA":
+                assert vocab_imagier_ids.issubset(set(parsed_ds.keys())), (
+                    f"VOCAB_ARTWORKS_DATA missing imagier artwork(s) in {rel}: {sorted(vocab_imagier_ids - set(parsed_ds.keys()))}"
                 )
 
         if expect_sw:
@@ -1160,8 +1254,8 @@ def validate_configs_and_icons() -> None:
             assert cfg.get("appName") == "Azuria", "capacitor.config.json appName must be 'Azuria'"
 
     sw_txt = (ROOT / "sw.js").read_text(encoding="utf-8")
-    assert "azuria-v22" in sw_txt, "sw.js cache version must be bumped to azuria-v22"
-    for stale in ("azuria-v21", "azuria-v20", "azuria-v19", "azuria-v18", "azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
+    assert "azuria-v23" in sw_txt, "sw.js cache version must be bumped to azuria-v23"
+    for stale in ("azuria-v22", "azuria-v21", "azuria-v20", "azuria-v19", "azuria-v18", "azuria-v17", "azuria-v16", "azuria-v15", "azuria-v14", "azuria-v13", "azuria-v12", "azuria-v11", "azuria-v10", "azuria-v9", "azuria-v8", "azuria-v7", "orthomonde-v6", "orthomonde-v5", "orthomonde-v4", "orthomonde-v3", "orthomonde-v2", "three.min.js"):
         assert stale not in sw_txt, f"sw.js must not reference stale token '{stale}'"
     assert "reqUrl.origin !== self.location.origin" in sw_txt, "sw.js must bypass cross-origin requests"
     assert "audio/" in sw_txt and ".mp3" in sw_txt, "sw.js must runtime-cache ./audio/*.mp3"
@@ -1199,7 +1293,7 @@ def validate_configs_and_icons() -> None:
         "LISEZ-MOI.md",
     ]:
         assert (ROOT / wf).is_file(), f"Missing project file {wf}"
-    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v22 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
+    print("[PASS] PWA manifest (Azuria adaptive any orientation), sw.js (azuria-v23 + audio/ + cross-origin bypass), Firebase rules/config, Capacitor config, GitHub workflows, and PNG icons (64/192/512) verified")
 
 
 def validate_tts_tips_regression() -> None:
@@ -1247,9 +1341,9 @@ def validate_tts_tips_regression() -> None:
             assert "flèche" in tts.lower(), f"Expected 'flèche' for è/ê tip on {wid}: {tts!r}"
             fleche_count += 1
 
-    # Check all 955 pre-generated audio jobs (words, tips, belt rules, lessons, fx)
+    # Check all 981 pre-generated audio jobs (words, tips, belt rules, lessons, vocab, fx)
     _manifest, all_jobs = ga_mod.build_all_jobs()
-    assert len(all_jobs) == 955, f"Expected 955 total audio jobs, got {len(all_jobs)}"
+    assert len(all_jobs) == 981, f"Expected 981 total audio jobs, got {len(all_jobs)}"
     forbidden_leaks = ("son câlin", "son fatigué", "son la", "son lui")
     for kind, spoken, out_path in all_jobs:
         low_spoken = spoken.lower()
@@ -1310,7 +1404,7 @@ def validate_tts_tips_regression() -> None:
             + json.dumps([txt for _k, txt in raw_parity_inputs], ensure_ascii=False)
             + ";\nprocess.stdout.write(JSON.stringify(inputs.map((t) => prepareFrenchForTts(t))));\n"
         )
-        res = subprocess.run([node_bin, "-e", js_harness], capture_output=True, text=True, encoding="utf-8", check=True)
+        res = subprocess.run([node_bin, "-"], input=js_harness, capture_output=True, text=True, encoding="utf-8", check=True)
         js_outputs = json.loads(res.stdout)
         diffs = [
             (raw_parity_inputs[i][0], py_all[i], js_outputs[i])
@@ -1321,7 +1415,7 @@ def validate_tts_tips_regression() -> None:
         parity_note = f"full Node V8 {len(raw_parity_inputs)}/{len(raw_parity_inputs)} parity"
 
     print(
-        f"[PASS] TTS regression verified (955 jobs, 445 tips, 0 leaks/+/doublings, "
+        f"[PASS] TTS regression verified (981 jobs, 445 tips, 0 leaks/+/doublings, "
         f"{fusee_count} fusée / {fleche_count} flèche anchors, {parity_note})"
     )
 
@@ -1329,12 +1423,13 @@ def validate_tts_tips_regression() -> None:
 if __name__ == "__main__":
     w_list_ids = validate_words_data()
     validate_lessons_data(w_list_ids)
+    v_imagier_ids = validate_vocab_data()
     b_pairs = validate_belts_data()
     validate_house_data(w_list_ids, b_pairs)
     validate_audio()
     validate_tts_tips_regression()
     validate_dom_cross_check()
     validate_js_and_css_modules()
-    validate_html_outputs(w_list_ids)
+    validate_html_outputs(w_list_ids, v_imagier_ids)
     validate_configs_and_icons()
     print("[ALL TESTS PASSED]")

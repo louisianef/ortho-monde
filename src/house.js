@@ -1165,6 +1165,21 @@ function renderCompassLocations(stats) {
       sub: `${lessonProg.doneLessons} / ${lessonProg.totalLessons} leçons réussies`,
       pct: lessonProg.totalLessons ? Math.min(100, Math.round((lessonProg.doneLessons / lessonProg.totalLessons) * 100)) : 0
     },
+    (() => {
+      const vThemes = typeof getAllVocabThemes === "function" ? getAllVocabThemes() : [];
+      let vTotal = 0;
+      let vMastered = 0;
+      vThemes.forEach((th) => {
+        const items = Array.isArray(th.items) ? th.items : [];
+        vTotal += items.length;
+        items.forEach((it) => { if (it && it.id && state.vocabMastered?.[it.id]) vMastered++; });
+      });
+      return {
+        id: "vocab", family: "learning", emoji: "📘", title: "Atelier Vocabulaire",
+        sub: `${vMastered} / ${vTotal} mots illustrés & définitions`,
+        pct: vTotal ? Math.min(100, Math.round((vMastered / vTotal) * 100)) : 0
+      };
+    })(),
     {
       id: "homophones", family: "learning", emoji: "🎯", title: "Dojo Homophones",
       sub: `${stats.hBelts} / 11 ceintures`,
@@ -1408,6 +1423,44 @@ function renderParcoursModal() {
       });
     }
   });
+
+  // D. Vocabulaire & Imagier themes in progress vs unstarted
+  if (typeof getAllVocabThemes === "function") {
+    let todoVocabAdded = 0;
+    getAllVocabThemes().forEach((th) => {
+      const vp = typeof computeVocabThemeProgress === "function" ? computeVocabThemeProgress(th) : null;
+      if (!vp || vp.total === 0) return;
+      const thTitle = th.num ? `${th.num}. ${th.title}` : th.title;
+      if (!vp.done && vp.started) {
+        inProgressItems.push({
+          title: `${th.emoji || "📘"} Vocab. — ${thTitle}`,
+          sub: `${vp.mastered} / ${vp.total} mots maîtrisés${vp.reviewCount > 0 ? ` • ${vp.reviewCount} à revoir` : ""}${vp.challengePassed ? "" : " • Défi +2 💎"}`,
+          pct: vp.pct,
+          pillCls: "is-progress",
+          pillTxt: vp.reviewCount > 0 ? `🔁 ${vp.reviewCount} à revoir` : "⏳ En cours",
+          cta: "▶ Continuer",
+          onClick: () => {
+            if (typeof closeModal === "function") closeModal("modal-quests");
+            if (typeof openVocabScreen === "function") openVocabScreen(th.id);
+          }
+        });
+      } else if (!vp.done && !vp.started && todoVocabAdded < 2) {
+        todoVocabAdded++;
+        todoItems.push({
+          title: `${th.emoji || "📘"} Vocab. — ${thTitle}`,
+          sub: `Imagier & lexique (${vp.total} mots) • Quiz, paires & défi (+35 🪙, +2 💎).`,
+          pct: 0,
+          pillCls: "is-new",
+          pillTxt: "🆕 Nouveau",
+          cta: "▶ Découvrir",
+          onClick: () => {
+            if (typeof closeModal === "function") closeModal("modal-quests");
+            if (typeof openVocabScreen === "function") openVocabScreen(th.id);
+          }
+        });
+      }
+    });
+  }
 
   const renderCardList = (elId, arr, emptyMsg) => {
     const box = document.getElementById(elId);

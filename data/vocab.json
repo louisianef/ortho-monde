@@ -1,0 +1,549 @@
+{
+  "appTitle": "Azuria",
+  "themes": [
+    {
+      "id": "la-mer",
+      "num": 2,
+      "title": "La mer",
+      "subtitle": "Imagier illustré & Lexique du bord de mer (CE2/CM1)",
+      "emoji": "🌊",
+      "color": "#0EA5E9",
+      "items": [
+        {
+          "id": "mer-falaise",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "une falaise",
+          "word": "falaise",
+          "cat": "nom",
+          "emoji": "🪨",
+          "definition": "paroi rocheuse haute et très escarpée au bord de la mer.",
+          "examples": [],
+          "exampleSentence": "Les mouettes nichent tout en haut de la falaise.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-archipel",
+            "mer-digue",
+            "mer-epave"
+          ]
+        },
+        {
+          "id": "mer-embarcadere",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un embarcadère",
+          "word": "embarcadère",
+          "cat": "nom",
+          "emoji": "🛶",
+          "definition": "petite plateforme ou ponton aménagé sur le rivage pour monter dans un bateau ou en descendre.",
+          "examples": [],
+          "exampleSentence": "Les promeneurs attendent le petit bateau sur l'embarcadère.",
+          "synonyms": [
+            "un ponton",
+            "un quai"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-balise",
+            "mer-casier",
+            "mer-falaise"
+          ]
+        },
+        {
+          "id": "mer-archipel",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un archipel",
+          "word": "archipel",
+          "cat": "nom",
+          "emoji": "🏝️",
+          "definition": "ensemble d'îles plus ou moins proches les unes des autres dans la mer.",
+          "examples": [],
+          "exampleSentence": "Nous avons navigué entre les petites îles de l'archipel.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-presquile",
+            "mer-falaise",
+            "mer-balise"
+          ]
+        },
+        {
+          "id": "mer-anse",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "une anse",
+          "word": "anse",
+          "cat": "nom",
+          "emoji": "🏖️",
+          "definition": "petite baie peu profonde et arrondie creusée par la mer dans la côte.",
+          "examples": [],
+          "exampleSentence": "Les voiliers s'abritent du vent dans cette anse tranquille.",
+          "synonyms": [
+            "une crique"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-falaise",
+            "mer-digue",
+            "mer-casier"
+          ]
+        },
+        {
+          "id": "mer-presquile",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "une presqu'île",
+          "word": "presqu'île",
+          "cat": "nom",
+          "emoji": "🗺️",
+          "definition": "avancée de terre entourée d'eau de presque tous les côtés, reliée au continent par une bande de terre.",
+          "examples": [],
+          "exampleSentence": "La Bretagne compte de nombreuses presqu'îles sauvages.",
+          "synonyms": [
+            "une péninsule"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-archipel",
+            "mer-epave",
+            "mer-goemon"
+          ]
+        },
+        {
+          "id": "mer-epave",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "une épave",
+          "word": "épave",
+          "cat": "nom",
+          "emoji": "⚓",
+          "definition": "restes d'un bateau coulé ou détruit, abandonnés en mer ou échoués sur le rivage.",
+          "examples": [],
+          "exampleSentence": "Les plongeurs observent les poissons cachés dans l'épave.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-balise",
+            "mer-casier",
+            "mer-embrun"
+          ]
+        },
+        {
+          "id": "mer-digue",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "une digue ou une jetée",
+          "word": "digue",
+          "cat": "nom",
+          "emoji": "🧱",
+          "definition": "longue construction de pierre ou de béton qui avance dans la mer pour protéger un port des vagues.",
+          "examples": [],
+          "exampleSentence": "On marche sur la digue pour regarder les vagues s'éclater.",
+          "synonyms": [
+            "une jetée"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-balise",
+            "mer-falaise",
+            "mer-archipel"
+          ]
+        },
+        {
+          "id": "mer-casier",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un casier ou une nasse",
+          "word": "casier",
+          "cat": "nom",
+          "emoji": "🧺",
+          "definition": "piège en filet ou en grillage immergé dans la mer pour attraper des crustacés (crabes, homards) ou des poissons.",
+          "examples": [],
+          "exampleSentence": "Le pêcheur remonte son casier plein de crabes.",
+          "synonyms": [
+            "une nasse"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-balise",
+            "mer-epave",
+            "mer-goemon"
+          ]
+        },
+        {
+          "id": "mer-chalutier",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un chalutier",
+          "word": "chalutier",
+          "cat": "nom",
+          "emoji": "🎣",
+          "definition": "bateau de pêche équipé d'un grand filet en forme d'entonnoir (le chalut) qu'il traîne dans la mer.",
+          "examples": [],
+          "exampleSentence": "Le chalutier rentre au port suivi par une bande de mouettes.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-cargo",
+            "mer-paquebot",
+            "mer-remorqueur"
+          ]
+        },
+        {
+          "id": "mer-cargo",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un cargo",
+          "word": "cargo",
+          "cat": "nom",
+          "emoji": "🚢",
+          "definition": "grand navire destiné au transport de marchandises (conteneurs, céréales...).",
+          "examples": [],
+          "exampleSentence": "Ce grand cargo transporte des centaines de conteneurs colorés.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-chalutier",
+            "mer-paquebot",
+            "mer-remorqueur"
+          ]
+        },
+        {
+          "id": "mer-paquebot",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un paquebot",
+          "word": "paquebot",
+          "cat": "nom",
+          "emoji": "🛳️",
+          "definition": "très grand navire aménagé pour transporter de nombreux passagers, notamment en croisière.",
+          "examples": [],
+          "exampleSentence": "Le paquebot brille de mille feux au départ de la croisière.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-chalutier",
+            "mer-cargo",
+            "mer-remorqueur"
+          ]
+        },
+        {
+          "id": "mer-remorqueur",
+          "kind": "imagier",
+          "hasImage": true,
+          "term": "un remorqueur",
+          "word": "remorqueur",
+          "cat": "nom",
+          "emoji": "🚤",
+          "definition": "petit bateau très puissant qui tire ou pousse de gros navires pour les aider à manœuvrer dans un port ou en mer.",
+          "examples": [],
+          "exampleSentence": "Le remorqueur guide le paquebot jusqu'au quai.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-chalutier",
+            "mer-cargo",
+            "mer-paquebot"
+          ]
+        },
+        {
+          "id": "mer-crustace",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un crustacé",
+          "word": "crustacé",
+          "cat": "nom",
+          "emoji": "🦀",
+          "definition": "un animal marin qui a une carapace et des pattes articulées (un crabe, une crevette, une langoustine...).",
+          "examples": [
+            "un crabe",
+            "une crevette",
+            "une langoustine"
+          ],
+          "exampleSentence": "Dans les rochers, on peut observer un crabe, qui est un crustacé.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-coquillage",
+            "mer-goemon",
+            "mer-embrun"
+          ]
+        },
+        {
+          "id": "mer-coquillage",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un coquillage",
+          "word": "coquillage",
+          "cat": "nom",
+          "emoji": "🐚",
+          "definition": "un animal marin dont le corps mou est protégé par une coquille (un bigorneau, une moule, une huître...).",
+          "examples": [
+            "un bigorneau",
+            "une moule",
+            "une huître"
+          ],
+          "exampleSentence": "La moule et l'huître sont des coquillages très courants.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-crustace",
+            "mer-goemon",
+            "mer-balise"
+          ]
+        },
+        {
+          "id": "mer-amarrer",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "amarrer",
+          "word": "amarrer",
+          "cat": "verbe",
+          "emoji": "🪢",
+          "definition": "attacher un bateau à un point fixe avec des cordages.",
+          "examples": [],
+          "exampleSentence": "Le marin utilise une grosse corde pour amarrer son bateau au ponton.",
+          "synonyms": [
+            "attacher",
+            "arrimer"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-accoster",
+            "mer-echouer",
+            "mer-sombrer"
+          ]
+        },
+        {
+          "id": "mer-accoster",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "accoster",
+          "word": "accoster",
+          "cat": "verbe",
+          "emoji": "⚓",
+          "definition": "se ranger le long d'un quai.",
+          "examples": [],
+          "exampleSentence": "Le ferry ralentit doucement avant d'accoster au port.",
+          "synonyms": [],
+          "antonyms": [
+            "appareiller",
+            "quitter",
+            "lever l'ancre"
+          ],
+          "distractors": [
+            "mer-amarrer",
+            "mer-echouer",
+            "mer-sombrer"
+          ]
+        },
+        {
+          "id": "mer-goemon",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "le goémon",
+          "word": "goémon",
+          "cat": "nom",
+          "emoji": "🌿",
+          "definition": "les algues rejetées par la mer.",
+          "examples": [],
+          "exampleSentence": "Après la marée haute, le sable est recouvert de goémon.",
+          "synonyms": [
+            "le varech"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-embrun",
+            "mer-coquillage",
+            "mer-balise"
+          ]
+        },
+        {
+          "id": "mer-balise",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "une balise",
+          "word": "balise",
+          "cat": "nom",
+          "emoji": "🚨",
+          "definition": "un signal ou un objet qui indique les endroits dangereux ou qui montre le chemin à suivre.",
+          "examples": [],
+          "exampleSentence": "La balise rouge clignote pour signaler les rochers cachés.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-digue",
+            "mer-casier",
+            "mer-epave"
+          ]
+        },
+        {
+          "id": "mer-golfe",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un golfe",
+          "word": "golfe",
+          "cat": "nom",
+          "emoji": "🌊",
+          "definition": "un endroit où la mer avance à l'intérieur des terres et forme un bassin.",
+          "examples": [],
+          "exampleSentence": "Le golfe forme une grande étendue d'eau abritée des tempêtes.",
+          "synonyms": [
+            "une baie",
+            "une rade"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-presquile",
+            "mer-archipel",
+            "mer-falaise"
+          ]
+        },
+        {
+          "id": "mer-echouer",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "échouer",
+          "word": "échouer",
+          "cat": "verbe",
+          "emoji": "🪨",
+          "definition": "pour un bateau, toucher le fond de l'eau par accident.",
+          "examples": [],
+          "exampleSentence": "À cause du brouillard, le petit voilier risque d'échouer sur le banc de sable.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-amarrer",
+            "mer-accoster",
+            "mer-sombrer"
+          ]
+        },
+        {
+          "id": "mer-sombrer",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "sombrer",
+          "word": "sombrer",
+          "cat": "verbe",
+          "emoji": "🌊",
+          "definition": "pour un bateau, s'enfoncer dans la mer.",
+          "examples": [],
+          "exampleSentence": "Pendant la terrible tempête, l'ancien navire a fini par sombrer.",
+          "synonyms": [
+            "couler",
+            "faire naufrage"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-amarrer",
+            "mer-accoster",
+            "mer-echouer"
+          ]
+        },
+        {
+          "id": "mer-croisiere",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "une croisière",
+          "word": "croisière",
+          "cat": "nom",
+          "emoji": "🧳",
+          "definition": "un voyage en bateau.",
+          "examples": [],
+          "exampleSentence": "Nos grands-parents partent faire une croisière en Méditerranée.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-goemon",
+            "mer-embrun",
+            "mer-balise"
+          ]
+        },
+        {
+          "id": "mer-matelot",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un matelot",
+          "word": "matelot",
+          "cat": "nom",
+          "emoji": "🧑‍✈️",
+          "definition": "un membre de l'équipage d'un bateau.",
+          "examples": [],
+          "exampleSentence": "Chaque matelot aide le capitaine à manœuvrer les voiles.",
+          "synonyms": [
+            "un marin"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-crustace",
+            "mer-balise",
+            "mer-cargo"
+          ]
+        },
+        {
+          "id": "mer-mousse",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un mousse",
+          "word": "mousse",
+          "cat": "nom",
+          "emoji": "🪣",
+          "definition": "un jeune apprenti marin chargé des corvées sur un navire (par exemple : nettoyer le pont).",
+          "examples": [
+            "nettoyer le pont"
+          ],
+          "exampleSentence": "Le jeune mousse apprend son métier en nettoyant le pont chaque matin.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-casier",
+            "mer-goemon",
+            "mer-embrun"
+          ]
+        },
+        {
+          "id": "mer-embrun",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "un embrun",
+          "word": "embrun",
+          "cat": "nom",
+          "emoji": "💦",
+          "definition": "une gouttelette formée par les vagues et emportée par le vent.",
+          "examples": [],
+          "exampleSentence": "Sur la digue, nous recevons des embruns salés sur le visage.",
+          "synonyms": [],
+          "antonyms": [],
+          "distractors": [
+            "mer-goemon",
+            "mer-balise",
+            "mer-falaise"
+          ]
+        },
+        {
+          "id": "mer-crique",
+          "kind": "lexique",
+          "hasImage": false,
+          "term": "une crique",
+          "word": "crique",
+          "cat": "nom",
+          "emoji": "🏝️",
+          "definition": "une partie du rivage où la mer s'enfonce. C'est beaucoup plus petit qu'un golfe ou qu'une baie.",
+          "examples": [],
+          "exampleSentence": "Nous nous baignons dans une crique secrète entourée de rochers.",
+          "synonyms": [
+            "une anse"
+          ],
+          "antonyms": [],
+          "distractors": [
+            "mer-falaise",
+            "mer-epave",
+            "mer-casier"
+          ]
+        }
+      ]
+    }
+  ]
+}
